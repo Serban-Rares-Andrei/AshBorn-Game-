@@ -1,0 +1,348 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SoloLeveling.World
+{
+    /// <summary>
+    /// Progressive monster spawner for Zone 1 ("Câmpie cu dealuri și fulgere").
+    /// Spawns multiple Dreadfang Boars per level tier (1–5):
+    ///   - Level 1–2 near the winding-path entrance & lower meadows,
+    ///   - Level 3–4 across the central plains and side hills,
+    ///   - Level 5 Alphas atop the highest hill in the back of Zone 1,
+    /// with configurable respawn timer and mid-range distance check so boars never respawn
+    /// right next to the player (nor unreasonably far away).
+    /// </summary>
+    public class ZoneEnemySpawner : MonoBehaviour
+    {
+        [Serializable]
+        public class BoarSpawnSlot
+        {
+            public string slotLabel = "Boar Slot";
+            [Range(1, 5)] public int boarLevel = 1;
+            public string customDisplayName = "";
+            public Transform spawnAnchor;
+            public Vector3 fallbackWorldPos;
+
+            [NonSerialized] public BoarHealthAndXP activeBoar;
+            [NonSerialized] public bool isWaitingRespawn;
+        }
+
+        [Header("Boar Prefab & Respawn Settings")]
+        public GameObject boarPrefab;
+        public bool spawnOnStart = true;
+        public bool enableRespawn = true;
+        [Min(2f)] public float respawnDelaySeconds = 14.0f;
+
+        [Header("Respawn Distance From Player (Never Too Close, Never Too Far)")]
+        [Tooltip("Minimum horizontal distance from the player when a boar respawns.")]
+        [Min(8f)] public float minRespawnDistanceFromPlayer = 26.0f;
+        [Tooltip("Maximum preferred horizontal distance from the player when relocating a close respawn.")]
+        [Min(14f)] public float maxRespawnDistanceFromPlayer = 46.0f;
+
+        [Header("Level 1–5 Scaling Parameters")]
+        public float level1Scale = 0.95f;
+        public float level5Scale = 1.22f;
+        public float baseMaxHealth = 70f;
+        public float healthPerLevel = 42f;
+        public float baseAttackDamage = 6.2f;
+        public float damagePerLevel = 2.35f;
+        public int baseXpReward = 50;
+        public int xpRewardPerLevel = 38;
+
+        [Header("Progressive Spawn Slots (Lv. 1–2 Entrance -> Lv. 3–4 Plains/Hills -> Lv. 5 Summit)")]
+        public List<BoarSpawnSlot> spawnSlots = new List<BoarSpawnSlot>();
+
+        private Transform _spawnedBoarsContainer;
+        private Transform _player;
+        private float _watchTimer;
+
+        private void Start()
+        {
+            var existingContainer = transform.Find("Spawned_Zone1_Boars");
+            if (existingContainer != null)
+            {
+                _spawnedBoarsContainer = existingContainer;
+            }
+            else
+            {
+                var go = new GameObject("Spawned_Zone1_Boars");
+                go.transform.SetParent(transform, false);
+                _spawnedBoarsContainer = go.transform;
+            }
+
+            RefreshPlayerRef();
+
+            if (spawnOnStart)
+            {
+                SpawnAllSlots();
+            }
+        }
+
+        private void Update()
+        {
+            if (!enableRespawn) return;
+
+            _watchTimer += Time.deltaTime;
+            if (_watchTimer < 2.5f) return;
+            _watchTimer = 0f;
+
+            // Safety net: if any boar was destroyed externally without firing OnBoarDied, queue its respawn
+            for (int i = 0; i < spawnSlots.Count; i++)
+            {
+                BoarSpawnSlot slot = spawnSlots[i];
+                if (!slot.isWaitingRespawn && (slot.activeBoar == null || slot.activeBoar.IsDead))
+                {
+                    if (slot.activeBoar == null)
+                    {
+                        slot.isWaitingRespawn = true;
+                        StartCoroutine(RespawnSlotRoutine(i, respawnDelaySeconds));
+                    }
+                }
+            }
+        }
+
+        private void RefreshPlayerRef()
+        {
+            if (_player != null) return;
+            GameObject p = GameObject.FindGameObjectWithTag("Player");
+            if (p != null) _player = p.transform;
+        }
+
+        public void SpawnAllSlots()
+        {
+            if (boarPrefab == null)
+            {
+                Debug.LogWarning("[ZoneEnemySpawner] boarPrefab is not assigned on " + name);
+                return;
+            }
+
+            for (int i = 0; i < spawnSlots.Count; i++)
+            {
+                if (spawnSlots[i].activeBoar == null && !spawnSlots[i].isWaitingRespawn)
+                {
+                    SpawnSingleSlot(i, isRespawn: false);
+                }
+            }
+        }
+
+        private void SpawnSingleSlot(int slotIndex, bool isRespawn)
+        {
+            if (slotIndex < 0 || slotIndex >= spawnSlots.Count || boarPrefab == null) return;
+
+            RefreshPlayerRef();
+            BoarSpawnSlot slot = spawnSlots[slotIndex];
+            Vector3 anchorPos = slot.spawnAnchor != null ? slot.spawnAnchor.position : slot.fallbackWorldPos;
+            Vector3 spawnPos = isRespawn ? PickRespawnPosition(anchorPos, slotIndex) : anchorPos;
+            spawnPos.y = SampleSpawnGroundY(spawnPos.x, spawnPos.z);
+
+            Quaternion rot = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+            if (!isRespawn && slot.spawnAnchor != null)
+            {
+                rot = Quaternion.Euler(0f, slot.spawnAnchor.eulerAngles.y, 0f);
+            }
+            else if (_player != null)
+            {
+                Vector3 toP = _player.position - spawnPos;
+                toP.y = 0f;
+                if (toP.sqrMagnitude > 0.1f)
+                    rot = Quaternion.LookRotation(toP.normalized);
+            }
+
+            GameObject inst = Instantiate(boarPrefab, spawnPos, rot, _spawnedBoarsContainer);
+            int clampedLvl = Mathf.Clamp(slot.boarLevel, 1, 5);
+
+            var boarAi = inst.GetComponent<DreadfangBoarEnemy>();
+            var boarHealth = inst.GetComponent<BoarHealthAndXP>();
+
+            if (boarAi != null)
+            {
+                boarAi.ConfigureLevel(
+                    clampedLvl,
+                    slot.customDisplayName,
+                    level1Scale,
+                    level5Scale,
+                    baseMaxHealth,
+                    healthPerLevel,
+                    baseAttackDamage,
+                    damagePerLevel,
+                    baseXpReward,
+                    xpRewardPerLevel);
+            }
+            else if (boarHealth != null)
+            {
+                float t5 = Mathf.Clamp01((clampedLvl - 1f) / 4f);
+                inst.transform.localScale = Vector3.one * Mathf.Lerp(level1Scale, level5Scale, t5);
+                boarHealth.maxHealth = baseMaxHealth + (clampedLvl - 1) * healthPerLevel;
+                boarHealth.currentHealth = boarHealth.maxHealth;
+                boarHealth.totalXpReward = baseXpReward + (clampedLvl - 1) * xpRewardPerLevel;
+                boarHealth.rankLabel = $"[LV.{clampedLvl}]";
+                if (!string.IsNullOrEmpty(slot.customDisplayName))
+                    boarHealth.boarDisplayName = slot.customDisplayName;
+                boarHealth.UpdateWoundVisuals();
+            }
+
+            string disp = boarHealth != null ? boarHealth.boarDisplayName : "Dreadfang Boar";
+            inst.name = $"[Lv.{clampedLvl}] {disp}";
+
+            slot.activeBoar = boarHealth;
+            slot.isWaitingRespawn = false;
+
+            if (boarHealth != null)
+            {
+                int capturedIdx = slotIndex;
+                boarHealth.OnBoarDied += _ => HandleSlotBoarDied(capturedIdx);
+            }
+        }
+
+        private Vector3 PickRespawnPosition(Vector3 anchorPos, int selfSlotIndex)
+        {
+            if (_player == null) return anchorPos;
+
+            float minD = Mathf.Max(8f, minRespawnDistanceFromPlayer);
+            float maxD = Mathf.Max(minD + 6f, maxRespawnDistanceFromPlayer);
+
+            float anchorDistToPlayer = Vector2.Distance(
+                new Vector2(anchorPos.x, anchorPos.z),
+                new Vector2(_player.position.x, _player.position.z));
+
+            // If player is already safely away from this anchor (and not miles away if inside Zone 1), use anchor + tiny jitter
+            if (anchorDistToPlayer >= minD)
+            {
+                return ClampToZone1Playable(anchorPos + new Vector3(UnityEngine.Random.Range(-2.2f, 2.2f), 0f, UnityEngine.Random.Range(-2.2f, 2.2f)));
+            }
+
+            // Player is standing right near the killed boar's anchor -> pick a clean spot in [minD..maxD] ring around the player!
+            Vector3 bestCandidate = anchorPos;
+            float bestScore = float.MaxValue;
+            bool foundValid = false;
+
+            for (int attempt = 0; attempt < 28; attempt++)
+            {
+                float angle = (attempt / 28f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.18f, 0.18f);
+                float radius = UnityEngine.Random.Range(minD, maxD);
+                float cx = _player.position.x + Mathf.Cos(angle) * radius;
+                float cz = _player.position.z + Mathf.Sin(angle) * radius;
+
+                Vector3 cand = ClampToZone1Playable(new Vector3(cx, 0f, cz));
+                float dFromPlayer = Vector2.Distance(
+                    new Vector2(cand.x, cand.z),
+                    new Vector2(_player.position.x, _player.position.z));
+                if (dFromPlayer < minD * 0.92f) continue;
+
+                // Reject steep rock faces
+                if (!IsWalkableSlope(cand.x, cand.z)) continue;
+
+                // Avoid stacking right on top of another active boar
+                if (IsNearActiveBoar(cand, selfSlotIndex, 5.5f)) continue;
+
+                // Score prefers candidates closer to the slot's natural region + well inside [minD..maxD]
+                float distToHome = Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(anchorPos.x, anchorPos.z));
+                float score = distToHome + Mathf.Abs(dFromPlayer - (minD + maxD) * 0.5f) * 0.35f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestCandidate = cand;
+                    foundValid = true;
+                }
+            }
+
+            if (foundValid) return bestCandidate;
+
+            // Deterministic push-out fallback if player is backed into a corner
+            Vector2 away = new Vector2(anchorPos.x - _player.position.x, anchorPos.z - _player.position.z);
+            if (away.sqrMagnitude < 0.1f) away = new Vector2(0.4f, -0.9f);
+            away.Normalize();
+            return ClampToZone1Playable(new Vector3(
+                _player.position.x + away.x * minD,
+                0f,
+                _player.position.z + away.y * minD));
+        }
+
+        private static Vector3 ClampToZone1Playable(Vector3 pos)
+        {
+            pos.x = Mathf.Clamp(pos.x, 42.0f, 196.0f);
+            pos.z = Mathf.Clamp(pos.z, -268.0f, -150.0f);
+            return pos;
+        }
+
+        private static bool IsWalkableSlope(float x, float z)
+        {
+            const float eps = 0.75f;
+            float hL = WorldHeightField.GetHeight(x - eps, z);
+            float hR = WorldHeightField.GetHeight(x + eps, z);
+            float hD = WorldHeightField.GetHeight(x, z - eps);
+            float hU = WorldHeightField.GetHeight(x, z + eps);
+            Vector3 nrm = new Vector3(hL - hR, 2f * eps, hD - hU).normalized;
+            return nrm.y >= 0.80f;
+        }
+
+        private bool IsNearActiveBoar(Vector3 pos, int skipIdx, float minSeparation)
+        {
+            float minSq = minSeparation * minSeparation;
+            for (int i = 0; i < spawnSlots.Count; i++)
+            {
+                if (i == skipIdx) continue;
+                BoarHealthAndXP b = spawnSlots[i].activeBoar;
+                if (b == null || b.IsDead) continue;
+                Vector3 bp = b.transform.position;
+                float dx = bp.x - pos.x;
+                float dz = bp.z - pos.z;
+                if (dx * dx + dz * dz < minSq) return true;
+            }
+            return false;
+        }
+
+        private void HandleSlotBoarDied(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= spawnSlots.Count) return;
+            BoarSpawnSlot slot = spawnSlots[slotIndex];
+            slot.activeBoar = null;
+
+            if (enableRespawn && isActiveAndEnabled && !slot.isWaitingRespawn)
+            {
+                slot.isWaitingRespawn = true;
+                StartCoroutine(RespawnSlotRoutine(slotIndex, respawnDelaySeconds));
+            }
+        }
+
+        private IEnumerator RespawnSlotRoutine(int slotIndex, float delay)
+        {
+            yield return new WaitForSeconds(Mathf.Max(1f, delay));
+            if (slotIndex < 0 || slotIndex >= spawnSlots.Count) yield break;
+            spawnSlots[slotIndex].isWaitingRespawn = false;
+            if (enableRespawn)
+            {
+                SpawnSingleSlot(slotIndex, isRespawn: true);
+            }
+        }
+
+        private static float SampleSpawnGroundY(float x, float z)
+        {
+            if (Physics.Raycast(new Vector3(x, 80f, z), Vector3.down, out RaycastHit hit, 140f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.GetComponentInParent<BoarHealthAndXP>() == null)
+                    return hit.point.y;
+            }
+            return WorldHeightField.GetHeight(x, z);
+        }
+
+        private void OnDrawGizmos()
+        {
+            if (spawnSlots == null) return;
+            for (int i = 0; i < spawnSlots.Count; i++)
+            {
+                BoarSpawnSlot slot = spawnSlots[i];
+                if (slot == null) continue;
+                Vector3 pos = slot.spawnAnchor != null ? slot.spawnAnchor.position : slot.fallbackWorldPos;
+
+                Gizmos.color = slot.boarLevel >= 5 ? new Color(1f, 0.25f, 0.25f, 0.85f)
+                             : slot.boarLevel >= 3 ? new Color(1f, 0.76f, 0.22f, 0.85f)
+                             : new Color(0.35f, 0.95f, 0.45f, 0.85f);
+                Gizmos.DrawSphere(pos + Vector3.up * 0.7f, 0.55f);
+                Gizmos.DrawWireSphere(pos, 3.4f);
+            }
+        }
+    }
+}

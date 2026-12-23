@@ -1,0 +1,154 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3597930922353851922
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3943333840960709543}
+  m_Layer: 0
+  m_Name: Hero_NE_Arched_BridgeGate
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3943333840960709543
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3597930922353851922}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 6190282116397445640}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &5936577416329680355
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 3943333840960709543}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071067
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 81b1148f47e4dd840ae7a328c52297c5, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 9831727069fc5ca4f9776014c5e78ff5, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ff59f59e9c83550498a4398b23c85fa5, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a82e6145c238ce149910ebbdac90bf60, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 7b171c5fb07270c4fa6f883cc23f0a37, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: 'm_Materials.Array.data[5]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 7e5ab1a86e23f7542812a5e8f00e4176, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: 'm_Materials.Array.data[6]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cd5e473946095d44baa7dd96b22e4628, type: 2}
+    - target: {fileID: 919132149155446097, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      propertyPath: m_Name
+      value: Hero_NE_Arched_BridgeGate
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6574166968165261916}
+  m_SourcePrefab: {fileID: 100100000, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+--- !u!4 &6190282116397445640 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+  m_PrefabInstance: {fileID: 5936577416329680355}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &6819466218741885106 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
+  m_PrefabInstance: {fileID: 5936577416329680355}
+  m_PrefabAsset: {fileID: 0}
+--- !u!64 &6574166968165261916
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6819466218741885106}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 5760432626194671263, guid: 33ff551e7b58d61419bfa22df5830ed6, type: 3}
