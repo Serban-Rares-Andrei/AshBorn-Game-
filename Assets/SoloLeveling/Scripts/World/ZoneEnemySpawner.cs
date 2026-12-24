@@ -58,8 +58,17 @@ namespace SoloLeveling.World
         public GameObject rabbitPrefab;
         public List<BoarSpawnSlot> rabbitSpawnSlots = new List<BoarSpawnSlot>();
 
+        [Header("Zone 1 Boss (Disabled by default — spawned via future event/trigger)")]
+        public GameObject bossPrefab;
+        public bool spawnBossOnStart = false;
+        public Transform bossSpawnAnchor;
+        public Vector3 bossFallbackWorldPos = new Vector3(136.0f, 20.4f, -252.0f);
+        [Min(10f)] public float bossRespawnDelaySeconds = 45.0f;
+
         private Transform _spawnedBoarsContainer;
         private Transform _spawnedRabbitsContainer;
+        private BoarHealthAndXP _activeBoss;
+        private bool _bossWaitingRespawn;
         private Transform _player;
         private float _watchTimer;
 
@@ -129,6 +138,12 @@ namespace SoloLeveling.World
                     StartCoroutine(RespawnRabbitSlotRoutine(i, respawnDelaySeconds));
                 }
             }
+
+            if (spawnBossOnStart && bossPrefab != null && !_bossWaitingRespawn && _activeBoss == null)
+            {
+                _bossWaitingRespawn = true;
+                StartCoroutine(RespawnBossRoutine(bossRespawnDelaySeconds));
+            }
         }
 
         private void RefreshPlayerRef()
@@ -164,6 +179,11 @@ namespace SoloLeveling.World
                         SpawnSingleRabbitSlot(i, isRespawn: false);
                     }
                 }
+            }
+
+            if (spawnBossOnStart && bossPrefab != null && _activeBoss == null && !_bossWaitingRespawn)
+            {
+                SpawnBoss();
             }
         }
 
@@ -439,6 +459,46 @@ namespace SoloLeveling.World
             }
         }
 
+        private void SpawnBoss()
+        {
+            if (bossPrefab == null) return;
+            Vector3 pos = bossSpawnAnchor != null ? bossSpawnAnchor.position : bossFallbackWorldPos;
+            pos.y = SampleSpawnGroundY(pos.x, pos.z);
+            Quaternion rot = bossSpawnAnchor != null
+                ? Quaternion.Euler(0f, bossSpawnAnchor.eulerAngles.y, 0f)
+                : Quaternion.Euler(0f, 190f, 0f);
+
+            GameObject inst = Instantiate(bossPrefab, pos, rot, _spawnedBoarsContainer);
+            inst.name = "[BOSS] Gorgoroth, Stormtusk Monarch";
+            _activeBoss = inst.GetComponent<BoarHealthAndXP>();
+            _bossWaitingRespawn = false;
+
+            if (_activeBoss != null)
+            {
+                _activeBoss.OnBoarDied += _ => HandleBossDied();
+            }
+        }
+
+        private void HandleBossDied()
+        {
+            _activeBoss = null;
+            if (enableRespawn && isActiveAndEnabled && !_bossWaitingRespawn)
+            {
+                _bossWaitingRespawn = true;
+                StartCoroutine(RespawnBossRoutine(bossRespawnDelaySeconds));
+            }
+        }
+
+        private IEnumerator RespawnBossRoutine(float delay)
+        {
+            yield return new WaitForSeconds(Mathf.Max(5f, delay));
+            _bossWaitingRespawn = false;
+            if (enableRespawn && _activeBoss == null)
+            {
+                SpawnBoss();
+            }
+        }
+
         private static float SampleSpawnGroundY(float x, float z)
         {
             if (Physics.Raycast(new Vector3(x, 80f, z), Vector3.down, out RaycastHit hit, 140f, ~0, QueryTriggerInteraction.Ignore))
@@ -478,6 +538,14 @@ namespace SoloLeveling.World
                     Gizmos.DrawSphere(pos + Vector3.up * 0.35f, 0.35f);
                     Gizmos.DrawWireSphere(pos, 9.5f);
                 }
+            }
+
+            if (spawnBossOnStart && bossPrefab != null)
+            {
+                Vector3 bPos = bossSpawnAnchor != null ? bossSpawnAnchor.position : bossFallbackWorldPos;
+                Gizmos.color = new Color(0.95f, 0.12f, 0.35f, 0.92f);
+                Gizmos.DrawSphere(bPos + Vector3.up * 1.8f, 1.25f);
+                Gizmos.DrawWireSphere(bPos, 10.0f);
             }
         }
     }

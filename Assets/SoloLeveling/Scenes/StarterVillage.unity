@@ -1286,6 +1286,37 @@ Transform:
   - {fileID: 1345952070}
   m_Father: {fileID: 1084052971}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &26206334
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 26206335}
+  m_Layer: 0
+  m_Name: RabbitSpawn_11_ApexApproach_Lv5
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &26206335
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 26206334}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.99904823, z: -0, w: -0.043619424}
+  m_LocalPosition: {x: 137, y: 19.92074, z: -244}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &28915232
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1606,6 +1637,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 34907309}
   m_Mesh: {fileID: 4300000, guid: 52395ca5bf3cecf41bb0489e6b1c4f7d, type: 2}
+--- !u!1 &35591146
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 35591147}
+  m_Layer: 0
+  m_Name: RabbitSpawn_02_EntranceWest_Lv1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &35591147
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 35591146}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.9396926, z: -0, w: 0.34202015}
+  m_LocalPosition: {x: 114, y: 10.559678, z: -166.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &35636202
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5608,37 +5670,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8663193615857709612, guid: 735868bbe7823df45ad2e16582ff4994, type: 3}
   m_PrefabInstance: {fileID: 132711347}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &138770018
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 138770019}
-  m_Layer: 0
-  m_Name: Spawn_16_UpperValleyEast_Lv4
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &138770019
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 138770018}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.35836798, z: -0, w: 0.93358046}
-  m_LocalPosition: {x: 148, y: 11.91951, z: -226}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &139798333
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6213,37 +6244,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4554173728160854606, guid: b50bf9d0f7e02e84690850a2271c10c2, type: 3}
   m_PrefabInstance: {fileID: 152015384}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &152630071
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 152630072}
-  m_Layer: 0
-  m_Name: RabbitSpawn_04_LowerMeadow_Lv2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &152630072
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 152630071}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.34202015, z: -0, w: 0.9396927}
-  m_LocalPosition: {x: 103.5, y: 10.283693, z: -181}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &153805231
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7707,6 +7707,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 178004893}
   m_Mesh: {fileID: 4300000, guid: eacf15b0352e19346852b351ee829067, type: 2}
+--- !u!1 &178857281
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 178857282}
+  m_Layer: 0
+  m_Name: Spawn_03_EntranceEast_Lv1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &178857282
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 178857281}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.34202015, z: -0, w: 0.9396927}
+  m_LocalPosition: {x: 85, y: 10.456501, z: -167}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &179309960
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8385,37 +8416,6 @@ Transform:
   - {fileID: 958895877}
   m_Father: {fileID: 1789901172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &200633065
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 200633066}
-  m_Layer: 0
-  m_Name: RabbitSpawn_06_MidSpine_Lv2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &200633066
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 200633065}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.81915206, z: -0, w: 0.57357645}
-  m_LocalPosition: {x: 126, y: 10.572127, z: -182}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &204112795
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8490,37 +8490,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8822104561123559857, guid: ef65496ad8a8a8f46a7b75ab14a57ea0, type: 3}
   m_PrefabInstance: {fileID: 204112795}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &205179625
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 205179626}
-  m_Layer: 0
-  m_Name: RabbitSpawn_07_CentralPlain_Lv3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &205179626
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 205179625}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.1305262, z: -0, w: 0.9914449}
-  m_LocalPosition: {x: 114, y: 10.196777, z: -201}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &206543498
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8922,6 +8891,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3241875196861147979, guid: 95cd6d29874c90b4bbe18d1cdd75df08, type: 3}
   m_PrefabInstance: {fileID: 218092971}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &219398723
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 219398724}
+  m_Layer: 0
+  m_Name: BossSpawn_ApexStormBarrow_Monarch
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &219398724
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 219398723}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.9961947, z: -0, w: -0.08715577}
+  m_LocalPosition: {x: 136, y: 20.345194, z: -252}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &222848038
 GameObject:
   m_ObjectHideFlags: 0
@@ -10706,37 +10706,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.5, y: 18, z: 23.427416}
   m_Center: {x: 0, y: 0, z: 0}
---- !u!1 &268556190
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 268556191}
-  m_Layer: 0
-  m_Name: Spawn_08_WestBasinEdge_Lv2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &268556191
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 268556190}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.92387956, z: -0, w: 0.38268346}
-  m_LocalPosition: {x: 134, y: 10.4936695, z: -177}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &270084680
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11451,6 +11420,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8663193615857709612, guid: 735868bbe7823df45ad2e16582ff4994, type: 3}
   m_PrefabInstance: {fileID: 290877554}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &292233254
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 292233255}
+  m_Layer: 0
+  m_Name: RabbitSpawn_10_UpperValley_Lv4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &292233255
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292233254}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.38268346, z: -0, w: 0.9238795}
+  m_LocalPosition: {x: 130, y: 10.868863, z: -222}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &293051683
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11951,6 +11951,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8822104561123559857, guid: ef65496ad8a8a8f46a7b75ab14a57ea0, type: 3}
   m_PrefabInstance: {fileID: 311135246}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &311804061
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 311804062}
+  m_Layer: 0
+  m_Name: Spawn_04_LowerMeadowNorth_Lv1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &311804062
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 311804061}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.9914449, z: -0, w: -0.13052621}
+  m_LocalPosition: {x: 118, y: 10.535995, z: -172}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &314339591
 GameObject:
   m_ObjectHideFlags: 0
@@ -13414,6 +13445,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1053278852489229405, guid: 1336db4d43d1f1f498d0c2bec6710ee4, type: 3}
   m_PrefabInstance: {fileID: 337574540}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &338919961
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 338919962}
+  m_Layer: 0
+  m_Name: RabbitSpawn_07_CentralPlain_Lv3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &338919962
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 338919961}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.1305262, z: -0, w: 0.9914449}
+  m_LocalPosition: {x: 114, y: 10.196777, z: -201}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &339185620
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15832,6 +15894,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8822104561123559857, guid: ef65496ad8a8a8f46a7b75ab14a57ea0, type: 3}
   m_PrefabInstance: {fileID: 379189454}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &381415750
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 381415751}
+  m_Layer: 0
+  m_Name: Spawn_02_EntranceWest_Lv1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &381415751
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 381415750}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.9848078, z: -0, w: 0.17364824}
+  m_LocalPosition: {x: 109, y: 10.617285, z: -163}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &382225313
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -16548,37 +16641,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 544626539082597979, guid: 2a87c6d779cadc34398127d3a1eb83f7, type: 3}
   m_PrefabInstance: {fileID: 395586357}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &399108181
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 399108182}
-  m_Layer: 0
-  m_Name: Spawn_17_ApexBarrowAlpha_Lv5
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &399108182
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 399108181}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.9961947, z: -0, w: 0.087155804}
-  m_LocalPosition: {x: 133.5, y: 20.109638, z: -249.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &399338895
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -19050,37 +19112,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 599008874304762238, guid: 06107b2e31d30f94696f5830fbe22a9c, type: 3}
   m_PrefabInstance: {fileID: 446757633}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &447197711
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 447197712}
-  m_Layer: 0
-  m_Name: Spawn_02_EntranceWest_Lv1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &447197712
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 447197711}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.9848078, z: -0, w: 0.17364824}
-  m_LocalPosition: {x: 109, y: 10.617285, z: -163}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &448186941
 GameObject:
   m_ObjectHideFlags: 0
@@ -21826,37 +21857,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1381798387201160467, guid: 590f199e344d37641aea71556bf70279, type: 3}
   m_PrefabInstance: {fileID: 518985223}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &520292734
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 520292735}
-  m_Layer: 0
-  m_Name: RabbitSpawn_10_UpperValley_Lv4
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &520292735
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 520292734}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.38268346, z: -0, w: 0.9238795}
-  m_LocalPosition: {x: 130, y: 10.868863, z: -222}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &524328682
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -22350,37 +22350,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1381798387201160467, guid: 590f199e344d37641aea71556bf70279, type: 3}
   m_PrefabInstance: {fileID: 531980907}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &532353637
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 532353638}
-  m_Layer: 0
-  m_Name: Spawn_10_CentralPlain_Lv3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &532353638
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 532353637}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.21643962, z: -0, w: 0.976296}
-  m_LocalPosition: {x: 121, y: 10.032906, z: -198}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &532649303
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -25234,6 +25203,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8663193615857709612, guid: 735868bbe7823df45ad2e16582ff4994, type: 3}
   m_PrefabInstance: {fileID: 589874622}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &592643356
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 592643357}
+  m_Layer: 0
+  m_Name: Spawn_17_ApexBarrowAlpha_Lv5
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &592643357
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 592643356}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.99904823, z: -0, w: 0.043619454}
+  m_LocalPosition: {x: 124, y: 18.55296, z: -240}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &593190749
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -25316,37 +25316,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7122344522350059447, guid: 6d31d3d2875f3854faebdbf355e7622e, type: 3}
   m_PrefabInstance: {fileID: 593190749}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &595650856
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 595650857}
-  m_Layer: 0
-  m_Name: RabbitSpawn_08_WestRidge_Lv3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &595650857
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 595650856}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.57357645, z: -0, w: 0.81915206}
-  m_LocalPosition: {x: 141, y: 10.255915, z: -193}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &596103218
 GameObject:
   m_ObjectHideFlags: 0
@@ -25816,35 +25785,36 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 155145947}
-  - {fileID: 1996976319}
-  - {fileID: 447197712}
-  - {fileID: 1270965273}
-  - {fileID: 633948462}
-  - {fileID: 996857082}
-  - {fileID: 1798787080}
-  - {fileID: 752375748}
-  - {fileID: 268556191}
-  - {fileID: 992830493}
-  - {fileID: 532353638}
-  - {fileID: 2111322043}
-  - {fileID: 1134367573}
-  - {fileID: 1623756618}
-  - {fileID: 949703504}
-  - {fileID: 910235483}
-  - {fileID: 138770019}
-  - {fileID: 399108182}
-  - {fileID: 1009147484}
-  - {fileID: 1927912059}
-  - {fileID: 1932367826}
-  - {fileID: 1395592576}
-  - {fileID: 152630072}
-  - {fileID: 771065353}
-  - {fileID: 200633066}
-  - {fileID: 205179626}
-  - {fileID: 595650857}
-  - {fileID: 1643703253}
-  - {fileID: 520292735}
-  - {fileID: 641804932}
+  - {fileID: 1638185065}
+  - {fileID: 381415751}
+  - {fileID: 178857282}
+  - {fileID: 311804062}
+  - {fileID: 1626530635}
+  - {fileID: 739644170}
+  - {fileID: 1837017934}
+  - {fileID: 1728226036}
+  - {fileID: 1766112669}
+  - {fileID: 806237416}
+  - {fileID: 1445698478}
+  - {fileID: 1272492574}
+  - {fileID: 1550892151}
+  - {fileID: 1739603578}
+  - {fileID: 1851684374}
+  - {fileID: 1495909088}
+  - {fileID: 592643357}
+  - {fileID: 825694742}
+  - {fileID: 1882779393}
+  - {fileID: 35591147}
+  - {fileID: 1359511505}
+  - {fileID: 1503862200}
+  - {fileID: 999893377}
+  - {fileID: 1544682154}
+  - {fileID: 338919962}
+  - {fileID: 1791038256}
+  - {fileID: 2035537821}
+  - {fileID: 292233255}
+  - {fileID: 26206335}
+  - {fileID: 219398724}
   m_Father: {fileID: 16720710}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &602268166
@@ -25877,150 +25847,154 @@ MonoBehaviour:
   - slotLabel: Spawn_01_PassClearing_Lv1 (Lv.1)
     boarLevel: 1
     customDisplayName: Young Dreadfang Boar
-    spawnAnchor: {fileID: 1996976319}
+    spawnAnchor: {fileID: 1638185065}
     fallbackWorldPos: {x: 96, y: 10.548631, z: -156.5}
   - slotLabel: Spawn_02_EntranceWest_Lv1 (Lv.1)
     boarLevel: 1
     customDisplayName: Young Dreadfang Boar
-    spawnAnchor: {fileID: 447197712}
+    spawnAnchor: {fileID: 381415751}
     fallbackWorldPos: {x: 109, y: 10.617285, z: -163}
   - slotLabel: Spawn_03_EntranceEast_Lv1 (Lv.1)
     boarLevel: 1
     customDisplayName: Young Dreadfang Boar
-    spawnAnchor: {fileID: 1270965273}
+    spawnAnchor: {fileID: 178857282}
     fallbackWorldPos: {x: 85, y: 10.456501, z: -167}
   - slotLabel: Spawn_04_LowerMeadowNorth_Lv1 (Lv.1)
     boarLevel: 1
     customDisplayName: Young Dreadfang Boar
-    spawnAnchor: {fileID: 633948462}
+    spawnAnchor: {fileID: 311804062}
     fallbackWorldPos: {x: 118, y: 10.535995, z: -172}
   - slotLabel: Spawn_05_LowerMeadow_Lv2 (Lv.2)
     boarLevel: 2
     customDisplayName: Dreadfang Prowler
-    spawnAnchor: {fileID: 996857082}
+    spawnAnchor: {fileID: 1626530635}
     fallbackWorldPos: {x: 97, y: 10.220454, z: -183}
   - slotLabel: Spawn_06_EastKnollApproach_Lv2 (Lv.2)
     boarLevel: 2
     customDisplayName: Dreadfang Prowler
-    spawnAnchor: {fileID: 1798787080}
+    spawnAnchor: {fileID: 739644170}
     fallbackWorldPos: {x: 74, y: 11.779178, z: -180}
   - slotLabel: Spawn_07_MidSpineTrail_Lv2 (Lv.2)
     boarLevel: 2
     customDisplayName: Dreadfang Prowler
-    spawnAnchor: {fileID: 752375748}
+    spawnAnchor: {fileID: 1837017934}
     fallbackWorldPos: {x: 113, y: 10.110467, z: -187.5}
   - slotLabel: Spawn_08_WestBasinEdge_Lv2 (Lv.2)
     boarLevel: 2
     customDisplayName: Dreadfang Prowler
-    spawnAnchor: {fileID: 268556191}
+    spawnAnchor: {fileID: 1728226036}
     fallbackWorldPos: {x: 134, y: 10.4936695, z: -177}
   - slotLabel: Spawn_09_EastLookoutKnoll_Lv3 (Lv.3)
     boarLevel: 3
     customDisplayName: Stormhide Boar
-    spawnAnchor: {fileID: 992830493}
+    spawnAnchor: {fileID: 1766112669}
     fallbackWorldPos: {x: 60.5, y: 14.731403, z: -191.5}
   - slotLabel: Spawn_10_CentralPlain_Lv3 (Lv.3)
     boarLevel: 3
     customDisplayName: Stormhide Boar
-    spawnAnchor: {fileID: 532353638}
+    spawnAnchor: {fileID: 806237416}
     fallbackWorldPos: {x: 121, y: 10.032906, z: -198}
   - slotLabel: Spawn_11_CentralMeadowWest_Lv3 (Lv.3)
     boarLevel: 3
     customDisplayName: Stormhide Boar
-    spawnAnchor: {fileID: 2111322043}
+    spawnAnchor: {fileID: 1445698478}
     fallbackWorldPos: {x: 102, y: 10.747903, z: -206}
   - slotLabel: Spawn_12_WestRidgeApproach_Lv3 (Lv.3)
     boarLevel: 3
     customDisplayName: Stormhide Boar
-    spawnAnchor: {fileID: 1134367573}
+    spawnAnchor: {fileID: 1272492574}
     fallbackWorldPos: {x: 146, y: 11.584275, z: -196}
   - slotLabel: Spawn_13_WestThunderRidge_Lv4 (Lv.4)
     boarLevel: 4
     customDisplayName: Craghorn Razorback
-    spawnAnchor: {fileID: 1623756618}
+    spawnAnchor: {fileID: 1550892151}
     fallbackWorldPos: {x: 167.5, y: 15.971579, z: -197.5}
   - slotLabel: Spawn_14_WestRidgeFlank_Lv4 (Lv.4)
     boarLevel: 4
     customDisplayName: Craghorn Razorback
-    spawnAnchor: {fileID: 949703504}
+    spawnAnchor: {fileID: 1739603578}
     fallbackWorldPos: {x: 176, y: 14.317851, z: -214}
   - slotLabel: Spawn_15_UpperValleyWest_Lv4 (Lv.4)
     boarLevel: 4
     customDisplayName: Craghorn Razorback
-    spawnAnchor: {fileID: 910235483}
+    spawnAnchor: {fileID: 1851684374}
     fallbackWorldPos: {x: 113, y: 10.433602, z: -225}
   - slotLabel: Spawn_16_UpperValleyEast_Lv4 (Lv.4)
     boarLevel: 4
     customDisplayName: Craghorn Razorback
-    spawnAnchor: {fileID: 138770019}
+    spawnAnchor: {fileID: 1495909088}
     fallbackWorldPos: {x: 148, y: 11.91951, z: -226}
   - slotLabel: Spawn_17_ApexBarrowAlpha_Lv5 (Lv.5)
     boarLevel: 5
     customDisplayName: Thundertusk Alpha
-    spawnAnchor: {fileID: 399108182}
-    fallbackWorldPos: {x: 133.5, y: 20.109638, z: -249.5}
+    spawnAnchor: {fileID: 592643357}
+    fallbackWorldPos: {x: 124, y: 18.55296, z: -240}
   - slotLabel: Spawn_18_ApexBarrowGuard_Lv5 (Lv.5)
     boarLevel: 5
     customDisplayName: Thundertusk Alpha
-    spawnAnchor: {fileID: 1009147484}
-    fallbackWorldPos: {x: 142, y: 20.828482, z: -256.5}
+    spawnAnchor: {fileID: 825694742}
+    fallbackWorldPos: {x: 148.5, y: 19.192787, z: -242}
   rabbitPrefab: {fileID: 2798774765025201402, guid: 549fcde5ce6f34970a4b1fe9dd6b9a65, type: 3}
   rabbitSpawnSlots:
   - slotLabel: RabbitSpawn_01_PassGrass_Lv1 (Lv.1)
     boarLevel: 1
     customDisplayName: 
-    spawnAnchor: {fileID: 1927912059}
+    spawnAnchor: {fileID: 1882779393}
     fallbackWorldPos: {x: 101.5, y: 10.645875, z: -159}
   - slotLabel: RabbitSpawn_02_EntranceWest_Lv1 (Lv.1)
     boarLevel: 1
     customDisplayName: 
-    spawnAnchor: {fileID: 1932367826}
+    spawnAnchor: {fileID: 35591147}
     fallbackWorldPos: {x: 114, y: 10.559678, z: -166.5}
   - slotLabel: RabbitSpawn_03_EntranceEast_Lv1 (Lv.1)
     boarLevel: 1
     customDisplayName: 
-    spawnAnchor: {fileID: 1395592576}
+    spawnAnchor: {fileID: 1359511505}
     fallbackWorldPos: {x: 89.5, y: 10.400534, z: -171}
   - slotLabel: RabbitSpawn_04_LowerMeadow_Lv2 (Lv.2)
     boarLevel: 2
     customDisplayName: 
-    spawnAnchor: {fileID: 152630072}
+    spawnAnchor: {fileID: 1503862200}
     fallbackWorldPos: {x: 103.5, y: 10.283693, z: -181}
   - slotLabel: RabbitSpawn_05_EastKnoll_Lv2 (Lv.2)
     boarLevel: 2
     customDisplayName: 
-    spawnAnchor: {fileID: 771065353}
+    spawnAnchor: {fileID: 999893377}
     fallbackWorldPos: {x: 79.5, y: 11.013219, z: -184.5}
   - slotLabel: RabbitSpawn_06_MidSpine_Lv2 (Lv.2)
     boarLevel: 2
     customDisplayName: 
-    spawnAnchor: {fileID: 200633066}
+    spawnAnchor: {fileID: 1544682154}
     fallbackWorldPos: {x: 126, y: 10.572127, z: -182}
   - slotLabel: RabbitSpawn_07_CentralPlain_Lv3 (Lv.3)
     boarLevel: 3
     customDisplayName: 
-    spawnAnchor: {fileID: 205179626}
+    spawnAnchor: {fileID: 338919962}
     fallbackWorldPos: {x: 114, y: 10.196777, z: -201}
   - slotLabel: RabbitSpawn_08_WestRidge_Lv3 (Lv.3)
     boarLevel: 3
     customDisplayName: 
-    spawnAnchor: {fileID: 595650857}
+    spawnAnchor: {fileID: 1791038256}
     fallbackWorldPos: {x: 141, y: 10.255915, z: -193}
   - slotLabel: RabbitSpawn_09_WestRidge_Lv4 (Lv.4)
     boarLevel: 4
     customDisplayName: 
-    spawnAnchor: {fileID: 1643703253}
+    spawnAnchor: {fileID: 2035537821}
     fallbackWorldPos: {x: 162, y: 16.237316, z: -206}
   - slotLabel: RabbitSpawn_10_UpperValley_Lv4 (Lv.4)
     boarLevel: 4
     customDisplayName: 
-    spawnAnchor: {fileID: 520292735}
+    spawnAnchor: {fileID: 292233255}
     fallbackWorldPos: {x: 130, y: 10.868863, z: -222}
   - slotLabel: RabbitSpawn_11_ApexApproach_Lv5 (Lv.5)
     boarLevel: 5
     customDisplayName: 
-    spawnAnchor: {fileID: 641804932}
+    spawnAnchor: {fileID: 26206335}
     fallbackWorldPos: {x: 137, y: 19.92074, z: -244}
+  bossPrefab: {fileID: 7038915942062061072, guid: 088e89ec7037944bab5564e8f6b1897f, type: 3}
+  bossSpawnAnchor: {fileID: 219398724}
+  bossFallbackWorldPos: {x: 136, y: 20.345194, z: -252}
+  bossRespawnDelaySeconds: 45
 --- !u!1 &606452796
 GameObject:
   m_ObjectHideFlags: 0
@@ -27779,37 +27753,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8822104561123559857, guid: ef65496ad8a8a8f46a7b75ab14a57ea0, type: 3}
   m_PrefabInstance: {fileID: 633819236}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &633948461
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 633948462}
-  m_Layer: 0
-  m_Name: Spawn_04_LowerMeadowNorth_Lv1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &633948462
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 633948461}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.9914449, z: -0, w: -0.13052621}
-  m_LocalPosition: {x: 118, y: 10.535995, z: -172}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &635561167
 GameObject:
   m_ObjectHideFlags: 0
@@ -28154,37 +28097,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4554173728160854606, guid: b50bf9d0f7e02e84690850a2271c10c2, type: 3}
   m_PrefabInstance: {fileID: 641510850}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &641804931
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 641804932}
-  m_Layer: 0
-  m_Name: RabbitSpawn_11_ApexApproach_Lv5
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &641804932
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 641804931}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.99904823, z: -0, w: -0.043619424}
-  m_LocalPosition: {x: 137, y: 19.92074, z: -244}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &642045111
 GameObject:
   m_ObjectHideFlags: 0
@@ -35070,6 +34982,37 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &739644169
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 739644170}
+  m_Layer: 0
+  m_Name: Spawn_06_EastKnollApproach_Lv2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &739644170
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 739644169}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.46174863, z: -0, w: 0.8870109}
+  m_LocalPosition: {x: 74, y: 11.779178, z: -180}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &741052622
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -35446,37 +35389,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 599008874304762238, guid: 06107b2e31d30f94696f5830fbe22a9c, type: 3}
   m_PrefabInstance: {fileID: 748447853}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &752375747
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 752375748}
-  m_Layer: 0
-  m_Name: Spawn_07_MidSpineTrail_Lv2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &752375748
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 752375747}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.1736482, z: -0, w: 0.9848078}
-  m_LocalPosition: {x: 113, y: 10.110467, z: -187.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &753620598
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -36264,37 +36176,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1053278852489229405, guid: 1336db4d43d1f1f498d0c2bec6710ee4, type: 3}
   m_PrefabInstance: {fileID: 769277718}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &771065352
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 771065353}
-  m_Layer: 0
-  m_Name: RabbitSpawn_05_EastKnoll_Lv2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &771065353
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 771065352}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: 79.5, y: 11.013219, z: -184.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &772499605
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -40334,6 +40215,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1963669111}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &806237415
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 806237416}
+  m_Layer: 0
+  m_Name: Spawn_10_CentralPlain_Lv3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &806237416
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 806237415}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.21643962, z: -0, w: 0.976296}
+  m_LocalPosition: {x: 121, y: 10.032906, z: -198}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &811787292
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -40986,6 +40898,37 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.5, y: 18, z: 30.329645}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &825694741
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 825694742}
+  m_Layer: 0
+  m_Name: Spawn_18_ApexBarrowGuard_Lv5
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &825694742
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 825694741}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.976296, z: -0, w: -0.21643962}
+  m_LocalPosition: {x: 148.5, y: 19.192787, z: -242}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &826616525
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -45230,37 +45173,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8822104561123559857, guid: ef65496ad8a8a8f46a7b75ab14a57ea0, type: 3}
   m_PrefabInstance: {fileID: 908174500}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &910235482
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 910235483}
-  m_Layer: 0
-  m_Name: Spawn_15_UpperValleyWest_Lv4
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &910235483
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 910235482}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.15643448, z: -0, w: 0.98768836}
-  m_LocalPosition: {x: 113, y: 10.433602, z: -225}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &910312669
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -46582,37 +46494,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8510806088581733481, guid: 655eb00372a860d4c906071f499ed63d, type: 3}
   m_PrefabInstance: {fileID: 948302709}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &949703503
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 949703504}
-  m_Layer: 0
-  m_Name: Spawn_14_WestRidgeFlank_Lv4
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &949703504
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 949703503}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.9659258, z: -0, w: 0.25881907}
-  m_LocalPosition: {x: 176, y: 14.317851, z: -214}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &952079607
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -48112,37 +47993,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 9068356814436899724, guid: 397b9c99e94fd27438a72112ca2be71f, type: 3}
   m_PrefabInstance: {fileID: 985816816}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &992830492
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 992830493}
-  m_Layer: 0
-  m_Name: Spawn_09_EastLookoutKnoll_Lv3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &992830493
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 992830492}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.656059, z: -0, w: 0.7547096}
-  m_LocalPosition: {x: 60.5, y: 14.731403, z: -191.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &996758441
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -48217,37 +48067,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1053278852489229405, guid: 1336db4d43d1f1f498d0c2bec6710ee4, type: 3}
   m_PrefabInstance: {fileID: 996758441}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &996857081
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 996857082}
-  m_Layer: 0
-  m_Name: Spawn_05_LowerMeadow_Lv2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &996857082
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 996857081}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.104528464, z: -0, w: 0.9945219}
-  m_LocalPosition: {x: 97, y: 10.220454, z: -183}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &999655950
 GameObject:
   m_ObjectHideFlags: 0
@@ -48457,6 +48276,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8822104561123559857, guid: ef65496ad8a8a8f46a7b75ab14a57ea0, type: 3}
   m_PrefabInstance: {fileID: 999797304}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &999893376
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 999893377}
+  m_Layer: 0
+  m_Name: RabbitSpawn_05_EastKnoll_Lv2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &999893377
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 999893376}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 79.5, y: 11.013219, z: -184.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &999934332
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -48835,37 +48685,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8663193615857709612, guid: 735868bbe7823df45ad2e16582ff4994, type: 3}
   m_PrefabInstance: {fileID: 1007307873}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1009147483
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1009147484}
-  m_Layer: 0
-  m_Name: Spawn_18_ApexBarrowGuard_Lv5
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1009147484
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1009147483}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.976296, z: -0, w: -0.21643962}
-  m_LocalPosition: {x: 142, y: 20.828482, z: -256.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1011628485
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -54937,37 +54756,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7122344522350059447, guid: 6d31d3d2875f3854faebdbf355e7622e, type: 3}
   m_PrefabInstance: {fileID: 1132244447}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1134367572
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1134367573}
-  m_Layer: 0
-  m_Name: Spawn_12_WestRidgeApproach_Lv3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1134367573
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1134367572}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.6755902, z: -0, w: 0.7372774}
-  m_LocalPosition: {x: 146, y: 11.584275, z: -196}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1134936102
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -64984,37 +64772,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8822104561123559857, guid: ef65496ad8a8a8f46a7b75ab14a57ea0, type: 3}
   m_PrefabInstance: {fileID: 1268247804}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1270965272
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1270965273}
-  m_Layer: 0
-  m_Name: Spawn_03_EntranceEast_Lv1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1270965273
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1270965272}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.34202015, z: -0, w: 0.9396927}
-  m_LocalPosition: {x: 85, y: 10.456501, z: -167}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1271776618
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -65089,6 +64846,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 599008874304762238, guid: 06107b2e31d30f94696f5830fbe22a9c, type: 3}
   m_PrefabInstance: {fileID: 1271776618}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1272492573
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1272492574}
+  m_Layer: 0
+  m_Name: Spawn_12_WestRidgeApproach_Lv3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1272492574
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1272492573}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.6755902, z: -0, w: 0.7372774}
+  m_LocalPosition: {x: 146, y: 11.584275, z: -196}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1272984984
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -68957,6 +68745,37 @@ Transform:
   - {fileID: 405719648}
   m_Father: {fileID: 531553985}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1359511504
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1359511505}
+  m_Layer: 0
+  m_Name: RabbitSpawn_03_EntranceEast_Lv1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1359511505
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1359511504}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.53729963, z: -0, w: 0.8433914}
+  m_LocalPosition: {x: 89.5, y: 10.400534, z: -171}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1361929174
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -69986,37 +69805,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1543994438741676247, guid: c37497cfcca69864f8e891a169a1db8d, type: 3}
   m_PrefabInstance: {fileID: 1393965272}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1395592575
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1395592576}
-  m_Layer: 0
-  m_Name: RabbitSpawn_03_EntranceEast_Lv1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1395592576
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1395592575}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.53729963, z: -0, w: 0.8433914}
-  m_LocalPosition: {x: 89.5, y: 10.400534, z: -171}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1397627688
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -72230,6 +72018,37 @@ Transform:
   m_Children:
   - {fileID: 2075481720}
   m_Father: {fileID: 1639709175}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1445698477
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1445698478}
+  m_Layer: 0
+  m_Name: Spawn_11_CentralMeadowWest_Lv3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1445698478
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1445698477}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.3007058, z: -0, w: 0.95371693}
+  m_LocalPosition: {x: 102, y: 10.747903, z: -206}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1446581579
 PrefabInstance:
@@ -74934,6 +74753,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1493578892}
   m_Mesh: {fileID: 4300000, guid: 11b736a6ac9137940a6b761766aa0a4f, type: 2}
+--- !u!1 &1495909087
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1495909088}
+  m_Layer: 0
+  m_Name: Spawn_16_UpperValleyEast_Lv4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1495909088
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1495909087}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.35836798, z: -0, w: 0.93358046}
+  m_LocalPosition: {x: 148, y: 11.91951, z: -226}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1497546031
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -75156,6 +75006,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 599008874304762238, guid: 06107b2e31d30f94696f5830fbe22a9c, type: 3}
   m_PrefabInstance: {fileID: 1500488034}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1503862199
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1503862200}
+  m_Layer: 0
+  m_Name: RabbitSpawn_04_LowerMeadow_Lv2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1503862200
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1503862199}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.34202015, z: -0, w: 0.9396927}
+  m_LocalPosition: {x: 103.5, y: 10.283693, z: -181}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1508411448
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -78958,6 +78839,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8663193615857709612, guid: 735868bbe7823df45ad2e16582ff4994, type: 3}
   m_PrefabInstance: {fileID: 1539863167}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1544682153
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1544682154}
+  m_Layer: 0
+  m_Name: RabbitSpawn_06_MidSpine_Lv2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1544682154
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1544682153}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.81915206, z: -0, w: 0.57357645}
+  m_LocalPosition: {x: 126, y: 10.572127, z: -182}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1546412694
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -79114,6 +79026,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 544626539082597979, guid: 2a87c6d779cadc34398127d3a1eb83f7, type: 3}
   m_PrefabInstance: {fileID: 1550547969}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1550892150
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1550892151}
+  m_Layer: 0
+  m_Name: Spawn_13_WestThunderRidge_Lv4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1550892151
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1550892150}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.81915206, z: -0, w: 0.57357645}
+  m_LocalPosition: {x: 167.5, y: 15.971579, z: -197.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1552730960
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -81975,37 +81918,6 @@ Transform:
   - {fileID: 257686942}
   m_Father: {fileID: 63644644}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1623756617
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1623756618}
-  m_Layer: 0
-  m_Name: Spawn_13_WestThunderRidge_Lv4
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1623756618
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1623756617}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.81915206, z: -0, w: 0.57357645}
-  m_LocalPosition: {x: 167.5, y: 15.971579, z: -197.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1624794612
 GameObject:
   m_ObjectHideFlags: 0
@@ -82120,6 +82032,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1238237867287723163, guid: e77090f792cd58348b53823d2c4eba4d, type: 3}
   m_PrefabInstance: {fileID: 1626452006}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1626530634
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1626530635}
+  m_Layer: 0
+  m_Name: Spawn_05_LowerMeadow_Lv2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1626530635
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1626530634}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.104528464, z: -0, w: 0.9945219}
+  m_LocalPosition: {x: 97, y: 10.220454, z: -183}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1630373131
 GameObject:
   m_ObjectHideFlags: 0
@@ -82623,6 +82566,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8822104561123559857, guid: ef65496ad8a8a8f46a7b75ab14a57ea0, type: 3}
   m_PrefabInstance: {fileID: 1636329619}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1638185064
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1638185065}
+  m_Layer: 0
+  m_Name: Spawn_01_PassClearing_Lv1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1638185065
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1638185064}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.95371693, z: -0, w: 0.30070582}
+  m_LocalPosition: {x: 96, y: 10.548631, z: -156.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1639709174
 GameObject:
   m_ObjectHideFlags: 0
@@ -82865,37 +82839,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3943333840960709543, guid: dd25d3434ce65b340a7dddd360923280, type: 3}
   m_PrefabInstance: {fileID: 1641663593}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1643703252
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1643703253}
-  m_Layer: 0
-  m_Name: RabbitSpawn_09_WestRidge_Lv4
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1643703253
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1643703252}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.8870109, z: -0, w: 0.4617486}
-  m_LocalPosition: {x: 162, y: 16.237316, z: -206}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1643998410
 GameObject:
   m_ObjectHideFlags: 0
@@ -87160,6 +87103,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4554173728160854606, guid: b50bf9d0f7e02e84690850a2271c10c2, type: 3}
   m_PrefabInstance: {fileID: 1728019905}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1728226035
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1728226036}
+  m_Layer: 0
+  m_Name: Spawn_08_WestBasinEdge_Lv2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1728226036
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1728226035}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.92387956, z: -0, w: 0.38268346}
+  m_LocalPosition: {x: 134, y: 10.4936695, z: -177}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1729575630
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -87386,6 +87360,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1238237867287723163, guid: e77090f792cd58348b53823d2c4eba4d, type: 3}
   m_PrefabInstance: {fileID: 1735103752}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1739603577
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1739603578}
+  m_Layer: 0
+  m_Name: Spawn_14_WestRidgeFlank_Lv4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1739603578
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1739603577}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.9659258, z: -0, w: 0.25881907}
+  m_LocalPosition: {x: 176, y: 14.317851, z: -214}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1743582475
 GameObject:
   m_ObjectHideFlags: 0
@@ -88566,6 +88571,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 544626539082597979, guid: 2a87c6d779cadc34398127d3a1eb83f7, type: 3}
   m_PrefabInstance: {fileID: 1765850334}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1766112668
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1766112669}
+  m_Layer: 0
+  m_Name: Spawn_09_EastLookoutKnoll_Lv3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1766112669
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1766112668}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.656059, z: -0, w: 0.7547096}
+  m_LocalPosition: {x: 60.5, y: 14.731403, z: -191.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1768079149
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -91978,6 +92014,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1791027532}
   m_Mesh: {fileID: 4300000, guid: 11b736a6ac9137940a6b761766aa0a4f, type: 2}
+--- !u!1 &1791038255
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1791038256}
+  m_Layer: 0
+  m_Name: RabbitSpawn_08_WestRidge_Lv3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1791038256
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1791038255}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.57357645, z: -0, w: 0.81915206}
+  m_LocalPosition: {x: 141, y: 10.255915, z: -193}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1794822290
 GameObject:
   m_ObjectHideFlags: 0
@@ -92240,37 +92307,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1053278852489229405, guid: 1336db4d43d1f1f498d0c2bec6710ee4, type: 3}
   m_PrefabInstance: {fileID: 1796946961}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1798787079
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1798787080}
-  m_Layer: 0
-  m_Name: Spawn_06_EastKnollApproach_Lv2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1798787080
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1798787079}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.46174863, z: -0, w: 0.8870109}
-  m_LocalPosition: {x: 74, y: 11.779178, z: -180}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1799866371
 GameObject:
   m_ObjectHideFlags: 0
@@ -94314,6 +94350,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1053278852489229405, guid: 1336db4d43d1f1f498d0c2bec6710ee4, type: 3}
   m_PrefabInstance: {fileID: 1836870444}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1837017933
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1837017934}
+  m_Layer: 0
+  m_Name: Spawn_07_MidSpineTrail_Lv2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1837017934
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1837017933}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.1736482, z: -0, w: 0.9848078}
+  m_LocalPosition: {x: 113, y: 10.110467, z: -187.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1838429419
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -95051,6 +95118,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3241875196861147979, guid: 95cd6d29874c90b4bbe18d1cdd75df08, type: 3}
   m_PrefabInstance: {fileID: 1849254560}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1851684373
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1851684374}
+  m_Layer: 0
+  m_Name: Spawn_15_UpperValleyWest_Lv4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1851684374
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1851684373}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.15643448, z: -0, w: 0.98768836}
+  m_LocalPosition: {x: 113, y: 10.433602, z: -225}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1855297283
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -96793,6 +96891,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8663193615857709612, guid: 735868bbe7823df45ad2e16582ff4994, type: 3}
   m_PrefabInstance: {fileID: 1882467303}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1882779392
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1882779393}
+  m_Layer: 0
+  m_Name: RabbitSpawn_01_PassGrass_Lv1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1882779393
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1882779392}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.21643962, z: -0, w: 0.976296}
+  m_LocalPosition: {x: 101.5, y: 10.645875, z: -159}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1883388441
 GameObject:
   m_ObjectHideFlags: 0
@@ -98736,37 +98865,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7122344522350059447, guid: 6d31d3d2875f3854faebdbf355e7622e, type: 3}
   m_PrefabInstance: {fileID: 1924182497}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1927912058
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1927912059}
-  m_Layer: 0
-  m_Name: RabbitSpawn_01_PassGrass_Lv1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1927912059
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1927912058}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.21643962, z: -0, w: 0.976296}
-  m_LocalPosition: {x: 101.5, y: 10.645875, z: -159}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1928279580
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -99095,37 +99193,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 544626539082597979, guid: 2a87c6d779cadc34398127d3a1eb83f7, type: 3}
   m_PrefabInstance: {fileID: 1930072593}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1932367825
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1932367826}
-  m_Layer: 0
-  m_Name: RabbitSpawn_02_EntranceWest_Lv1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1932367826
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1932367825}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.9396926, z: -0, w: 0.34202015}
-  m_LocalPosition: {x: 114, y: 10.559678, z: -166.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1932494321
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -102298,37 +102365,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8510806088581733481, guid: 655eb00372a860d4c906071f499ed63d, type: 3}
   m_PrefabInstance: {fileID: 1996654291}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1996976318
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1996976319}
-  m_Layer: 0
-  m_Name: Spawn_01_PassClearing_Lv1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1996976319
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1996976318}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.95371693, z: -0, w: 0.30070582}
-  m_LocalPosition: {x: 96, y: 10.548631, z: -156.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &2000800983
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -104113,6 +104149,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1053278852489229405, guid: 1336db4d43d1f1f498d0c2bec6710ee4, type: 3}
   m_PrefabInstance: {fileID: 2035318256}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2035537820
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2035537821}
+  m_Layer: 0
+  m_Name: RabbitSpawn_09_WestRidge_Lv4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2035537821
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2035537820}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.8870109, z: -0, w: 0.4617486}
+  m_LocalPosition: {x: 162, y: 16.237316, z: -206}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 602268165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &2037143448
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -107673,37 +107740,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3241875196861147979, guid: 95cd6d29874c90b4bbe18d1cdd75df08, type: 3}
   m_PrefabInstance: {fileID: 2111069615}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &2111322042
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2111322043}
-  m_Layer: 0
-  m_Name: Spawn_11_CentralMeadowWest_Lv3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2111322043
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2111322042}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.3007058, z: -0, w: 0.95371693}
-  m_LocalPosition: {x: 102, y: 10.747903, z: -206}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 602268165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &2112774600
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -450,9 +450,15 @@ namespace SoloLeveling.UI
             {
                 targetEnemy = MonsterEnemy.ActiveBoss;
             }
+            else if (targetEnemy == null && targetBoar == null && BoarHealthAndXP.ActiveBoarBoss != null &&
+                     !BoarHealthAndXP.ActiveBoarBoss.IsDead && hc != null &&
+                     Vector3.Distance(hc.transform.position, BoarHealthAndXP.ActiveBoarBoss.transform.position) <= 44f)
+            {
+                targetBoar = BoarHealthAndXP.ActiveBoarBoss;
+            }
 
             bool showKnight = targetEnemy != null && hc != null && Vector3.Distance(hc.transform.position, targetEnemy.transform.position) <= 34f;
-            bool showBoar = !showKnight && targetBoar != null && hc != null && Vector3.Distance(hc.transform.position, targetBoar.transform.position) <= 34f;
+            bool showBoar = !showKnight && targetBoar != null && hc != null && Vector3.Distance(hc.transform.position, targetBoar.transform.position) <= (targetBoar.isBoss ? 44f : 34f);
             bool showEnemy = showKnight || showBoar;
 
             if (_enemyBarRoot != null)

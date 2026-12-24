@@ -1,0 +1,189 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &7885285148659043137
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4841469011219967050, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -277163669371135035, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_Name
+      value: Boar_Boss
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: a0109a558a4e2403a83c00f0e3b6b0f9, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5955855661415366888, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3813379834184990091}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7440372375600874393}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6239237015659106814}
+  m_SourcePrefab: {fileID: 100100000, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+--- !u!95 &4324789046912808656 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+  m_PrefabInstance: {fileID: 7885285148659043137}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &7038915942062061072 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 122b7cdf71cf0432ea92ada5a26eeaf4, type: 3}
+  m_PrefabInstance: {fileID: 7885285148659043137}
+  m_PrefabAsset: {fileID: 0}
+--- !u!136 &3813379834184990091
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7038915942062061072}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 1.35
+  m_Height: 4.9
+  m_Direction: 2
+  m_Center: {x: 0, y: 1.65, z: 0.1}
+--- !u!114 &7440372375600874393
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7038915942062061072}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83afc662311c9cb4dab09bdc8bea772b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoarHealthAndXP
+  isBoss: 1
+  maxHealth: 920
+  currentHealth: 920
+  stage1WoundThreshold: 0.7
+  stage2WoundThreshold: 0.35
+  boarDisplayName: Gorgoroth, Stormtusk Monarch
+  rankLabel: "[LV.6 \xB7 ZONE 1 BOSS]"
+  essenceReward: 180
+  woundsStage1: {fileID: 0}
+  woundsStage2: {fileID: 0}
+  bakedXpParticlesMesh: {fileID: 0}
+  animator: {fileID: 4324789046912808656}
+  playerTarget: {fileID: 0}
+  totalXpReward: 420
+  xpOrbCount: 28
+  dissolveDelay: 1.65
+  burstRadius: 2.4
+  hoverTime: 0.28
+  orbSpeed: 11
+  xpOrbColor: {r: 0.15, g: 0.72, b: 1, a: 1}
+--- !u!114 &6239237015659106814
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7038915942062061072}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59c1c034cf16d413baa570cf823d073e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoloLeveling.World.BoarBossEnemy
+  bossTitle: Gorgoroth, Stormtusk Monarch
+  bossRank: "[LV.6 \xB7 ZONE 1 BOSS]"
+  bossMaxHealth: 920
+  baseDamage: 15
+  bossXpReward: 420
+  bossEssenceReward: 180
+  nameplateHeight: 4.15
+  hudVisibleDistance: 42
+  stage1Threshold: 0.75
+  stage2Threshold: 0.45
+  stage3BlindedThreshold: 0.25
+  walkSpeed: 3.2
+  chargeSpeed: 10.5
+  aggroRange: 22
+  leashRange: 36
+  meleeAttackRange: 3.7
+  slamRadius: 6.2
+  snapToWorldHeightField: 1
+  eyesIntactMesh: {fileID: 0}
+  tuskRightIntactMesh: {fileID: 0}
+  shoulderPlateLIntactMesh: {fileID: 0}
+  stage1ArmorBrokenMesh: {fileID: 0}
+  stage2TuskBrokenMesh: {fileID: 0}
+  stage3BlindedNoEyesMesh: {fileID: 0}

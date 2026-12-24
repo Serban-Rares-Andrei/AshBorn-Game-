@@ -10,9 +10,11 @@ using UnityEngine;
 public class BoarHealthAndXP : MonoBehaviour, IDamageable
 {
     public static BoarHealthAndXP LastDamagedBoar { get; private set; }
+    public static BoarHealthAndXP ActiveBoarBoss { get; private set; }
     public static float LastDamagedTime { get; private set; }
 
     [Header("Health & Wound Thresholds")]
+    public bool isBoss;
     public float maxHealth = 100f;
     public float currentHealth;
     [Range(0f, 1f)] public float stage1WoundThreshold = 0.70f;
@@ -41,6 +43,7 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
 
     public event Action<int> OnXPCollected;
     public event Action<BoarHealthAndXP> OnBoarDied;
+    public event Action<float> OnHealthRatioUpdated;
 
     public bool IsDead => _isDead;
 
@@ -50,6 +53,7 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     private void Awake()
     {
         currentHealth = maxHealth;
+        if (isBoss) ActiveBoarBoss = this;
 
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (woundsStage1 == null) woundsStage1 = FindChildByName(transform, "Boar_Wounds_Stage1");
@@ -67,6 +71,8 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     {
         if (LastDamagedBoar == this)
             LastDamagedBoar = null;
+        if (ActiveBoarBoss == this)
+            ActiveBoarBoss = null;
     }
 
     private void EnsurePlayerTarget()
@@ -123,6 +129,8 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
 
         if (woundsStage2 != null)
             woundsStage2.SetActive(hpPercent <= stage2WoundThreshold);
+
+        OnHealthRatioUpdated?.Invoke(hpPercent);
     }
 
     public void ResetHealthToFull()
@@ -136,6 +144,7 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     {
         _isDead = true;
         if (LastDamagedBoar == this) LastDamagedBoar = null;
+        if (ActiveBoarBoss == this) ActiveBoarBoss = null;
 
         if (animator != null)
         {

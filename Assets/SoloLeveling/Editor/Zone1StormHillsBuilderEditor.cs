@@ -62,7 +62,8 @@ namespace SoloLeveling.Editor
 
             bool hasBoars = spawner.transform.Find("BoarPack_v2") != null && spawner.spawnSlots.Count >= 16;
             bool hasRabbits = spawner.rabbitPrefab != null && spawner.rabbitSpawnSlots != null && spawner.rabbitSpawnSlots.Count >= 11;
-            if (hasBoars && hasRabbits)
+            bool hasUnwantedBossSpawn = spawner.bossPrefab != null || spawner.bossSpawnAnchor != null || spawner.spawnBossOnStart;
+            if (hasBoars && hasRabbits && !hasUnwantedBossSpawn)
                 return;
 
             if (spawner.transform.Find("BoarPack_v2") == null)
@@ -76,6 +77,10 @@ namespace SoloLeveling.Editor
                 spawner.rabbitPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{BlenderPrefabFolder}/Wild_Rabbit.prefab")
                     ?? WildRabbitSetupEditor.EnsureRabbitConfiguredAndPrefabBuilt();
             }
+
+            spawner.bossPrefab = null;
+            spawner.spawnBossOnStart = false;
+            spawner.bossSpawnAnchor = null;
 
             PopulateProgressiveBoarSlots(spawner);
             EditorUtility.SetDirty(spawner);
@@ -1684,6 +1689,7 @@ namespace SoloLeveling.Editor
             var spawner = spawnerGo.AddComponent<ZoneEnemySpawner>();
             spawner.boarPrefab = boarPrefab;
             spawner.rabbitPrefab = rabbitPrefab;
+            spawner.spawnBossOnStart = false;
 
             var tag = new GameObject("BoarPack_v2");
             tag.transform.SetParent(spawnerGo.transform, false);
@@ -1704,7 +1710,7 @@ namespace SoloLeveling.Editor
             for (int i = spawner.transform.childCount - 1; i >= 0; i--)
             {
                 Transform c = spawner.transform.GetChild(i);
-                if (c.name.StartsWith("Spawn_") || c.name.StartsWith("RabbitSpawn_"))
+                if (c.name.StartsWith("Spawn_") || c.name.StartsWith("RabbitSpawn_") || c.name.StartsWith("BossSpawn_"))
                     Object.DestroyImmediate(c.gameObject);
             }
 
