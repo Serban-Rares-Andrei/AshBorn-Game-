@@ -1,0 +1,170 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &3032707057123504555
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_Name
+      value: Wild_Rabbit
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: f0841c73b823245769ed63c7916540ea, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2623210861333896131}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3643170749470244225}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1303972570345270119}
+  m_SourcePrefab: {fileID: 100100000, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+--- !u!1 &2798774765025201402 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+  m_PrefabInstance: {fileID: 3032707057123504555}
+  m_PrefabAsset: {fileID: 0}
+--- !u!136 &2623210861333896131
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2798774765025201402}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.28
+  m_Height: 0.78
+  m_Direction: 2
+  m_Center: {x: 0, y: 0.28, z: 0.04}
+--- !u!114 &3643170749470244225
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2798774765025201402}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83afc662311c9cb4dab09bdc8bea772b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoarHealthAndXP
+  maxHealth: 28
+  currentHealth: 28
+  stage1WoundThreshold: 0.7
+  stage2WoundThreshold: 0.35
+  boarDisplayName: Wild Storm Rabbit
+  rankLabel: '[E-RANK]'
+  essenceReward: 11
+  woundsStage1: {fileID: 0}
+  woundsStage2: {fileID: 0}
+  bakedXpParticlesMesh: {fileID: 0}
+  animator: {fileID: 8898200998714674234}
+  playerTarget: {fileID: 0}
+  totalXpReward: 28
+  xpOrbCount: 6
+  dissolveDelay: 0.85
+  burstRadius: 1.15
+  hoverTime: 0.28
+  orbSpeed: 11
+  xpOrbColor: {r: 0.15, g: 0.72, b: 1, a: 1}
+--- !u!114 &1303972570345270119
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2798774765025201402}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ccd88659fa20d497da50f024c63092f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoloLeveling.World.WildRabbitEnemy
+  monsterLevel: 1
+  hudVisibleDistance: 24
+  nameplateHeight: 1.05
+  ambushTriggerRange: 9.5
+  ambushTelegraphDelay: 0.08
+  ambushJumpDuration: 0.38
+  ambushArcHeight: 1.45
+  ambushHitRadius: 2
+  ambushDamageMultiplier: 1.65
+  hiddenAlpha: 0.13
+  hiddenSinkOffset: 0
+  hopSpeed: 6.2
+  aggroRange: 18
+  leashRange: 28
+  meleeAttackRange: 1.85
+  attackDamage: 3
+  quickAttackCooldown: 0.72
+  snapToWorldHeightField: 1
+--- !u!95 &8898200998714674234 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 525f9a61380454e7fa02fa0463cfe069, type: 3}
+  m_PrefabInstance: {fileID: 3032707057123504555}
+  m_PrefabAsset: {fileID: 0}

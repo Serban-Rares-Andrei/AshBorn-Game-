@@ -54,7 +54,12 @@ namespace SoloLeveling.World
         [Header("Progressive Spawn Slots (Lv. 1–2 Entrance -> Lv. 3–4 Plains/Hills -> Lv. 5 Summit)")]
         public List<BoarSpawnSlot> spawnSlots = new List<BoarSpawnSlot>();
 
+        [Header("Wild Rabbit Ambush Spawns (Alongside Boars in Zone 1)")]
+        public GameObject rabbitPrefab;
+        public List<BoarSpawnSlot> rabbitSpawnSlots = new List<BoarSpawnSlot>();
+
         private Transform _spawnedBoarsContainer;
+        private Transform _spawnedRabbitsContainer;
         private Transform _player;
         private float _watchTimer;
 
@@ -72,6 +77,19 @@ namespace SoloLeveling.World
                 _spawnedBoarsContainer = go.transform;
             }
 
+            var existingRabbitContainer = transform.Find("Spawned_Zone1_Rabbits");
+            if (existingRabbitContainer != null)
+            {
+                _spawnedRabbitsContainer = existingRabbitContainer;
+            }
+            else
+            {
+                var rGo = new GameObject("Spawned_Zone1_Rabbits");
+                rGo.transform.SetParent(transform, false);
+                _spawnedRabbitsContainer = rGo.transform;
+            }
+
+            EnsureDefaultRabbitSlotsIfEmpty();
             RefreshPlayerRef();
 
             if (spawnOnStart)
@@ -101,6 +119,16 @@ namespace SoloLeveling.World
                     }
                 }
             }
+
+            for (int i = 0; i < rabbitSpawnSlots.Count; i++)
+            {
+                BoarSpawnSlot rSlot = rabbitSpawnSlots[i];
+                if (!rSlot.isWaitingRespawn && rSlot.activeBoar == null)
+                {
+                    rSlot.isWaitingRespawn = true;
+                    StartCoroutine(RespawnRabbitSlotRoutine(i, respawnDelaySeconds));
+                }
+            }
         }
 
         private void RefreshPlayerRef()
@@ -115,14 +143,26 @@ namespace SoloLeveling.World
             if (boarPrefab == null)
             {
                 Debug.LogWarning("[ZoneEnemySpawner] boarPrefab is not assigned on " + name);
-                return;
+            }
+            else
+            {
+                for (int i = 0; i < spawnSlots.Count; i++)
+                {
+                    if (spawnSlots[i].activeBoar == null && !spawnSlots[i].isWaitingRespawn)
+                    {
+                        SpawnSingleSlot(i, isRespawn: false);
+                    }
+                }
             }
 
-            for (int i = 0; i < spawnSlots.Count; i++)
+            if (rabbitPrefab != null)
             {
-                if (spawnSlots[i].activeBoar == null && !spawnSlots[i].isWaitingRespawn)
+                for (int i = 0; i < rabbitSpawnSlots.Count; i++)
                 {
-                    SpawnSingleSlot(i, isRespawn: false);
+                    if (rabbitSpawnSlots[i].activeBoar == null && !rabbitSpawnSlots[i].isWaitingRespawn)
+                    {
+                        SpawnSingleRabbitSlot(i, isRespawn: false);
+                    }
                 }
             }
         }
@@ -318,6 +358,87 @@ namespace SoloLeveling.World
             }
         }
 
+        private void EnsureDefaultRabbitSlotsIfEmpty()
+        {
+            if (rabbitSpawnSlots.Count > 0 || spawnSlots.Count == 0) return;
+
+            // Scatter hidden wild rabbits alongside the Zone 1 Boar slots (every 2nd boar slot)
+            for (int i = 0; i < spawnSlots.Count; i += 2)
+            {
+                BoarSpawnSlot bSlot = spawnSlots[i];
+                Vector3 basePos = bSlot.spawnAnchor != null ? bSlot.spawnAnchor.position : bSlot.fallbackWorldPos;
+                float angle = (i * 1.37f) % (Mathf.PI * 2f);
+                Vector3 offset = new Vector3(Mathf.Cos(angle) * 5.2f, 0f, Mathf.Sin(angle) * 5.2f);
+                Vector3 pos = ClampToZone1Playable(basePos + offset);
+                pos.y = SampleSpawnGroundY(pos.x, pos.z);
+
+                rabbitSpawnSlots.Add(new BoarSpawnSlot
+                {
+                    slotLabel = $"Rabbit_Ambush_{rabbitSpawnSlots.Count + 1} (Lv.{bSlot.boarLevel})",
+                    boarLevel = bSlot.boarLevel,
+                    customDisplayName = "",
+                    fallbackWorldPos = pos
+                });
+            }
+        }
+
+        private void SpawnSingleRabbitSlot(int slotIndex, bool isRespawn)
+        {
+            if (slotIndex < 0 || slotIndex >= rabbitSpawnSlots.Count || rabbitPrefab == null) return;
+
+            RefreshPlayerRef();
+            BoarSpawnSlot slot = rabbitSpawnSlots[slotIndex];
+            Vector3 anchorPos = slot.spawnAnchor != null ? slot.spawnAnchor.position : slot.fallbackWorldPos;
+            Vector3 spawnPos = isRespawn ? PickRespawnPosition(anchorPos, -1) : anchorPos;
+            spawnPos.y = SampleSpawnGroundY(spawnPos.x, spawnPos.z);
+
+            Quaternion rot = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+            GameObject inst = Instantiate(rabbitPrefab, spawnPos, rot, _spawnedRabbitsContainer);
+            int clampedLvl = Mathf.Clamp(slot.boarLevel, 1, 5);
+
+            var rabbitAi = inst.GetComponent<WildRabbitEnemy>();
+            var rabbitHealth = inst.GetComponent<BoarHealthAndXP>();
+
+            if (rabbitAi != null)
+                rabbitAi.ConfigureLevel(clampedLvl, slot.customDisplayName);
+
+            string disp = rabbitHealth != null ? rabbitHealth.boarDisplayName : "Wild Storm Rabbit";
+            inst.name = $"[Lv.{clampedLvl}] {disp}";
+
+            slot.activeBoar = rabbitHealth;
+            slot.isWaitingRespawn = false;
+
+            if (rabbitHealth != null)
+            {
+                int capturedIdx = slotIndex;
+                rabbitHealth.OnBoarDied += _ => HandleSlotRabbitDied(capturedIdx);
+            }
+        }
+
+        private void HandleSlotRabbitDied(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= rabbitSpawnSlots.Count) return;
+            BoarSpawnSlot slot = rabbitSpawnSlots[slotIndex];
+            slot.activeBoar = null;
+
+            if (enableRespawn && isActiveAndEnabled && !slot.isWaitingRespawn)
+            {
+                slot.isWaitingRespawn = true;
+                StartCoroutine(RespawnRabbitSlotRoutine(slotIndex, respawnDelaySeconds));
+            }
+        }
+
+        private IEnumerator RespawnRabbitSlotRoutine(int slotIndex, float delay)
+        {
+            yield return new WaitForSeconds(Mathf.Max(1f, delay));
+            if (slotIndex < 0 || slotIndex >= rabbitSpawnSlots.Count) yield break;
+            rabbitSpawnSlots[slotIndex].isWaitingRespawn = false;
+            if (enableRespawn)
+            {
+                SpawnSingleRabbitSlot(slotIndex, isRespawn: true);
+            }
+        }
+
         private static float SampleSpawnGroundY(float x, float z)
         {
             if (Physics.Raycast(new Vector3(x, 80f, z), Vector3.down, out RaycastHit hit, 140f, ~0, QueryTriggerInteraction.Ignore))
@@ -330,18 +451,33 @@ namespace SoloLeveling.World
 
         private void OnDrawGizmos()
         {
-            if (spawnSlots == null) return;
-            for (int i = 0; i < spawnSlots.Count; i++)
+            if (spawnSlots != null)
             {
-                BoarSpawnSlot slot = spawnSlots[i];
-                if (slot == null) continue;
-                Vector3 pos = slot.spawnAnchor != null ? slot.spawnAnchor.position : slot.fallbackWorldPos;
+                for (int i = 0; i < spawnSlots.Count; i++)
+                {
+                    BoarSpawnSlot slot = spawnSlots[i];
+                    if (slot == null) continue;
+                    Vector3 pos = slot.spawnAnchor != null ? slot.spawnAnchor.position : slot.fallbackWorldPos;
 
-                Gizmos.color = slot.boarLevel >= 5 ? new Color(1f, 0.25f, 0.25f, 0.85f)
-                             : slot.boarLevel >= 3 ? new Color(1f, 0.76f, 0.22f, 0.85f)
-                             : new Color(0.35f, 0.95f, 0.45f, 0.85f);
-                Gizmos.DrawSphere(pos + Vector3.up * 0.7f, 0.55f);
-                Gizmos.DrawWireSphere(pos, 3.4f);
+                    Gizmos.color = slot.boarLevel >= 5 ? new Color(1f, 0.25f, 0.25f, 0.85f)
+                                 : slot.boarLevel >= 3 ? new Color(1f, 0.76f, 0.22f, 0.85f)
+                                 : new Color(0.35f, 0.95f, 0.45f, 0.85f);
+                    Gizmos.DrawSphere(pos + Vector3.up * 0.7f, 0.55f);
+                    Gizmos.DrawWireSphere(pos, 3.4f);
+                }
+            }
+
+            if (rabbitSpawnSlots != null)
+            {
+                Gizmos.color = new Color(0.25f, 0.90f, 1.0f, 0.85f);
+                for (int i = 0; i < rabbitSpawnSlots.Count; i++)
+                {
+                    BoarSpawnSlot rSlot = rabbitSpawnSlots[i];
+                    if (rSlot == null) continue;
+                    Vector3 pos = rSlot.spawnAnchor != null ? rSlot.spawnAnchor.position : rSlot.fallbackWorldPos;
+                    Gizmos.DrawSphere(pos + Vector3.up * 0.35f, 0.35f);
+                    Gizmos.DrawWireSphere(pos, 9.5f);
+                }
             }
         }
     }

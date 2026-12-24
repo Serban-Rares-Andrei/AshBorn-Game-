@@ -8,9 +8,10 @@ namespace SoloLeveling.World
 {
     public class WorldMonsterSpawner : MonoBehaviour
     {
-        [Header("Blender FBX Knight, Boar & Weapon Prefabs")]
+        [Header("Blender FBX Knight, Boar, Rabbit & Weapon Prefabs")]
         public GameObject enemyHornedKnightPrefab;
         public GameObject dreadfangBoarPrefab;
+        public GameObject wildRabbitPrefab;
         public GameObject weaponWarAxePrefab;
         public GameObject weaponHeavyMaulPrefab;
 
@@ -77,17 +78,22 @@ namespace SoloLeveling.World
 
             if (cl.tierIndex == 0)
             {
-                // Clearing 1 (Outskirts Ruins): E-Rank Dreadfang Boars + Outskirt Raider
+                // Clearing 1 (Outskirts Ruins): E-Rank Dreadfang Boars + Outskirt Raider + Hidden Wild Rabbits
                 SpawnBoar(idx, "Dreadfang Boar", "[E-RANK]", cl.center + new Vector3(-2.8f, 0f, 1.5f), 85f * mult, 7.0f * mult, Mathf.RoundToInt(55f * mult), (long)(22 * mult), 1.0f);
                 SpawnBoar(idx, "Razorback Dreadfang", "[D-RANK]", cl.center + new Vector3(0.4f, 0f, 3.0f), 110f * mult, 8.5f * mult, Mathf.RoundToInt(75f * mult), (long)(30 * mult), 1.08f);
                 SpawnEnemy(idx, "Horned Pillager", "HEAVY MAUL   5.80 kg", "[D-RANK]", cl.center + new Vector3(2.8f, 0f, -1.6f), 68f * mult, 8.5f * mult, 85f * mult, (long)(32 * mult), false, true, 1.00f);
+                SpawnRabbit(idx, 1, cl.center + new Vector3(-4.5f, 0f, -2.5f));
+                SpawnRabbit(idx, 1, cl.center + new Vector3(4.0f, 0f, 2.2f));
+                SpawnRabbit(idx, 2, cl.center + new Vector3(-1.0f, 0f, -4.6f));
             }
             else if (cl.tierIndex == 1)
             {
-                // Clearing 2 (Ancient Shrine): C-Rank Alpha Boar + C-B Rank Armored Guardians
+                // Clearing 2 (Ancient Shrine): C-Rank Alpha Boar + C-B Rank Armored Guardians + Hidden Wild Rabbits
                 SpawnBoar(idx, "Alpha Dreadfang Boar", "[C-RANK]", cl.center + new Vector3(0.2f, 0f, -3.2f), 155f * mult, 12f * mult, Mathf.RoundToInt(135f * mult), (long)(55 * mult), 1.16f);
                 SpawnEnemy(idx, "Shrine Executioner", "WAR AXE   6.20 kg", "[C-RANK]", cl.center + new Vector3(-2.8f, 0f, -1.2f), 125f * mult, 13f * mult, 145f * mult, (long)(60 * mult), false, false, 1.03f);
                 SpawnEnemy(idx, "Black-Iron Crusher", "HEAVY MAUL   6.80 kg", "[B-RANK]", cl.center + new Vector3(2.6f, 0f, 1.8f), 165f * mult, 16f * mult, 195f * mult, (long)(85 * mult), false, true, 1.08f);
+                SpawnRabbit(idx, 3, cl.center + new Vector3(4.2f, 0f, -2.4f));
+                SpawnRabbit(idx, 3, cl.center + new Vector3(-4.0f, 0f, 3.0f));
             }
             else
             {
@@ -139,6 +145,27 @@ namespace SoloLeveling.World
                 _clearings[clearingIdx].aliveBoars.Add(boarHealth);
                 int capIdx = clearingIdx;
                 boarHealth.OnBoarDied += defeatedBoar => HandleBoarDefeated(capIdx, defeatedBoar);
+            }
+        }
+
+        private void SpawnRabbit(int clearingIdx, int level, Vector3 pos)
+        {
+            if (wildRabbitPrefab == null) return;
+
+            pos = WorldHeightField.ClampEnemyPosition(pos, _clearings[clearingIdx].center, out _);
+            GameObject rObj = Instantiate(wildRabbitPrefab, pos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+
+            var rAi = rObj.GetComponent<WildRabbitEnemy>();
+            if (rAi != null) rAi.ConfigureLevel(level);
+
+            var rHealth = rObj.GetComponent<BoarHealthAndXP>();
+            rObj.name = rHealth != null ? $"[LV.{level}] {rHealth.boarDisplayName}" : $"[LV.{level}] Wild Storm Rabbit";
+
+            if (rHealth != null)
+            {
+                _clearings[clearingIdx].aliveBoars.Add(rHealth);
+                int capIdx = clearingIdx;
+                rHealth.OnBoarDied += defeatedBoar => HandleBoarDefeated(capIdx, defeatedBoar);
             }
         }
 

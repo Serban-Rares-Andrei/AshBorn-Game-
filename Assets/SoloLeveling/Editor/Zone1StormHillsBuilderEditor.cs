@@ -59,17 +59,29 @@ namespace SoloLeveling.Editor
         {
             var spawner = Object.FindFirstObjectByType<ZoneEnemySpawner>();
             if (spawner == null) return;
-            if (spawner.transform.Find("BoarPack_v2") != null && spawner.spawnSlots.Count >= 16)
+
+            bool hasBoars = spawner.transform.Find("BoarPack_v2") != null && spawner.spawnSlots.Count >= 16;
+            bool hasRabbits = spawner.rabbitPrefab != null && spawner.rabbitSpawnSlots != null && spawner.rabbitSpawnSlots.Count >= 11;
+            if (hasBoars && hasRabbits)
                 return;
 
-            var tag = new GameObject("BoarPack_v2");
-            tag.transform.SetParent(spawner.transform, false);
+            if (spawner.transform.Find("BoarPack_v2") == null)
+            {
+                var tag = new GameObject("BoarPack_v2");
+                tag.transform.SetParent(spawner.transform, false);
+            }
+
+            if (spawner.rabbitPrefab == null)
+            {
+                spawner.rabbitPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{BlenderPrefabFolder}/Wild_Rabbit.prefab")
+                    ?? WildRabbitSetupEditor.EnsureRabbitConfiguredAndPrefabBuilt();
+            }
 
             PopulateProgressiveBoarSlots(spawner);
             EditorUtility.SetDirty(spawner);
             EditorSceneManager.MarkSceneDirty(active);
             EditorSceneManager.SaveScene(active);
-            Debug.Log($"[Zone1Builder] Expanded Zone1_BoarEnemySpawner to {spawner.spawnSlots.Count} progressive boars (Lv.1-5) with 26-46m respawn distance!");
+            Debug.Log($"[Zone1Builder] Updated Zone1_BoarEnemySpawner ({spawner.spawnSlots.Count} boars, {spawner.rabbitSpawnSlots.Count} wild rabbits across Zone 1)!");
         }
 
         [MenuItem("Solo Leveling/Remove Archery Targets From Training Zone")]
@@ -1661,10 +1673,17 @@ namespace SoloLeveling.Editor
                 boarPrefab = DreadfangBoarSetupEditor.EnsureBoarConfiguredAndPrefabBuilt();
             }
 
+            GameObject rabbitPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{BlenderPrefabFolder}/Wild_Rabbit.prefab");
+            if (rabbitPrefab == null)
+            {
+                rabbitPrefab = WildRabbitSetupEditor.EnsureRabbitConfiguredAndPrefabBuilt();
+            }
+
             var spawnerGo = new GameObject("Zone1_BoarEnemySpawner");
             spawnerGo.transform.SetParent(parent, false);
             var spawner = spawnerGo.AddComponent<ZoneEnemySpawner>();
             spawner.boarPrefab = boarPrefab;
+            spawner.rabbitPrefab = rabbitPrefab;
 
             var tag = new GameObject("BoarPack_v2");
             tag.transform.SetParent(spawnerGo.transform, false);
@@ -1685,7 +1704,7 @@ namespace SoloLeveling.Editor
             for (int i = spawner.transform.childCount - 1; i >= 0; i--)
             {
                 Transform c = spawner.transform.GetChild(i);
-                if (c.name.StartsWith("Spawn_"))
+                if (c.name.StartsWith("Spawn_") || c.name.StartsWith("RabbitSpawn_"))
                     Object.DestroyImmediate(c.gameObject);
             }
 
@@ -1736,6 +1755,41 @@ namespace SoloLeveling.Editor
                     customDisplayName = def.customTitle,
                     spawnAnchor = anchorGo.transform,
                     fallbackWorldPos = anchorGo.transform.position,
+                });
+            }
+
+            // Populate hidden Wild Rabbit ambush slots alongside Zone 1 Boar territories
+            (string slotName, int level, Vector2 xz, float yaw)[] ambushRabbits =
+            {
+                ("RabbitSpawn_01_PassGrass_Lv1",       1, new Vector2(101.5f, -159.0f), 25f),
+                ("RabbitSpawn_02_EntranceWest_Lv1",    1, new Vector2(114.0f, -166.5f), 140f),
+                ("RabbitSpawn_03_EntranceEast_Lv1",    1, new Vector2(89.5f,  -171.0f), 65f),
+                ("RabbitSpawn_04_LowerMeadow_Lv2",     2, new Vector2(103.5f, -181.0f), -40f),
+                ("RabbitSpawn_05_EastKnoll_Lv2",       2, new Vector2(79.5f,  -184.5f), 90f),
+                ("RabbitSpawn_06_MidSpine_Lv2",        2, new Vector2(126.0f, -182.0f), -110f),
+                ("RabbitSpawn_07_CentralPlain_Lv3",    3, new Vector2(114.0f, -201.0f), 15f),
+                ("RabbitSpawn_08_WestRidge_Lv3",       3, new Vector2(141.0f, -193.0f), -70f),
+                ("RabbitSpawn_09_WestRidge_Lv4",       4, new Vector2(162.0f, -206.0f), -125f),
+                ("RabbitSpawn_10_UpperValley_Lv4",     4, new Vector2(130.0f, -222.0f), 45f),
+                ("RabbitSpawn_11_ApexApproach_Lv5",    5, new Vector2(137.0f, -244.0f), 185f),
+            };
+
+            spawner.rabbitSpawnSlots.Clear();
+            foreach (var rDef in ambushRabbits)
+            {
+                float ry = SampleSeamlessWorldHeight(rDef.xz.x, rDef.xz.y);
+                var rAnchor = new GameObject(rDef.slotName);
+                rAnchor.transform.SetParent(spawner.transform, false);
+                rAnchor.transform.position = new Vector3(rDef.xz.x, ry, rDef.xz.y);
+                rAnchor.transform.rotation = Quaternion.Euler(0f, rDef.yaw, 0f);
+
+                spawner.rabbitSpawnSlots.Add(new ZoneEnemySpawner.BoarSpawnSlot
+                {
+                    slotLabel = $"{rDef.slotName} (Lv.{rDef.level})",
+                    boarLevel = rDef.level,
+                    customDisplayName = "",
+                    spawnAnchor = rAnchor.transform,
+                    fallbackWorldPos = rAnchor.transform.position,
                 });
             }
         }

@@ -107,6 +107,7 @@ namespace SoloLeveling.Player
         public float ActiveSkillQCooldown => Mathf.Max(1.6f, skillQCooldown - (HunterStats.Instance != null ? HunterStats.Instance.SkillBonuses.skillQCooldownReduction : 0f));
         public float ActiveSkillRCooldown => Mathf.Max(3.5f, skillRCooldown - (HunterStats.Instance != null ? HunterStats.Instance.SkillBonuses.skillRCooldownReduction : 0f));
         public float DashReadyRemaining => Mathf.Max(0f, _dashCdTimer);
+        public bool IsDashing => _dashTimer > 0f;
         public bool IsGuarding => _isGuarding;
         public bool IsInPerfectParryWindow(float extraGrace = 0.05f)
         {

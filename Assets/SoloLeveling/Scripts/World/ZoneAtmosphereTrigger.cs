@@ -1,3 +1,4 @@
+using SoloLeveling.Core;
 using SoloLeveling.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -53,6 +54,7 @@ namespace SoloLeveling.World
         private float _blend;
         private float _lastNotifTime = -99f;
         private Transform _playerTransform;
+        private Collider _triggerCollider;
 
         // Cached baseline Village settings
         private bool _capturedBaseline;
@@ -83,14 +85,16 @@ namespace SoloLeveling.World
 
         private void Awake()
         {
-            Collider col = GetComponent<Collider>();
-            if (col != null) col.isTrigger = true;
+            _triggerCollider = GetComponent<Collider>();
+            if (_triggerCollider != null) _triggerCollider.isTrigger = true;
         }
 
         private void Start()
         {
             CaptureVillageBaseline();
             ApplyAtmosphereBlend(0f);
+            if (HunterStats.Instance != null)
+                HunterStats.Instance.OnPlayerRespawned += HandlePlayerRespawned;
         }
 
         private void OnDisable()
@@ -100,12 +104,26 @@ namespace SoloLeveling.World
 
         private void OnDestroy()
         {
+            if (HunterStats.Instance != null)
+                HunterStats.Instance.OnPlayerRespawned -= HandlePlayerRespawned;
             RestoreBaselineImmediate();
             if (_runtimeSkyboxInstance != null)
             {
                 Destroy(_runtimeSkyboxInstance);
                 _runtimeSkyboxInstance = null;
             }
+        }
+
+        private void HandlePlayerRespawned()
+        {
+            _playerInside = false;
+            _blend = 0f;
+            _lightningSkyFlashBoost = 0f;
+            ApplyAtmosphereBlend(0f);
+            if (stormRainParticles != null)
+                stormRainParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (stormStaticSparksParticles != null)
+                stormStaticSparksParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
         public void AddLightningFlashPulse(float intensityBoost)
@@ -238,6 +256,22 @@ namespace SoloLeveling.World
         {
             if (!_capturedBaseline) CaptureVillageBaseline();
 
+            if (_playerTransform == null)
+            {
+                GameObject p = GameObject.FindGameObjectWithTag("Player");
+                if (p != null) _playerTransform = p.transform;
+            }
+
+            // Safety sync in case the player teleported out (e.g., respawn) without firing OnTriggerExit
+            if (_playerInside && _playerTransform != null && _triggerCollider != null)
+            {
+                Vector3 checkPos = _playerTransform.position + Vector3.up * 0.5f;
+                if ((_triggerCollider.ClosestPoint(checkPos) - checkPos).sqrMagnitude > 0.25f)
+                {
+                    _playerInside = false;
+                }
+            }
+
             float target = _playerInside ? 1f : 0f;
             float prevBlend = _blend;
             _blend = Mathf.MoveTowards(_blend, target, transitionSpeed * Time.deltaTime);
@@ -250,12 +284,6 @@ namespace SoloLeveling.World
             if (Mathf.Abs(_blend - prevBlend) > 0.0001f || _lightningSkyFlashBoost > 0.001f)
             {
                 ApplyAtmosphereBlend(Mathf.SmoothStep(0f, 1f, _blend));
-            }
-
-            if (_playerTransform == null)
-            {
-                GameObject p = GameObject.FindGameObjectWithTag("Player");
-                if (p != null) _playerTransform = p.transform;
             }
 
             if (_playerTransform != null && _blend > 0.01f)
@@ -323,7 +351,7 @@ namespace SoloLeveling.World
             var em = ps.emission;
             em.rateOverTime = rate;
             if (rate > 0.1f && !ps.isPlaying) ps.Play();
-            else if (rate <= 0.05f && ps.isPlaying && ps.particleCount == 0) ps.Stop();
+            else if (rate <= 0.05f && ps.isPlaying) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
     }
 }
