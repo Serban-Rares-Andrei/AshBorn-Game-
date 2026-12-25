@@ -63,6 +63,18 @@ namespace SoloLeveling.World
             BuildOverheadHealthBar();
         }
 
+        private void OnDisable()
+        {
+            if (_activeAttackRoutine != null)
+            {
+                StopCoroutine(_activeAttackRoutine);
+                _activeAttackRoutine = null;
+            }
+            _isExecutingAttack = false;
+            _isReturningToSpawn = false;
+            SetLocomotionAnim(false, false);
+        }
+
         private void Start()
         {
             _spawnPos = transform.position;
@@ -196,12 +208,15 @@ namespace SoloLeveling.World
             if (_attackCooldown > 0f) _attackCooldown -= Time.deltaTime;
             if (_chargeCooldown > 0f) _chargeCooldown -= Time.deltaTime;
 
+            bool isProvoked = _health.IsProvoked(14f);
+            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 26f, 62f) : leashRange;
+
             bool playerInSafeZone = !_spawnedInSafeZone && WorldHeightField.IsInSpawnSafeZoneOrBridge(_player.position);
             float homeDist = Vector2.Distance(
                 new Vector2(transform.position.x, transform.position.z),
                 new Vector2(_spawnPos.x, _spawnPos.z));
 
-            if (!_isReturningToSpawn && (playerInSafeZone || homeDist > leashRange))
+            if (!_isReturningToSpawn && (playerInSafeZone || homeDist > effectiveLeash))
             {
                 if (_isExecutingAttack || homeDist > 2.5f)
                 {
@@ -212,15 +227,23 @@ namespace SoloLeveling.World
 
             if (_isReturningToSpawn)
             {
-                UpdateLeashReturn();
-                return;
+                float dToPlayer = Vector3.Distance(transform.position, _player.position);
+                if (!playerInSafeZone && (dToPlayer <= aggroRange || isProvoked) && homeDist <= effectiveLeash - 2.0f)
+                {
+                    _isReturningToSpawn = false;
+                }
+                else
+                {
+                    UpdateLeashReturn();
+                    return;
+                }
             }
 
             if (_isExecutingAttack) return;
 
             float dist = Vector3.Distance(transform.position, _player.position);
 
-            if (!playerInSafeZone && dist <= aggroRange)
+            if (!playerInSafeZone && (dist <= aggroRange || isProvoked))
             {
                 Vector3 toPlayer = _player.position - transform.position;
                 toPlayer.y = 0f;

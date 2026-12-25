@@ -119,6 +119,19 @@ namespace SoloLeveling.World
             if (p != null) _player = p.transform;
         }
 
+        private void OnDisable()
+        {
+            if (_activeRoutine != null)
+            {
+                StopCoroutine(_activeRoutine);
+                _activeRoutine = null;
+            }
+            _isExecutingAttack = false;
+            if (_state == RabbitState.Ambushing)
+                _state = _hasAmbushed ? RabbitState.Combat : RabbitState.Hidden;
+            SetAnimState(isHiding: _state == RabbitState.Hidden, isWalking: false);
+        }
+
         private void OnDestroy()
         {
             if (_stealthMaterials == null) return;
@@ -278,12 +291,15 @@ namespace SoloLeveling.World
             if (_player == null) return;
             if (_attackCooldown > 0f) _attackCooldown -= Time.deltaTime;
 
+            bool isProvoked = _health.IsProvoked(14f);
+            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 26f, 58f) : leashRange;
+
             bool playerInSafeZone = !_spawnedInSafeZone && WorldHeightField.IsInSpawnSafeZoneOrBridge(_player.position);
             float homeDist = Vector2.Distance(
                 new Vector2(transform.position.x, transform.position.z),
                 new Vector2(_spawnPos.x, _spawnPos.z));
 
-            if (_state == RabbitState.Combat && (playerInSafeZone || homeDist > leashRange))
+            if (_state == RabbitState.Combat && (playerInSafeZone || homeDist > effectiveLeash))
             {
                 StartLeashReturn();
                 return;
@@ -291,8 +307,19 @@ namespace SoloLeveling.World
 
             if (_state == RabbitState.Returning)
             {
-                UpdateLeashReturn();
-                return;
+                float dToPlayer = Vector2.Distance(
+                    new Vector2(transform.position.x, transform.position.z),
+                    new Vector2(_player.position.x, _player.position.z));
+                if (!playerInSafeZone && (dToPlayer <= aggroRange || isProvoked) && homeDist <= effectiveLeash - 2.0f)
+                {
+                    _state = RabbitState.Combat;
+                    _hasAmbushed = true;
+                }
+                else
+                {
+                    UpdateLeashReturn();
+                    return;
+                }
             }
 
             if (_state == RabbitState.Ambushing || _isExecutingAttack)
@@ -304,15 +331,25 @@ namespace SoloLeveling.World
 
             if (_state == RabbitState.Hidden)
             {
-                if (!playerInSafeZone && xzDist <= ambushTriggerRange)
+                if (!playerInSafeZone && isProvoked)
+                {
+                    RevealFromStealth();
+                    _hasAmbushed = true;
+                    _state = RabbitState.Combat;
+                }
+                else if (!playerInSafeZone && xzDist <= ambushTriggerRange)
                 {
                     _activeRoutine = StartCoroutine(PerformAmbushJumpRoutine());
+                    return;
                 }
-                return;
+                else
+                {
+                    return;
+                }
             }
 
             // Combat state: fast hop chase + rapid low-damage attacks
-            if (!playerInSafeZone && xzDist <= aggroRange)
+            if (!playerInSafeZone && (xzDist <= aggroRange || isProvoked))
             {
                 Vector3 toPlayer = _player.position - transform.position;
                 toPlayer.y = 0f;

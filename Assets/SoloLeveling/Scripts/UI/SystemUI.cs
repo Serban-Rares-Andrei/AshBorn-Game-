@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using SoloLeveling.Audio;
 using SoloLeveling.Core;
+using SoloLeveling.Inventory;
 using SoloLeveling.Player;
 using SoloLeveling.World;
 using UnityEngine;
@@ -45,11 +46,15 @@ namespace SoloLeveling.UI
         private Image _xpFill;
         private float _displayedHpGhost = 1f;
 
-        // Bottom-Left Whisper-Thin Skill Micro-Strip
+        // Bottom-Left Whisper-Thin Skill Micro-Strip + Equipped Flasks [1] & [2]
         private Image _qCooldownFill;
         private Image _rCooldownFill;
         private Text _qKeyLabel;
         private Text _rKeyLabel;
+        private Image _hpFlaskHudIcon;
+        private Image _mpFlaskHudIcon;
+        private Text _hpFlaskChargeText;
+        private Text _mpFlaskChargeText;
 
         // Upper-Center Sleek Target Enemy Bar (only when locked-on or fighting)
         private GameObject _enemyBarRoot;
@@ -87,8 +92,10 @@ namespace SoloLeveling.UI
         private Text _minigameTitleText;
         private Text _minigameInfoText;
 
-        // [TAB] Skill Tree & [C] Refined Dark-Parchment Character & System Sheet
+        // [TAB] Skill Tree, [I] PoE2 Inventory & [C] Refined Dark-Parchment Character & System Sheet
         private SkillTreeUI _skillTreeUI;
+        private InventoryUI _inventoryUI;
+        private WorldLootOverlay _worldLootOverlay;
         private GameObject _statusWindow;
         private GameObject _charSelectOverlay;
         private Text _statusHeaderText;
@@ -123,6 +130,11 @@ namespace SoloLeveling.UI
                 RefreshUI();
                 EnqueueNotification("System Awakened  ·  Survive the arena waves, or sharpen your skills at the practice posts");
             }
+            if (InventoryManager.Instance != null)
+            {
+                InventoryManager.Instance.OnInventoryChanged += RefreshHudFlaskSlots;
+                RefreshHudFlaskSlots();
+            }
 
             if (_charSelectOverlay != null)
             {
@@ -139,6 +151,10 @@ namespace SoloLeveling.UI
                 HunterStats.Instance.OnStatsChanged -= RefreshUI;
                 HunterStats.Instance.OnLevelUp -= HandleLevelUp;
                 HunterStats.Instance.OnSystemMessage -= EnqueueNotification;
+            }
+            if (InventoryManager.Instance != null)
+            {
+                InventoryManager.Instance.OnInventoryChanged -= RefreshHudFlaskSlots;
             }
         }
 
@@ -162,7 +178,11 @@ namespace SoloLeveling.UI
 
             if (Keyboard.current != null)
             {
-                if (Keyboard.current.tabKey.wasPressedThisFrame)
+                if (Keyboard.current.iKey.wasPressedThisFrame)
+                {
+                    ToggleInventory();
+                }
+                else if (Keyboard.current.tabKey.wasPressedThisFrame)
                 {
                     ToggleSkillTree();
                 }
@@ -174,23 +194,52 @@ namespace SoloLeveling.UI
                 {
                     CloseAllModals();
                 }
+                else if (!IsBlockingCameraRotation)
+                {
+                    if (Keyboard.current.digit1Key.wasPressedThisFrame)
+                    {
+                        InventoryManager.Instance?.TryDrinkEquippedFlask(EquipmentSlot.HealthFlask);
+                    }
+                    else if (Keyboard.current.digit2Key.wasPressedThisFrame)
+                    {
+                        InventoryManager.Instance?.TryDrinkEquippedFlask(EquipmentSlot.ManaFlask);
+                    }
+                }
             }
             CheckQuestMilestones();
             UpdateRealtimeHUD();
         }
 
         public bool IsSkillTreeOpen => _skillTreeUI != null && _skillTreeUI.IsOpen;
+        public bool IsInventoryOpen => _inventoryUI != null && _inventoryUI.IsOpen;
         public bool IsStatusSheetOpen => _statusWindow != null && _statusWindow.activeSelf;
-        public bool IsStatusOpen => IsSkillTreeOpen || IsStatusSheetOpen;
+        public bool IsBlockingCameraRotation => IsSkillTreeOpen || IsStatusSheetOpen;
+        public bool IsStatusOpen => IsSkillTreeOpen || IsStatusSheetOpen || IsInventoryOpen;
         public bool IsCharacterSelectOpen => _charSelectOverlay != null && _charSelectOverlay.activeSelf;
+
+        public void ToggleInventory()
+        {
+            if (_inventoryUI == null) return;
+            bool next = !_inventoryUI.IsOpen;
+            if (next)
+            {
+                if (_skillTreeUI != null && _skillTreeUI.IsOpen) _skillTreeUI.SetOpen(false);
+                if (_statusWindow != null && _statusWindow.activeSelf) _statusWindow.SetActive(false);
+            }
+            _inventoryUI.SetOpen(next);
+            SyncModalCursor();
+            if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("system", 0.03f);
+            RefreshUI();
+        }
 
         public void ToggleSkillTree()
         {
             if (_skillTreeUI == null) return;
             bool next = !_skillTreeUI.IsOpen;
-            if (next && _statusWindow != null && _statusWindow.activeSelf)
+            if (next)
             {
-                _statusWindow.SetActive(false);
+                if (_statusWindow != null && _statusWindow.activeSelf) _statusWindow.SetActive(false);
+                if (_inventoryUI != null && _inventoryUI.IsOpen) _inventoryUI.SetOpen(false);
             }
             _skillTreeUI.SetOpen(next);
             SyncModalCursor();
@@ -202,9 +251,10 @@ namespace SoloLeveling.UI
         {
             if (_statusWindow == null) return;
             bool next = !_statusWindow.activeSelf;
-            if (next && _skillTreeUI != null && _skillTreeUI.IsOpen)
+            if (next)
             {
-                _skillTreeUI.SetOpen(false);
+                if (_skillTreeUI != null && _skillTreeUI.IsOpen) _skillTreeUI.SetOpen(false);
+                if (_inventoryUI != null && _inventoryUI.IsOpen) _inventoryUI.SetOpen(false);
             }
             _statusWindow.SetActive(next);
             SyncModalCursor();
@@ -216,6 +266,7 @@ namespace SoloLeveling.UI
         {
             if (_skillTreeUI != null && _skillTreeUI.IsOpen) _skillTreeUI.SetOpen(false);
             if (_statusWindow != null && _statusWindow.activeSelf) _statusWindow.SetActive(false);
+            if (_inventoryUI != null && _inventoryUI.IsOpen) _inventoryUI.SetOpen(false);
             SyncModalCursor();
             if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("system", 0.02f);
         }
@@ -603,19 +654,21 @@ namespace SoloLeveling.UI
                     _unspentPtsHint.text = $"+{s.availableStatPoints} Attribute Pts Available  [C]";
             }
 
+            RefreshHudFlaskSlots();
+
             if (_statusWindow != null && _statusWindow.activeSelf)
             {
                 _statusHeaderText.text = $"Hunter Status   ·   Lv. {s.level}  {s.GetRank()}";
                 _statPointsText.text = $"Unallocated Points: {s.availableStatPoints}     ·     Essence: {s.essenceStones}     ·     World Tier {s.worldTier}";
-                _strText.text = $"Strength  (Attack Damage)      {s.strength}";
-                _dexText.text = $"Dexterity  (Miss {s.GetEvasionChance() * 100f:F1}%)       {s.dexterity}";
-                _vitText.text = $"Vitality  (Health & Armor)     {s.vitality}";
-                _arcText.text = $"Arcana  (Max Mana & Regen)     {s.arcana}";
-                _agiText.text = $"Agility  (Speed & Blade)       {s.agility}";
-                _perText.text = $"Perception  (Bow & Crit)       {s.perception}";
-                _intText.text = $"Intelligence  (Arts Power)     {s.intelligence}";
+                _strText.text = $"Strength  (Attack Damage)      {s.EffectiveStrength}";
+                _dexText.text = $"Dexterity  (Miss {s.GetEvasionChance() * 100f:F1}%)       {s.EffectiveDexterity}";
+                _vitText.text = $"Vitality  (Health & Armor)     {s.EffectiveVitality}";
+                _arcText.text = $"Arcana  (Max Mana & Regen)     {s.EffectiveArcana}";
+                _agiText.text = $"Agility  (Speed & Blade)       {s.EffectiveAgility}";
+                _perText.text = $"Perception  (Bow & Crit)       {s.EffectivePerception}";
+                _intText.text = $"Intelligence  (Arts Power)     {s.EffectiveIntelligence}";
                 _combatSummaryText.text =
-                    $"HP  {Mathf.CeilToInt(s.currentHP)}/{Mathf.CeilToInt(s.maxHP)}    ·    MP  {Mathf.CeilToInt(s.currentMP)}/{Mathf.CeilToInt(s.maxMP)}    ·    XP  {Mathf.FloorToInt(s.currentXP)}/{Mathf.FloorToInt(s.xpToNextLevel)}\n" +
+                    $"HP  {Mathf.CeilToInt(s.currentHP)}/{Mathf.CeilToInt(s.maxHP)}    ·    MP  {Mathf.CeilToInt(s.currentMP)}/{Mathf.CeilToInt(s.maxMP)}    ·    ARMOR {s.GetDefense():F1}\n" +
                     $"Axe {s.GetMeleeDamage():F1}   ·   Bow {s.GetBowDamage():F1}   ·   Blade {s.GetShurikenDamage():F1}   ·   Crit {s.GetCritChance() * 100f:F1}%   ·   Miss {s.GetEvasionChance() * 100f:F1}%\n" +
                     $"Foes: {s.monstersDefeated}   ·   Bow Best: {s.archeryScore}   ·   Blade Best: {s.shurikenScore}   ·   Apples: {s.appleBestRound}/{s.appleTotalHits}   ·   Parry: {s.parryBestRound}/{s.parryTotalCount}";
             }
@@ -817,6 +870,23 @@ namespace SoloLeveling.UI
             _rKeyLabel = CreateCrispText(microStrip, "RMicro", "R", 11, TextAnchor.MiddleCenter, new Vector2(48, -3), new Vector2(24, 17), champagneGold);
             CreateEnamelBar(microStrip, "RMicroBar", new Vector2(50, -22), new Vector2(20, 2), champagneGold, out _rCooldownFill);
 
+            // 2B. Subtle Bottom-Left Quick Menu Strip ([I] Bag, [Tab] Tree, [C] Stats)
+            var quickStrip = CreateRect(canvasObj.transform, "QuickPanelStrip", new Vector2(0, 0), new Vector2(0, 0), new Vector2(122, 48), new Vector2(238, 28));
+            var qsBg = quickStrip.gameObject.AddComponent<Image>();
+            qsBg.sprite = _softPillSprite;
+            qsBg.color = Color.white;
+            CreateHudMicroShortcut(quickStrip, "BagBtn", "[I] BAG", new Vector2(8, -4), new Vector2(72, 20), champagneGold, ToggleInventory);
+            CreateHudMicroShortcut(quickStrip, "TreeBtn", "[TAB] TREE", new Vector2(84, -4), new Vector2(76, 20), mutedSilver, ToggleSkillTree);
+            CreateHudMicroShortcut(quickStrip, "StatBtn", "[C] STATS", new Vector2(162, -4), new Vector2(72, 20), mutedSilver, ToggleStatusWindow);
+
+            // 2C. PoE2 Equipped Flasks Quick-Slots ([1] HP Flask & [2] MP Flask)
+            BuildHudFlaskSlot(canvasObj.transform, "HudHpFlask", new Vector2(28, 108), "[1]", new Color(0.95f, 0.42f, 0.42f),
+                () => InventoryManager.Instance?.TryDrinkEquippedFlask(EquipmentSlot.HealthFlask),
+                out _hpFlaskHudIcon, out _hpFlaskChargeText);
+            BuildHudFlaskSlot(canvasObj.transform, "HudMpFlask", new Vector2(78, 108), "[2]", new Color(0.45f, 0.78f, 1.0f),
+                () => InventoryManager.Instance?.TryDrinkEquippedFlask(EquipmentSlot.ManaFlask),
+                out _mpFlaskHudIcon, out _mpFlaskChargeText);
+
             // 3. UPPER-CENTER: Sleek fine-line Target Enemy Bar
             var enemyRoot = CreateRect(canvasObj.transform, "TargetEnemyBar", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-190, -34), new Vector2(380, 44));
             _enemyBarRoot = enemyRoot.gameObject;
@@ -937,6 +1007,21 @@ namespace SoloLeveling.UI
             treeHost.transform.SetParent(canvasObj.transform, false);
             _skillTreeUI = treeHost.AddComponent<SkillTreeUI>();
             _skillTreeUI.Initialize(canvasObj.transform, _font, _filigreeModalSprite, _softPillSprite, ToggleStatusWindow, ToggleSkillTree);
+
+            // 9C. [I] Path of Exile 2 Right-Side Inventory & Equipment Panel + World Loot Label Overlay
+            var lootOverlayHost = new GameObject("WorldLootOverlayController");
+            lootOverlayHost.transform.SetParent(canvasObj.transform, false);
+            _worldLootOverlay = lootOverlayHost.AddComponent<WorldLootOverlay>();
+            _worldLootOverlay.Initialize(canvasObj.transform, _font);
+
+            var invHost = new GameObject("PoE2InventoryController");
+            invHost.transform.SetParent(canvasObj.transform, false);
+            _inventoryUI = invHost.AddComponent<InventoryUI>();
+            _inventoryUI.Initialize(canvasObj.transform, _font);
+
+            var chestMgrHost = new GameObject("TreasureChestWorldManager");
+            chestMgrHost.transform.SetParent(transform, false);
+            chestMgrHost.AddComponent<TreasureChestWorldManager>();
 
             // 10. Start-of-Game 3-Character Class Selection Overlay
             BuildCharacterSelectOverlay(canvasObj.transform, champagneGold, parchmentIvory, mutedSilver);
@@ -1210,6 +1295,79 @@ namespace SoloLeveling.UI
             btn.onClick.AddListener(() => onClick?.Invoke());
 
             CreateCrispText(rect, "Txt", label, 12, TextAnchor.MiddleCenter, new Vector2(0, -3), new Vector2(size.x, size.y - 4), new Color(0.90f, 0.82f, 0.62f));
+        }
+
+        private void CreateHudMicroShortcut(Transform parent, string name, string label, Vector2 pos, Vector2 size, Color textCol, System.Action onClick)
+        {
+            var rect = CreateRect(parent, name, new Vector2(0, 1), new Vector2(0, 1), pos, size);
+            var hitImg = rect.gameObject.AddComponent<Image>();
+            hitImg.color = new Color(0f, 0f, 0f, 0.01f);
+            var btn = rect.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hitImg;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+            var txt = CreateCrispText(rect, "Txt", label, 9, TextAnchor.MiddleCenter, new Vector2(0, -1), size, textCol, FontStyle.Bold);
+            txt.raycastTarget = false;
+        }
+
+        private void BuildHudFlaskSlot(
+            Transform parent,
+            string name,
+            Vector2 pos,
+            string keyLabel,
+            Color accentCol,
+            System.Action onClick,
+            out Image iconImg,
+            out Text chargeTxt)
+        {
+            var slot = CreateRect(parent, name, new Vector2(0, 0), new Vector2(0, 0), pos, new Vector2(44, 54));
+            var bg = slot.gameObject.AddComponent<Image>();
+            bg.sprite = _levelBadgeSprite;
+            bg.type = Image.Type.Sliced;
+            bg.color = new Color(0.85f, 0.85f, 0.90f, 0.90f);
+
+            var btn = slot.gameObject.AddComponent<Button>();
+            btn.targetGraphic = bg;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            var icRect = CreateRect(slot, "Icon", new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -6), new Vector2(32, 38));
+            iconImg = icRect.gameObject.AddComponent<Image>();
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+
+            var keyTxt = CreateCrispText(slot, "Key", keyLabel, 8, TextAnchor.UpperLeft, new Vector2(4, -3), new Vector2(20, 12), accentCol, FontStyle.Bold);
+            keyTxt.raycastTarget = false;
+            AddCrispOutline(keyTxt);
+
+            chargeTxt = CreateCrispText(slot, "Charges", "0/0", 8, TextAnchor.LowerRight, new Vector2(4, -39), new Vector2(36, 12), Color.white, FontStyle.Bold);
+            chargeTxt.raycastTarget = false;
+            AddCrispOutline(chargeTxt);
+        }
+
+        private void RefreshHudFlaskSlots()
+        {
+            var inv = InventoryManager.Instance;
+            if (inv == null) return;
+            UpdateSingleHudFlask(inv.GetEquipped(EquipmentSlot.HealthFlask), _hpFlaskHudIcon, _hpFlaskChargeText, new Color(1f, 0.55f, 0.55f));
+            UpdateSingleHudFlask(inv.GetEquipped(EquipmentSlot.ManaFlask), _mpFlaskHudIcon, _mpFlaskChargeText, new Color(0.55f, 0.84f, 1f));
+        }
+
+        private static void UpdateSingleHudFlask(ItemInstance flask, Image iconImg, Text chargeTxt, Color activeCol)
+        {
+            if (iconImg == null || chargeTxt == null) return;
+            if (flask == null)
+            {
+                iconImg.enabled = false;
+                chargeTxt.text = "--";
+                chargeTxt.color = new Color(0.55f, 0.55f, 0.55f);
+                return;
+            }
+            iconImg.enabled = true;
+            iconImg.sprite = ItemIconGenerator.GetIcon(flask);
+            var def = flask.GetDefinition();
+            int maxC = def != null ? Mathf.Max(1, def.maxFlaskCharges) : 3;
+            chargeTxt.text = $"{flask.flaskCharges}/{maxC}";
+            chargeTxt.color = flask.flaskCharges > 0 ? activeCol : new Color(0.55f, 0.55f, 0.55f);
+            iconImg.color = flask.flaskCharges > 0 ? Color.white : new Color(0.45f, 0.45f, 0.45f, 0.7f);
         }
     }
 }

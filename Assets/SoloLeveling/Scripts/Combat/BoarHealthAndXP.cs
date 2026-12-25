@@ -3,8 +3,10 @@ using System.Collections;
 using SoloLeveling.Audio;
 using SoloLeveling.Combat;
 using SoloLeveling.Core;
+using SoloLeveling.Inventory;
 using SoloLeveling.UI;
 using SoloLeveling.Visuals;
+using SoloLeveling.World;
 using UnityEngine;
 
 public class BoarHealthAndXP : MonoBehaviour, IDamageable
@@ -46,8 +48,11 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     public event Action<float> OnHealthRatioUpdated;
 
     public bool IsDead => _isDead;
+    public bool IsProvoked(float windowSeconds = 14f) => !_isDead && (Time.time - _lastProvokedTime) <= windowSeconds;
+    public void ClearProvoked() => _lastProvokedTime = -999f;
 
     private bool _isDead;
+    private float _lastProvokedTime = -999f;
     private static Material _cachedXpMat;
 
     private void Awake()
@@ -65,6 +70,19 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
 
         EnsurePlayerTarget();
         UpdateWoundVisuals();
+    }
+
+    private void OnEnable()
+    {
+        if (isBoss && !_isDead) ActiveBoarBoss = this;
+    }
+
+    private void OnDisable()
+    {
+        if (LastDamagedBoar == this)
+            LastDamagedBoar = null;
+        if (ActiveBoarBoss == this)
+            ActiveBoarBoss = null;
     }
 
     private void OnDestroy()
@@ -95,6 +113,9 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
             damage = HunterStats.Instance.ProcessDarkRootOutgoingHit(damage, hpRatio, isCrit, weapon, out _);
         }
 
+        if (damage > 0f && !EnemyStatusDebuff.IsStatusTickContext)
+            _lastProvokedTime = Time.time;
+
         LastDamagedBoar = this;
         LastDamagedTime = Time.unscaledTime;
         FloatingTextManager.SpawnDamage(hitPoint + Vector3.up * 0.3f, damage, isCrit);
@@ -104,6 +125,9 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     public void TakeDamage(float damage)
     {
         if (_isDead) return;
+
+        if (damage > 0f && !EnemyStatusDebuff.IsStatusTickContext)
+            _lastProvokedTime = Time.time;
 
         LastDamagedBoar = this;
         LastDamagedTime = Time.unscaledTime;
@@ -137,6 +161,7 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     {
         if (_isDead) return;
         currentHealth = maxHealth;
+        ClearProvoked();
         UpdateWoundVisuals();
     }
 
@@ -169,6 +194,13 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
         }
 
         OnBoarDied?.Invoke(this);
+
+        var rabbitAi = GetComponent<WildRabbitEnemy>();
+        var boarAi = GetComponent<DreadfangBoarEnemy>();
+        string monsterKind = rabbitAi != null ? "rabbit" : "boar";
+        int monsterLevel = rabbitAi != null ? rabbitAi.monsterLevel : (boarAi != null ? boarAi.monsterLevel : (isBoss ? 6 : 1));
+        WorldLootDrop.SpawnMonsterLoot(monsterKind, monsterLevel, isBoss, transform.position + Vector3.up * 0.45f);
+
         StartCoroutine(DissolveIntoBlueXP());
     }
 

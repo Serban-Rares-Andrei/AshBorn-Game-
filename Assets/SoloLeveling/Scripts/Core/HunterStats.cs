@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SoloLeveling.Inventory;
 using UnityEngine;
 
 namespace SoloLeveling.Core
@@ -29,6 +30,7 @@ namespace SoloLeveling.Core
         public int availableStatPoints = 0;
         public int totalSkillPointsEarned = 2;
         public bool infiniteSkillPointsForTesting = false;
+        public bool infiniteHealthForTesting = true;
         public long essenceStones = 0;
         public int worldTier = 1;
 
@@ -78,8 +80,18 @@ namespace SoloLeveling.Core
         private readonly Dictionary<HeroClassType, HashSet<string>> _unlockedSkillsPerClass =
             new Dictionary<HeroClassType, HashSet<string>>();
         private SkillBonusSummary _activeSkillBonuses = SkillTreeCatalog.ComputeBonuses(HeroClassType.Knight, null);
+        private EquipmentBonusSummary _equipBonuses = EquipmentBonusSummary.Identity;
 
         public SkillBonusSummary SkillBonuses => _activeSkillBonuses;
+        public EquipmentBonusSummary EquipBonuses => _equipBonuses;
+        public int EffectiveStrength => strength + _equipBonuses.bonusStrength;
+        public int EffectiveDexterity => dexterity + _equipBonuses.bonusDexterity;
+        public int EffectiveVitality => vitality + _equipBonuses.bonusVitality;
+        public int EffectiveAgility => agility + _equipBonuses.bonusAgility;
+        public int EffectivePerception => perception + _equipBonuses.bonusPerception;
+        public int EffectiveIntelligence => intelligence + _equipBonuses.bonusIntelligence;
+        public int EffectiveArcana => arcana + _equipBonuses.bonusArcana;
+
         public int AvailableSkillPoints => infiniteSkillPointsForTesting
             ? 999
             : Mathf.Max(0, totalSkillPointsEarned - GetSpentSkillPoints(selectedClass));
@@ -94,8 +106,18 @@ namespace SoloLeveling.Core
                 return;
             }
             Instance = this;
+            if (GetComponent<InventoryManager>() == null)
+            {
+                gameObject.AddComponent<InventoryManager>();
+            }
             RefreshSkillBonuses();
             RecalculateVitals(true);
+        }
+
+        public void SetEquipmentBonuses(EquipmentBonusSummary summary)
+        {
+            _equipBonuses = summary;
+            RecalculateVitals(false);
         }
 
         public string GetRank()
@@ -147,44 +169,47 @@ namespace SoloLeveling.Core
 
         // Grounded, gradual damage scaling — Strength boosts all weapon damage (primary for Melee)
         public float GetMeleeDamage() =>
-            (6f + strength * 1.40f + Mathf.Min(dummyHits * 0.04f, 3f) + _activeSkillBonuses.flatMeleeDamage)
-            * _activeSkillBonuses.meleeDamageMult * _activeSkillBonuses.allDamageMult * GetLowHpDamageMult() * GetBannerDamageMult();
+            (6f + EffectiveStrength * 1.40f + Mathf.Min(dummyHits * 0.04f, 3f) + _activeSkillBonuses.flatMeleeDamage + _equipBonuses.flatMeleeDamage + _equipBonuses.flatAllDamage)
+            * _activeSkillBonuses.meleeDamageMult * _activeSkillBonuses.allDamageMult * _equipBonuses.allDamageMult * GetLowHpDamageMult() * GetBannerDamageMult();
 
         public float GetBowDamage() =>
-            (7f + perception * 1.15f + strength * 0.45f + agility * 0.35f + Mathf.Min(archeryScore * 0.12f, 4f) + _activeSkillBonuses.flatBowDamage)
-            * _activeSkillBonuses.bowDamageMult * _activeSkillBonuses.allDamageMult * GetLowHpDamageMult();
+            (7f + EffectivePerception * 1.15f + EffectiveStrength * 0.45f + EffectiveAgility * 0.35f + Mathf.Min(archeryScore * 0.12f, 4f) + _activeSkillBonuses.flatBowDamage + _equipBonuses.flatBowDamage + _equipBonuses.flatAllDamage)
+            * _activeSkillBonuses.bowDamageMult * _activeSkillBonuses.allDamageMult * _equipBonuses.allDamageMult * GetLowHpDamageMult();
 
         public float GetShurikenDamage() =>
-            (4.5f + agility * 0.90f + strength * 0.45f + perception * 0.50f + Mathf.Min(shurikenScore * 0.10f, 3.5f) + _activeSkillBonuses.flatShurikenDamage)
-            * _activeSkillBonuses.shurikenDamageMult * _activeSkillBonuses.allDamageMult * GetLowHpDamageMult();
+            (4.5f + EffectiveAgility * 0.90f + EffectiveStrength * 0.45f + EffectivePerception * 0.50f + Mathf.Min(shurikenScore * 0.10f, 3.5f) + _activeSkillBonuses.flatShurikenDamage + _equipBonuses.flatShurikenDamage + _equipBonuses.flatAllDamage)
+            * _activeSkillBonuses.shurikenDamageMult * _activeSkillBonuses.allDamageMult * _equipBonuses.allDamageMult * GetLowHpDamageMult();
+
+        public float GetDefense() =>
+            (EffectiveVitality - 1) * 0.35f + _activeSkillBonuses.flatDefense + _equipBonuses.flatDefense;
 
         /// <summary>
-        /// Asymptotic Dexterity miss chance: gradual farm-RPG scaling (~0.22% per early DEX, ~5% at 30 DEX), strictly capped below 20%.
+        /// Asymptotic Dexterity miss chance: gradual farm-RPG scaling (~0.22% per early DEX, ~5% at 30 DEX), strictly capped below 25%.
         /// </summary>
         public float GetEvasionChance()
         {
-            int bonusDex = Mathf.Max(0, dexterity - 1);
-            float raw = 0.20f * (bonusDex / (bonusDex + 90f));
-            return Mathf.Clamp(raw, 0f, 0.20f);
+            int bonusDex = Mathf.Max(0, EffectiveDexterity - 1);
+            float raw = 0.20f * (bonusDex / (bonusDex + 90f)) + _equipBonuses.flatEvasionChance;
+            return Mathf.Clamp(raw, 0f, 0.28f);
         }
 
         public float GetMoveSpeed()
         {
             float killMult = _onKillSpeedTimer > 0f ? (1f + _activeSkillBonuses.onKillMoveSpeedBonus) : 1f;
-            return (5.6f + Mathf.Min((agility - 1) * 0.07f, 4.5f)) * _activeSkillBonuses.moveSpeedMult * killMult;
+            return (5.6f + Mathf.Min((EffectiveAgility - 1) * 0.07f, 4.5f)) * _activeSkillBonuses.moveSpeedMult * _equipBonuses.moveSpeedMult * killMult;
         }
 
         public float GetCritChance() =>
-            Mathf.Clamp(0.04f + (agility - 1) * 0.004f + (perception - 1) * 0.004f + _activeSkillBonuses.flatCritChance, 0.04f, 0.85f);
+            Mathf.Clamp(0.04f + (EffectiveAgility - 1) * 0.004f + (EffectivePerception - 1) * 0.004f + _activeSkillBonuses.flatCritChance + _equipBonuses.flatCritChance, 0.04f, 0.85f);
 
         public float GetCritMultiplier() =>
-            1.45f + (perception - 1) * 0.015f + _activeSkillBonuses.flatCritMult;
+            1.45f + (EffectivePerception - 1) * 0.015f + _activeSkillBonuses.flatCritMult + _equipBonuses.flatCritMult;
 
         public void RecalculateVitals(bool fillToMax = false)
         {
             // Level 1 (VIT=1, ARC=1, INT=1) -> 35 HP, 16 MP! Every point genuinely matters.
-            float rawHp = 30f + vitality * 5f + (level - 1) * 4f + _activeSkillBonuses.flatMaxHp;
-            float rawMp = 10f + arcana * 4f + intelligence * 2f + (level - 1) * 2f + _activeSkillBonuses.flatMaxMp;
+            float rawHp = 30f + EffectiveVitality * 5f + (level - 1) * 4f + _activeSkillBonuses.flatMaxHp + _equipBonuses.flatMaxHp;
+            float rawMp = 10f + EffectiveArcana * 4f + EffectiveIntelligence * 2f + (level - 1) * 2f + _activeSkillBonuses.flatMaxMp + _equipBonuses.flatMaxMp;
             maxHP = Mathf.Max(15f, rawHp * (1f - _activeSkillBonuses.maxHpPenaltyMult));
             maxMP = Mathf.Max(8f, rawMp * (1f - _activeSkillBonuses.maxMpPenaltyMult));
             if (fillToMax)
@@ -215,14 +240,14 @@ namespace SoloLeveling.Core
 
             if (currentMP < maxMP)
             {
-                currentMP = Mathf.Min(maxMP, currentMP + (1.0f + arcana * 0.18f + intelligence * 0.08f) * _activeSkillBonuses.mpRegenMult * Time.deltaTime);
+                currentMP = Mathf.Min(maxMP, currentMP + ((1.0f + EffectiveArcana * 0.18f + EffectiveIntelligence * 0.08f) * _activeSkillBonuses.mpRegenMult + _equipBonuses.mpRegenBonus) * Time.deltaTime);
             }
 
             // HP only regenerates slowly when out of combat for 5+ seconds
             float regenPenalty = Mathf.Clamp01(1f - _activeSkillBonuses.hpRegenPenaltyMult);
             if (_outOfCombatTimer >= 5f && currentHP < maxHP && regenPenalty > 0.01f)
             {
-                currentHP = Mathf.Min(maxHP, currentHP + (0.35f + vitality * 0.06f) * _activeSkillBonuses.hpRegenMult * regenPenalty * Time.deltaTime);
+                currentHP = Mathf.Min(maxHP, currentHP + ((0.35f + EffectiveVitality * 0.06f) * _activeSkillBonuses.hpRegenMult + _equipBonuses.hpRegenBonus) * regenPenalty * Time.deltaTime);
             }
         }
 
@@ -315,6 +340,8 @@ namespace SoloLeveling.Core
                     break;
             }
             RefreshSkillBonuses();
+            if (InventoryManager.Instance != null)
+                InventoryManager.Instance.ApplyClassStarterLoadout(heroClass);
             RecalculateVitals(true);
             OnHeroClassSelected?.Invoke(heroClass);
             OnStatsChanged?.Invoke();
@@ -509,7 +536,7 @@ namespace SoloLeveling.Core
                 return;
             }
 
-            float defense = (vitality - 1) * 0.35f + _activeSkillBonuses.flatDefense;
+            float defense = GetDefense();
             float dmgAfterDefense = Mathf.Max(1f, dmg - defense);
             if (_activeSkillBonuses.evasiveSurvivalBonus > 0f)
             {
@@ -524,13 +551,21 @@ namespace SoloLeveling.Core
                 dmgAfterDefense *= (1f + _activeSkillBonuses.incomingDamageTakenMult);
             }
             float finalDmg = dmgAfterDefense;
-            currentHP -= finalDmg;
+            if (!infiniteHealthForTesting)
+            {
+                currentHP -= finalDmg;
+            }
+            else
+            {
+                currentHP = maxHP;
+            }
 
             if (hc != null)
             {
                 if (hc.rigAnimator != null) hc.rigAnimator.TriggerHitRecoil(0.30f);
                 SoloLeveling.Visuals.CombatVFX.SpawnBloodSplatter(hc.transform.position + Vector3.up * 1.15f, 20);
-                SoloLeveling.UI.FloatingTextManager.SpawnText(hc.transform.position + Vector3.up * 2.05f, $"-{finalDmg:F0} HP", new Color(1f, 0.26f, 0.22f), 25);
+                string dmgLabel = infiniteHealthForTesting ? $"-{finalDmg:F0} (INF HP)" : $"-{finalDmg:F0} HP";
+                SoloLeveling.UI.FloatingTextManager.SpawnText(hc.transform.position + Vector3.up * 2.05f, dmgLabel, new Color(1f, 0.26f, 0.22f), 25);
             }
             if (SoloLeveling.Audio.ProceduralSFX.Instance != null)
                 SoloLeveling.Audio.ProceduralSFX.Instance.Play("hit", 0.04f);
@@ -538,6 +573,12 @@ namespace SoloLeveling.Core
                 SoloLeveling.Player.ThirdPersonCamera.Instance.TriggerShake(0.11f, 0.16f);
 
             OnPlayerDamaged?.Invoke(finalDmg);
+
+            if (infiniteHealthForTesting)
+            {
+                OnStatsChanged?.Invoke();
+                return;
+            }
 
             if (currentHP <= 0f)
             {
@@ -561,6 +602,7 @@ namespace SoloLeveling.Core
                 currentXP = Mathf.Max(0f, currentXP - xpToNextLevel * 0.20f);
                 currentHP = maxHP;
                 currentMP = maxMP;
+                InventoryManager.Instance?.RestoreFlaskCharges(99, fillMax: true);
                 OnPlayerRespawned?.Invoke();
                 NotifySystem("YOU WERE DEFEATED  —  RETURNED TO CASTLE COURTYARD");
             }
@@ -590,10 +632,11 @@ namespace SoloLeveling.Core
                 incomingDmg *= (1f + _activeSkillBonuses.executeBonusDamage);
             }
 
-            if (_activeSkillBonuses.lifestealPercent > 0f && currentHP < maxHP)
+            float totalLifestealPct = _activeSkillBonuses.lifestealPercent + _equipBonuses.lifestealPercent;
+            if (totalLifestealPct > 0f && currentHP < maxHP)
             {
-                float cap = _activeSkillBonuses.lifestealMaxPerHit > 0f ? _activeSkillBonuses.lifestealMaxPerHit : 4f;
-                float pct = _activeSkillBonuses.lifestealPercent + (IsDarkSkillContext ? _activeSkillBonuses.lifestealChargedBonus : 0f);
+                float cap = _activeSkillBonuses.lifestealMaxPerHit > 0f ? _activeSkillBonuses.lifestealMaxPerHit : 8f;
+                float pct = totalLifestealPct + (IsDarkSkillContext ? _activeSkillBonuses.lifestealChargedBonus : 0f);
                 float heal = Mathf.Min(cap, incomingDmg * pct);
                 if (heal > 0.05f)
                 {
@@ -645,6 +688,7 @@ namespace SoloLeveling.Core
             {
                 hc.OnDarkRootKillHarvest(_activeSkillBonuses);
             }
+            InventoryManager.Instance?.RestoreFlaskCharges(1);
             OnStatsChanged?.Invoke();
         }
 

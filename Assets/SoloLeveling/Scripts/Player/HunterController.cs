@@ -93,6 +93,12 @@ namespace SoloLeveling.Player
         private float _archerSkillQLockTimer;
         private int _bowShotCounter;
         private int _meleeHitCounter;
+        private bool _cutsceneLocked;
+        private Vector3 _externalKnockbackVel;
+        private float _externalKnockbackTimer;
+        private float _externalKnockbackDuration;
+        private bool _hasCutsceneFaceTarget;
+        private Vector3 _cutsceneFaceTarget;
 
         private static readonly int HashSpeed = Animator.StringToHash("Speed");
         private static readonly int HashAttack = Animator.StringToHash("Attack");
@@ -109,6 +115,52 @@ namespace SoloLeveling.Player
         public float DashReadyRemaining => Mathf.Max(0f, _dashCdTimer);
         public bool IsDashing => _dashTimer > 0f;
         public bool IsGuarding => _isGuarding;
+        public bool IsInCutscene => _cutsceneLocked;
+
+        public void SetCutsceneLock(bool locked, Vector3? faceWorldTarget = null)
+        {
+            _cutsceneLocked = locked;
+            _hasCutsceneFaceTarget = locked && faceWorldTarget.HasValue;
+            if (faceWorldTarget.HasValue) _cutsceneFaceTarget = faceWorldTarget.Value;
+
+            if (locked)
+            {
+                _isGuarding = false;
+                _isNinjaAiming = false;
+                _dashTimer = 0f;
+                _attackLungeTimer = 0f;
+                _smoothedPlanarVel = Vector3.zero;
+                CancelBowAim();
+                if (rigAnimator != null && rigAnimator.enabled)
+                {
+                    rigAnimator.isGuarding = false;
+                    rigAnimator.SetDashState(false, 1f);
+                }
+                if (_activeFbxAnimator != null)
+                    _activeFbxAnimator.SetFloat(HashSpeed, 0f);
+            }
+        }
+
+        public void LaunchWindKnockback(Vector3 horizontalVelocity, float upwardPop = 4.6f, float duration = 0.72f, Vector3? faceWorldTarget = null)
+        {
+            _dashTimer = 0f;
+            _attackLungeTimer = 0f;
+            _isGuarding = false;
+            _isNinjaAiming = false;
+            CancelBowAim();
+
+            _externalKnockbackVel = new Vector3(horizontalVelocity.x, 0f, horizontalVelocity.z);
+            _externalKnockbackDuration = Mathf.Max(0.1f, duration);
+            _externalKnockbackTimer = _externalKnockbackDuration;
+            _velocity.y = upwardPop;
+            _smoothedPlanarVel = Vector3.zero;
+
+            if (faceWorldTarget.HasValue)
+            {
+                _hasCutsceneFaceTarget = true;
+                _cutsceneFaceTarget = faceWorldTarget.Value;
+            }
+        }
         public bool IsInPerfectParryWindow(float extraGrace = 0.05f)
         {
             if (!_isGuarding) return false;
@@ -124,8 +176,12 @@ namespace SoloLeveling.Player
             get
             {
                 float mult = HunterStats.Instance != null ? Mathf.Max(1f, HunterStats.Instance.SkillBonuses.shurikenReloadSpeedMult) : 1f;
-                if (HunterStats.Instance != null && HunterStats.Instance.IsLowHpFrenzyActive)
-                    mult += HunterStats.Instance.SkillBonuses.lowHpSpeedBonus;
+                if (HunterStats.Instance != null)
+                {
+                    mult *= Mathf.Max(0.7f, HunterStats.Instance.EquipBonuses.attackSpeedMult);
+                    if (HunterStats.Instance.IsLowHpFrenzyActive)
+                        mult += HunterStats.Instance.SkillBonuses.lowHpSpeedBonus;
+                }
                 return ShurikenReloadDuration / mult;
             }
         }
@@ -138,8 +194,12 @@ namespace SoloLeveling.Player
             {
                 if (!_isBowAiming) return 0f;
                 float mult = HunterStats.Instance != null ? Mathf.Max(1f, HunterStats.Instance.SkillBonuses.bowChargeSpeedMult) : 1f;
-                if (HunterStats.Instance != null && HunterStats.Instance.IsLowHpFrenzyActive)
-                    mult += HunterStats.Instance.SkillBonuses.lowHpSpeedBonus;
+                if (HunterStats.Instance != null)
+                {
+                    mult *= Mathf.Max(0.7f, HunterStats.Instance.EquipBonuses.attackSpeedMult);
+                    if (HunterStats.Instance.IsLowHpFrenzyActive)
+                        mult += HunterStats.Instance.SkillBonuses.lowHpSpeedBonus;
+                }
                 if (_archerInstantDrawReady) mult *= 2.0f;
                 float fullDur = 0.85f / mult;
                 return Mathf.Clamp01(_bowChargeTime / Mathf.Max(0.15f, fullDur));
@@ -399,6 +459,41 @@ namespace SoloLeveling.Player
                 _isNinjaAiming = false;
                 CancelBowAim();
                 if (rigAnimator != null && rigAnimator.enabled) rigAnimator.isGuarding = false;
+                if (_activeFbxAnimator != null) _activeFbxAnimator.SetFloat(HashSpeed, 0f);
+                return;
+            }
+
+            if (_externalKnockbackTimer > 0f)
+            {
+                _externalKnockbackTimer -= Time.deltaTime;
+                float kt = Mathf.Clamp01(_externalKnockbackTimer / Mathf.Max(0.05f, _externalKnockbackDuration));
+                Vector3 kbStep = _externalKnockbackVel * (kt * kt * Time.deltaTime);
+                if (_cc != null && _cc.enabled)
+                    _cc.Move(kbStep);
+            }
+
+            if (_cutsceneLocked)
+            {
+                if (_hasCutsceneFaceTarget)
+                {
+                    Vector3 toFace = _cutsceneFaceTarget - transform.position;
+                    toFace.y = 0f;
+                    if (toFace.sqrMagnitude > 0.01f)
+                    {
+                        transform.rotation = Quaternion.Slerp(
+                            transform.rotation,
+                            Quaternion.LookRotation(toFace.normalized, Vector3.up),
+                            1f - Mathf.Exp(-12f * Time.deltaTime));
+                    }
+                }
+
+                if (_cc != null && _cc.enabled)
+                {
+                    if (_cc.isGrounded && _velocity.y < 0f) _velocity.y = -2.5f;
+                    _velocity.y += gravity * Time.deltaTime;
+                    _cc.Move(_velocity * Time.deltaTime);
+                }
+
                 if (_activeFbxAnimator != null) _activeFbxAnimator.SetFloat(HashSpeed, 0f);
                 return;
             }
@@ -754,10 +849,11 @@ namespace SoloLeveling.Player
 
             var stats = HunterStats.Instance;
             var bonuses = stats.SkillBonuses;
+            float equipAtkSpd = Mathf.Max(0.7f, stats.EquipBonuses.attackSpeedMult);
             float frenzySpeedBonus = stats.IsLowHpFrenzyActive ? bonuses.lowHpSpeedBonus : 0f;
-            float agiBonus = Mathf.Min((stats.agility - 1) * 0.005f, 0.16f);
+            float agiBonus = Mathf.Min((stats.EffectiveAgility - 1) * 0.005f, 0.16f);
 
-            float chargeMult = Mathf.Max(1f, bonuses.bowChargeSpeedMult + frenzySpeedBonus);
+            float chargeMult = Mathf.Max(1f, bonuses.bowChargeSpeedMult + frenzySpeedBonus) * equipAtkSpd;
             if (_archerInstantDrawReady && bonuses.archerRollInstantDraw) chargeMult *= 2.0f;
             float fullChargeDur = 0.85f / chargeMult;
 
@@ -786,7 +882,7 @@ namespace SoloLeveling.Player
             _bowShotCounter++;
             bool markOnHit = (_bowShotCounter % 3 == 0);
 
-            _attackCdTimer = Mathf.Max(0.16f, (0.34f - agiBonus * 0.5f) * (1f - bonuses.bowRecoveryReduction));
+            _attackCdTimer = Mathf.Max(0.14f, ((0.34f - agiBonus * 0.5f) * (1f - bonuses.bowRecoveryReduction)) / equipAtkSpd);
             PerformRangedAttack(WeaponType.Bow, 1, 0f, dmgMult, arrowSpeed, triggerAttackAnim: false, darkTrail: blightedShot, yawSpreadOffset: 0f, pierceCount: pierceCount, markOnHit: markOnHit);
 
             if (_bowShotCounter % 3 == 0)
@@ -851,7 +947,8 @@ namespace SoloLeveling.Player
             }
 
             WeaponType w = HunterStats.Instance.activeWeapon;
-            float agiBonus = Mathf.Min((HunterStats.Instance.agility - 1) * 0.005f, 0.16f);
+            float agiBonus = Mathf.Min((HunterStats.Instance.EffectiveAgility - 1) * 0.005f, 0.16f);
+            float equipAtkSpd = Mathf.Max(0.7f, HunterStats.Instance.EquipBonuses.attackSpeedMult);
 
             // Hold-to-aim & release-to-shoot for Bow (hold LMB as long as desired, fire on release)
             if (w == WeaponType.Bow)
@@ -873,7 +970,7 @@ namespace SoloLeveling.Player
 
                 if (_isBowAiming)
                 {
-                    float chargeMult = Mathf.Max(1f, bonuses.bowChargeSpeedMult + frenzySpeedBonus);
+                    float chargeMult = Mathf.Max(1f, bonuses.bowChargeSpeedMult + frenzySpeedBonus) * equipAtkSpd;
                     if (_archerInstantDrawReady && bonuses.archerRollInstantDraw) chargeMult *= 2.0f;
                     float fullChargeDur = 0.85f / chargeMult;
                     if (holdingLmb)
@@ -927,7 +1024,7 @@ namespace SoloLeveling.Player
                     case WeaponType.Melee:
                         bool isFinisher = (_comboStep == 2);
                         float meleeRecMult = Mathf.Max(0.45f, 1f - bonuses.meleeRecoveryReduction - frenzySpeedBonus);
-                        _attackCdTimer = Mathf.Max(0.22f, ((isFinisher ? 0.88f : 0.52f) - agiBonus) * meleeRecMult);
+                        _attackCdTimer = Mathf.Max(0.18f, (((isFinisher ? 0.88f : 0.52f) - agiBonus) * meleeRecMult) / equipAtkSpd);
                         PerformMeleeAttack();
                         break;
 
@@ -936,7 +1033,7 @@ namespace SoloLeveling.Player
                         bool isLastStar = bonuses.ninjaLastStarFinale && _shurikenAmmo == 1;
                         _shurikenAmmo = Mathf.Max(0, _shurikenAmmo - 1);
                         float starRecMult = Mathf.Max(0.45f, 1f - bonuses.shurikenFireRateReduction - frenzySpeedBonus);
-                        _attackCdTimer = Mathf.Max(0.18f, (0.32f - agiBonus * 0.30f) * starRecMult);
+                        _attackCdTimer = Mathf.Max(0.14f, ((0.32f - agiBonus * 0.30f) * starRecMult) / equipAtkSpd);
                         float clipMult = _ninjaSacrificeClipBuff ? 1.18f : 1f;
                         if (isLastStar)
                         {
@@ -1436,7 +1533,7 @@ namespace SoloLeveling.Player
             float baseStatDmg = stats.activeWeapon == WeaponType.Bow
                 ? stats.GetBowDamage()
                 : (stats.activeWeapon == WeaponType.Shuriken ? stats.GetShurikenDamage() : stats.GetMeleeDamage());
-            float rawPower = (baseStatDmg + stats.intelligence * 1.8f) * 2.1f * (1f + bonuses.skillRDamageBonus);
+            float rawPower = (baseStatDmg + stats.EffectiveIntelligence * 1.8f) * 2.1f * (1f + bonuses.skillRDamageBonus);
             var hitTargets = new System.Collections.Generic.HashSet<IDamageable>();
             foreach (var col in hits)
             {

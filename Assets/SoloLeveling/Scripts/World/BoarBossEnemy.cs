@@ -98,6 +98,18 @@ namespace SoloLeveling.World
             ApplyStageVisuals(0, announce: false);
         }
 
+        private void OnDisable()
+        {
+            if (_activeRoutine != null)
+            {
+                StopCoroutine(_activeRoutine);
+                _activeRoutine = null;
+            }
+            _isExecutingAction = false;
+            _isReturningToSpawn = false;
+            SetLocomotionAnim(false, false);
+        }
+
         private void OnDestroy()
         {
             if (_health != null)
@@ -202,12 +214,15 @@ namespace SoloLeveling.World
 
             if (_attackCooldown > 0f) _attackCooldown -= Time.deltaTime;
 
+            bool isProvoked = _health.IsProvoked(16f);
+            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 28f, 68f) : leashRange;
+
             bool playerInSafeZone = !_spawnedInSafeZone && WorldHeightField.IsInSpawnSafeZoneOrBridge(_player.position);
             float homeDist = Vector2.Distance(
                 new Vector2(transform.position.x, transform.position.z),
                 new Vector2(_spawnPos.x, _spawnPos.z));
 
-            if (!_isReturningToSpawn && (playerInSafeZone || homeDist > leashRange))
+            if (!_isReturningToSpawn && (playerInSafeZone || homeDist > effectiveLeash))
             {
                 if (_isExecutingAction || homeDist > 3.5f)
                 {
@@ -218,8 +233,18 @@ namespace SoloLeveling.World
 
             if (_isReturningToSpawn)
             {
-                UpdateLeashReturn();
-                return;
+                float dToPlayer = Vector2.Distance(
+                    new Vector2(transform.position.x, transform.position.z),
+                    new Vector2(_player.position.x, _player.position.z));
+                if (!playerInSafeZone && (dToPlayer <= aggroRange || isProvoked) && homeDist <= effectiveLeash - 2.0f)
+                {
+                    _isReturningToSpawn = false;
+                }
+                else
+                {
+                    UpdateLeashReturn();
+                    return;
+                }
             }
 
             if (_isExecutingAction) return;
@@ -228,7 +253,7 @@ namespace SoloLeveling.World
                 new Vector2(transform.position.x, transform.position.z),
                 new Vector2(_player.position.x, _player.position.z));
 
-            if (!playerInSafeZone && xzDist <= aggroRange)
+            if (!playerInSafeZone && (xzDist <= aggroRange || isProvoked))
             {
                 Vector3 toPlayer = _player.position - transform.position;
                 toPlayer.y = 0f;

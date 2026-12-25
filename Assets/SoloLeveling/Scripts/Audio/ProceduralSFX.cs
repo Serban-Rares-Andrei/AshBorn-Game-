@@ -94,6 +94,52 @@ namespace SoloLeveling.Audio
                 float zing = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(1500f, 680f, t / dur) * t);
                 return zing * 0.32f * env;
             });
+
+            _clips["loot_drop"] = CreateToneClip("LootDrop", 0.22f, (t, dur) =>
+            {
+                float env = Mathf.Exp(-t * 14f);
+                float f1 = Mathf.Sin(2f * Mathf.PI * 1046.5f * t);
+                float f2 = Mathf.Sin(2f * Mathf.PI * 1568f * t) * 0.45f;
+                return (f1 + f2) * 0.24f * env;
+            });
+
+            _clips["loot_rare"] = CreateToneClip("LootRare", 0.52f, (t, dur) =>
+            {
+                float env = Mathf.Exp(-t * 5.5f);
+                float freq = t < 0.12f ? 523.25f : (t < 0.24f ? 659.25f : 1046.5f);
+                float chime = Mathf.Sin(2f * Mathf.PI * freq * t) * 0.34f + Mathf.Sin(2f * Mathf.PI * (freq * 1.5f) * t) * 0.16f;
+                return chime * env;
+            });
+
+            _clips["pickup"] = CreateToneClip("ItemPickup", 0.12f, (t, dur) =>
+            {
+                float env = Mathf.Exp(-t * 24f);
+                float chirp = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(540f, 880f, t / dur) * t);
+                return chirp * 0.28f * env;
+            });
+
+            _clips["equip"] = CreateToneClip("GearEquip", 0.18f, (t, dur) =>
+            {
+                float env = Mathf.Exp(-t * 18f);
+                float thud = Mathf.Sin(2f * Mathf.PI * 220f * t) * 0.45f;
+                float clink = Mathf.Sin(2f * Mathf.PI * 1280f * t) * Mathf.Exp(-t * 30f) * 0.35f;
+                return (thud + clink) * env;
+            });
+
+            _clips["potion"] = CreateToneClip("DrinkFlask", 0.28f, (t, dur) =>
+            {
+                float env = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / dur)) * Mathf.Exp(-t * 5f);
+                float shimmer = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(420f, 960f, t / dur) * t) * 0.30f;
+                return shimmer * env;
+            });
+
+            _clips["salvage"] = CreateToneClip("SalvageAnvil", 0.30f, (t, dur) =>
+            {
+                float env = Mathf.Exp(-t * 10f);
+                float ring1 = Mathf.Sin(2f * Mathf.PI * 1180f * t) * 0.36f;
+                float ring2 = Mathf.Sin(2f * Mathf.PI * 1770f * t) * 0.24f;
+                return (ring1 + ring2) * env;
+            });
         }
 
         private AudioClip CreateToneClip(string name, float duration, System.Func<float, float, float> sampleFunc)

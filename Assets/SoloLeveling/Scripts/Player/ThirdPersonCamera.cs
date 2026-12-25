@@ -40,6 +40,7 @@ namespace SoloLeveling.Player
         private float _baseFov = 60f;
         private float _aimBlend;
         private float _ninjaOffsetBlend;
+        private float _inventoryShiftBlend;
         private float _yaw;
         private float _pitch = 22f;
         private float _smoothedBoomDist = 5.8f;
@@ -47,6 +48,13 @@ namespace SoloLeveling.Player
         private float _shakeTimer;
         private float _shakeIntensity;
         private int _lockCycleIndex;
+
+        private bool _cutsceneActive;
+        private Vector3 _cutscenePos;
+        private Quaternion _cutsceneRot = Quaternion.identity;
+        private float _cutsceneFov = 48f;
+        private float _cutsceneBlend;
+        private float _cutsceneBlendSpeed = 3.5f;
 
         private void Awake()
         {
@@ -72,6 +80,32 @@ namespace SoloLeveling.Player
         {
             _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
             _shakeTimer = Mathf.Max(_shakeTimer, duration);
+        }
+
+        public void SetCutsceneCamera(Vector3 worldPos, Quaternion worldRot, float fov = 46f, float blendSpeed = 3.8f)
+        {
+            _cutsceneActive = true;
+            _cutscenePos = worldPos;
+            _cutsceneRot = worldRot;
+            _cutsceneFov = fov;
+            _cutsceneBlendSpeed = Mathf.Max(0.5f, blendSpeed);
+        }
+
+        public void ReleaseCutsceneCamera(float blendSpeed = 2.6f, Vector3? lookAtFromPlayer = null)
+        {
+            _cutsceneActive = false;
+            _cutsceneBlendSpeed = Mathf.Max(0.5f, blendSpeed);
+
+            if (target != null && lookAtFromPlayer.HasValue)
+            {
+                Vector3 dir = lookAtFromPlayer.Value - target.position;
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 0.01f)
+                {
+                    _yaw = Quaternion.LookRotation(dir.normalized, Vector3.up).eulerAngles.y;
+                    _pitch = 16f;
+                }
+            }
         }
 
         public void ClearLockOn()
@@ -101,6 +135,15 @@ namespace SoloLeveling.Player
                 if (b != null && !b.IsDead && Vector3.Distance(target.position, b.transform.position) <= 34f)
                 {
                     candidates.Add(b.transform);
+                }
+            }
+
+            SoloLeveling.World.WitchFlyingHatMinion[] flyingHats = FindObjectsByType<SoloLeveling.World.WitchFlyingHatMinion>();
+            foreach (var fh in flyingHats)
+            {
+                if (fh != null && !fh.IsDead && Vector3.Distance(target.position, fh.transform.position) <= 34f)
+                {
+                    candidates.Add(fh.transform);
                 }
             }
 
@@ -142,27 +185,31 @@ namespace SoloLeveling.Player
 
             LockedTarget = candidates[_lockCycleIndex % candidates.Count];
             LockedMonster = LockedTarget != null ? LockedTarget.GetComponent<MonsterEnemy>() : null;
-            LockedBoar = LockedTarget != null ? LockedTarget.GetComponent<BoarHealthAndXP>() : null;
+            LockedBoar = LockedTarget != null
+                ? (LockedTarget.GetComponent<BoarHealthAndXP>() ?? LockedTarget.GetComponent<SoloLeveling.World.WitchFlyingHatMinion>()?.SharedHealth)
+                : null;
             if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("system", 0.04f);
         }
 
         private void LateUpdate()
         {
             if (target == null) return;
-            if (SystemUI.Instance != null && (SystemUI.Instance.IsStatusOpen || SystemUI.Instance.IsCharacterSelectOpen)) return;
+            if (SystemUI.Instance != null && (SystemUI.Instance.IsBlockingCameraRotation || SystemUI.Instance.IsCharacterSelectOpen)) return;
 
+            bool isInventoryOpen = SystemUI.Instance != null && SystemUI.Instance.IsInventoryOpen;
             float dt = Mathf.Max(Time.deltaTime, 0.0001f);
             var kb = Keyboard.current;
             var mouse = Mouse.current;
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+            if (!isInventoryOpen && mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
             {
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
             }
 
-            if ((kb != null && kb.fKey.wasPressedThisFrame) ||
-                (mouse != null && mouse.middleButton.wasPressedThisFrame))
+            if (!isInventoryOpen &&
+                ((kb != null && kb.fKey.wasPressedThisFrame) ||
+                 (mouse != null && mouse.middleButton.wasPressedThisFrame)))
             {
                 CycleOrToggleLockOn();
             }
@@ -180,9 +227,11 @@ namespace SoloLeveling.Player
             bool isNinjaActive = hc != null && hc.IsNinjaActive;
             bool isAiming = isBowAiming || isNinjaAiming;
 
-            _aimBlend = Mathf.MoveTowards(_aimBlend, isAiming ? 1f : 0f, dt * (isAiming ? 8.5f : 5.5f));
+            _aimBlend = Mathf.MoveTowards(_aimBlend, isAiming && !isInventoryOpen ? 1f : 0f, dt * (isAiming ? 8.5f : 5.5f));
             _ninjaOffsetBlend = Mathf.MoveTowards(_ninjaOffsetBlend, isNinjaActive ? 1f : 0f, dt * 6f);
+            _inventoryShiftBlend = Mathf.MoveTowards(_inventoryShiftBlend, isInventoryOpen ? 1f : 0f, dt * 5.5f);
             float smoothAim = Mathf.SmoothStep(0f, 1f, _aimBlend);
+            float smoothInvShift = Mathf.SmoothStep(0f, 1f, _inventoryShiftBlend);
 
             float activeAimDist = isNinjaAiming && !isBowAiming ? 2.95f : aimDistance;
             float activeAimFov = isNinjaAiming && !isBowAiming ? 51f : aimFov;
@@ -217,7 +266,7 @@ namespace SoloLeveling.Player
                     _pitch = Mathf.Lerp(_pitch, 26f, 4.5f * dt);
                 }
             }
-            else if (mouse != null)
+            else if (!isInventoryOpen && mouse != null)
             {
                 Vector2 delta = mouse.delta.ReadValue();
                 float aimSensMult = Mathf.Lerp(1f, 0.72f, smoothAim);
@@ -226,7 +275,7 @@ namespace SoloLeveling.Player
                 _pitch = Mathf.Clamp(_pitch, minPitch, maxPitch);
             }
 
-            if (mouse != null && !isAiming)
+            if (!isInventoryOpen && mouse != null && !isAiming)
             {
                 float scroll = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(scroll) > 0.01f)
@@ -239,7 +288,7 @@ namespace SoloLeveling.Player
 
             Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
             float baseShoulder = Mathf.Lerp(shoulderOffset, 0.56f, _ninjaOffsetBlend);
-            float activeShoulder = Mathf.Lerp(baseShoulder, aimShoulderOffset, smoothAim);
+            float activeShoulder = Mathf.Lerp(baseShoulder, aimShoulderOffset, smoothAim) + smoothInvShift * 1.48f;
             Vector3 rightVec = (rot * Vector3.right) * activeShoulder;
             Vector3 pivot = _smoothedFocus + rightVec;
             Vector3 boomDir = -(rot * Vector3.forward);
@@ -280,14 +329,28 @@ namespace SoloLeveling.Player
             float finalGround = WorldHeightField.GetHeight(desiredPos.x, desiredPos.z) + 0.22f;
             if (desiredPos.y < finalGround) desiredPos.y = finalGround;
 
+            Vector3 shakeOffset = Vector3.zero;
             if (_shakeTimer > 0f)
             {
                 _shakeTimer -= Time.unscaledDeltaTime;
-                desiredPos += Random.insideUnitSphere * _shakeIntensity;
+                shakeOffset = Random.insideUnitSphere * _shakeIntensity;
                 if (_shakeTimer <= 0f) _shakeIntensity = 0f;
             }
 
-            transform.position = desiredPos;
+            if (_cutsceneActive || _cutsceneBlend > 0.0001f)
+            {
+                _cutsceneBlend = Mathf.MoveTowards(_cutsceneBlend, _cutsceneActive ? 1f : 0f, dt * _cutsceneBlendSpeed);
+                float cb = Mathf.SmoothStep(0f, 1f, _cutsceneBlend);
+                desiredPos = Vector3.Lerp(desiredPos, _cutscenePos, cb);
+                rot = Quaternion.Slerp(rot, _cutsceneRot, cb);
+                if (_cam != null)
+                {
+                    float gameplayFov = Mathf.Lerp(_baseFov, activeAimFov, smoothAim);
+                    _cam.fieldOfView = Mathf.Lerp(gameplayFov, _cutsceneFov, cb);
+                }
+            }
+
+            transform.position = desiredPos + shakeOffset;
             transform.rotation = rot;
         }
     }

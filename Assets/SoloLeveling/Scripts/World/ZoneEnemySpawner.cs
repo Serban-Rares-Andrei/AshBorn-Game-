@@ -16,6 +16,14 @@ namespace SoloLeveling.World
     /// </summary>
     public class ZoneEnemySpawner : MonoBehaviour
     {
+        public static bool SuppressSpawnsForWitchDuel { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticSuppression()
+        {
+            SuppressSpawnsForWitchDuel = false;
+        }
+
         [Serializable]
         public class BoarSpawnSlot
         {
@@ -109,7 +117,7 @@ namespace SoloLeveling.World
 
         private void Update()
         {
-            if (!enableRespawn) return;
+            if (!enableRespawn || SuppressSpawnsForWitchDuel) return;
 
             _watchTimer += Time.deltaTime;
             if (_watchTimer < 2.5f) return;
@@ -370,6 +378,7 @@ namespace SoloLeveling.World
         private IEnumerator RespawnSlotRoutine(int slotIndex, float delay)
         {
             yield return new WaitForSeconds(Mathf.Max(1f, delay));
+            while (SuppressSpawnsForWitchDuel) yield return null;
             if (slotIndex < 0 || slotIndex >= spawnSlots.Count) yield break;
             spawnSlots[slotIndex].isWaitingRespawn = false;
             if (enableRespawn)
@@ -451,6 +460,7 @@ namespace SoloLeveling.World
         private IEnumerator RespawnRabbitSlotRoutine(int slotIndex, float delay)
         {
             yield return new WaitForSeconds(Mathf.Max(1f, delay));
+            while (SuppressSpawnsForWitchDuel) yield return null;
             if (slotIndex < 0 || slotIndex >= rabbitSpawnSlots.Count) yield break;
             rabbitSpawnSlots[slotIndex].isWaitingRespawn = false;
             if (enableRespawn)
@@ -492,6 +502,7 @@ namespace SoloLeveling.World
         private IEnumerator RespawnBossRoutine(float delay)
         {
             yield return new WaitForSeconds(Mathf.Max(5f, delay));
+            while (SuppressSpawnsForWitchDuel) yield return null;
             _bossWaitingRespawn = false;
             if (enableRespawn && _activeBoss == null)
             {

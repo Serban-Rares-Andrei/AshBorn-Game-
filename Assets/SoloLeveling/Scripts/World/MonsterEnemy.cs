@@ -1,6 +1,7 @@
 using SoloLeveling.Audio;
 using SoloLeveling.Combat;
 using SoloLeveling.Core;
+using SoloLeveling.Inventory;
 using SoloLeveling.UI;
 using SoloLeveling.Visuals;
 using UnityEngine;
@@ -43,6 +44,7 @@ namespace SoloLeveling.World
         private float _attackCd;
         private float _bossSkillCd = 5.5f;
         private float _wanderPhase;
+        private float _provokedChaseTimer;
         private bool _isReturningToSpawn;
         private bool _spawnedInSafeZone;
         private CharacterRigAnimator _rig;
@@ -97,6 +99,17 @@ namespace SoloLeveling.World
             _spawnedInSafeZone = WorldHeightField.IsInSpawnSafeZoneOrBridge(_spawnPos);
         }
 
+        private void OnEnable()
+        {
+            if (isUltimateBoss && currentHP > 0f) ActiveBoss = this;
+        }
+
+        private void OnDisable()
+        {
+            if (ActiveBoss == this) ActiveBoss = null;
+            if (LastDamagedEnemy == this) LastDamagedEnemy = null;
+        }
+
         private void OnDestroy()
         {
             if (ActiveBoss == this) ActiveBoss = null;
@@ -126,13 +139,17 @@ namespace SoloLeveling.World
             }
 
             if (_attackCd > 0f) _attackCd -= Time.deltaTime;
+            if (_provokedChaseTimer > 0f) _provokedChaseTimer -= Time.deltaTime;
+
+            bool isProvoked = _provokedChaseTimer > 0f;
+            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 26f, 62f) : leashRange;
 
             bool playerInSafeZone = !_spawnedInSafeZone && WorldHeightField.IsInSpawnSafeZoneOrBridge(_player.position);
             float homeDist = Vector2.Distance(
                 new Vector2(transform.position.x, transform.position.z),
                 new Vector2(_spawnPos.x, _spawnPos.z));
 
-            if (!_isReturningToSpawn && (playerInSafeZone || homeDist > leashRange))
+            if (!_isReturningToSpawn && (playerInSafeZone || homeDist > effectiveLeash))
             {
                 if (homeDist > 2.5f)
                 {
@@ -143,11 +160,18 @@ namespace SoloLeveling.World
 
             if (_isReturningToSpawn)
             {
-                UpdateLeashReturn();
-                return;
+                if (!playerInSafeZone && (dist <= aggroRange || isProvoked) && homeDist <= effectiveLeash - 2.0f)
+                {
+                    _isReturningToSpawn = false;
+                }
+                else
+                {
+                    UpdateLeashReturn();
+                    return;
+                }
             }
 
-            if (!playerInSafeZone && dist <= aggroRange)
+            if (!playerInSafeZone && (dist <= aggroRange || isProvoked))
             {
                 Vector3 dir = _player.position - transform.position;
                 dir.y = 0f;
@@ -215,6 +239,7 @@ namespace SoloLeveling.World
             if (toHome.magnitude <= 1.25f)
             {
                 _isReturningToSpawn = false;
+                _provokedChaseTimer = 0f;
                 currentHP = maxHP;
                 currentStagger = maxStagger;
                 _attackCd = 0.4f;
@@ -258,6 +283,8 @@ namespace SoloLeveling.World
 
             LastDamagedEnemy = this;
             LastDamagedTime = Time.unscaledTime;
+            if (damage > 0f && !SoloLeveling.Combat.EnemyStatusDebuff.IsStatusTickContext)
+                _provokedChaseTimer = 14f;
             currentHP = Mathf.Max(0f, currentHP - damage);
             currentStagger = Mathf.Max(0f, currentStagger - (isCrit ? 34f : 18f) * staggerMult);
 
@@ -313,6 +340,8 @@ namespace SoloLeveling.World
                     HunterStats.Instance.NotifySystem($"[VICTORY] {monsterName.ToUpperInvariant()} SLAIN! WORLD TIER {HunterStats.Instance.worldTier} UNLOCKED (+5 STAT PTS)");
                 }
             }
+
+            WorldLootDrop.SpawnMonsterLoot("templar", Mathf.Max(1, rankTier), isUltimateBoss, transform.position + Vector3.up * 0.45f);
 
             onDefeated?.Invoke(this);
             Destroy(gameObject);

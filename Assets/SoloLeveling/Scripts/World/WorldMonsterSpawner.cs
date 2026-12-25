@@ -8,6 +8,14 @@ namespace SoloLeveling.World
 {
     public class WorldMonsterSpawner : MonoBehaviour
     {
+        public static bool SuppressSpawnsForWitchDuel { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticSuppression()
+        {
+            SuppressSpawnsForWitchDuel = false;
+        }
+
         [Header("Blender FBX Knight, Boar, Rabbit & Weapon Prefabs")]
         public GameObject enemyHornedKnightPrefab;
         public GameObject dreadfangBoarPrefab;
@@ -278,6 +286,7 @@ namespace SoloLeveling.World
             _clearings[clearingIdx] = cl;
 
             yield return new WaitForSeconds(delay);
+            while (SuppressSpawnsForWitchDuel) yield return null;
 
             cl = _clearings[clearingIdx];
             cl.respawning = false;

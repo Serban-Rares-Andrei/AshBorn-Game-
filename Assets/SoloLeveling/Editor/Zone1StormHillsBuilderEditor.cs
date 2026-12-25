@@ -1735,7 +1735,7 @@ namespace SoloLeveling.Editor
                 ("Spawn_12_WestRidgeApproach_Lv3",  3, "Stormhide Boar",       new Vector2(146.0f, -196.0f), -85f),
 
                 // Level 4 (4 boars — West Thunder Ridge & upper valley)
-                ("Spawn_13_WestThunderRidge_Lv4",   4, "Craghorn Razorback",   new Vector2(167.5f, -197.5f), -110f),
+                ("Spawn_13_WestThunderRidge_Lv4",   4, "Craghorn Razorback",   new Vector2(149.0f, -196.0f), -105f),
                 ("Spawn_14_WestRidgeFlank_Lv4",     4, "Craghorn Razorback",   new Vector2(176.0f, -214.0f), -150f),
                 ("Spawn_15_UpperValleyWest_Lv4",    4, "Craghorn Razorback",   new Vector2(113.0f, -225.0f), 18f),
                 ("Spawn_16_UpperValleyEast_Lv4",    4, "Craghorn Razorback",   new Vector2(148.0f, -226.0f), -42f),
@@ -1775,7 +1775,7 @@ namespace SoloLeveling.Editor
                 ("RabbitSpawn_06_MidSpine_Lv2",        2, new Vector2(126.0f, -182.0f), -110f),
                 ("RabbitSpawn_07_CentralPlain_Lv3",    3, new Vector2(114.0f, -201.0f), 15f),
                 ("RabbitSpawn_08_WestRidge_Lv3",       3, new Vector2(141.0f, -193.0f), -70f),
-                ("RabbitSpawn_09_WestRidge_Lv4",       4, new Vector2(162.0f, -206.0f), -125f),
+                ("RabbitSpawn_09_WestRidge_Lv4",       4, new Vector2(153.5f, -206.5f), -125f),
                 ("RabbitSpawn_10_UpperValley_Lv4",     4, new Vector2(130.0f, -222.0f), 45f),
                 ("RabbitSpawn_11_ApexApproach_Lv5",    5, new Vector2(137.0f, -244.0f), 185f),
             };
