@@ -57,7 +57,6 @@ namespace SoloLeveling.Inventory
                 var def = item.GetDefinition();
                 if (def == null) continue;
 
-                // Base stats from item chassis
                 if (def.category == ItemCategory.Weapon)
                 {
                     if (def.weaponType == WeaponType.Melee) summary.flatMeleeDamage += item.rolledBaseDamage;
@@ -79,11 +78,13 @@ namespace SoloLeveling.Inventory
                 ApplyModList(item.affixes, ref summary, ref pctDmgSum, ref atkSpdSum, ref moveSpdSum);
             }
 
+            var cfg = GameBalanceConfig.Instance;
+            summary.flatDefense = Mathf.Max(0f, summary.flatDefense);
             summary.allDamageMult = Mathf.Max(0.5f, 1f + pctDmgSum);
-            summary.attackSpeedMult = Mathf.Clamp(1f + atkSpdSum, 0.7f, 2.2f);
-            summary.moveSpeedMult = Mathf.Clamp(1f + moveSpdSum, 0.7f, 1.85f);
-            summary.lifestealPercent = Mathf.Clamp(summary.lifestealPercent, 0f, 0.20f);
-            summary.flatEvasionChance = Mathf.Clamp(summary.flatEvasionChance, 0f, 0.15f);
+            summary.attackSpeedMult = Mathf.Clamp(1f + atkSpdSum, 0.70f, cfg.attackSpeedHardCap);
+            summary.moveSpeedMult = Mathf.Clamp(1f + moveSpdSum, 0.70f, 1f + cfg.moveSpeedBonusHardCap);
+            summary.lifestealPercent = Mathf.Clamp(summary.lifestealPercent, 0f, cfg.lifestealHardCap);
+            summary.flatEvasionChance = Mathf.Clamp(summary.flatEvasionChance, 0f, cfg.evasionHardCap);
             return summary;
         }
 

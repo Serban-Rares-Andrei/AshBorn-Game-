@@ -350,30 +350,30 @@ namespace SoloLeveling.UI
         {
             var s = HunterStats.Instance;
             if (s == null) return;
+            var cfg = s.Balance;
 
             if (!_quest1Done && s.dummyHits >= 15)
             {
                 _quest1Done = true;
-                s.availableStatPoints += 1;
-                s.AddXP(35f);
-                EnqueueNotification("Trial Completed: Bailey Practice  (+35 XP, +1 Attribute Point)");
+                s.AddEssence(cfg.quest1DummyEssenceReward);
+                s.AddXP(cfg.quest1DummyXpReward);
+                EnqueueNotification($"Trial Completed: Bailey Practice  (+{cfg.quest1DummyXpReward:F0} XP, +{cfg.quest1DummyEssenceReward} Essence)");
             }
 
-            if (!_quest2Done && (s.archeryScore >= 6 || s.shurikenScore >= 6))
+            if (!_quest2Done && (s.archeryScore >= 10 || s.shurikenScore >= 10))
             {
                 _quest2Done = true;
-                s.availableStatPoints += 1;
-                s.AddXP(50f);
-                EnqueueNotification("Trial Completed: Marksman Discipline  (+50 XP, +1 Attribute Point)");
+                s.AddEssence(cfg.quest2MarksmanEssenceReward);
+                s.AddXP(cfg.quest2MarksmanXpReward);
+                EnqueueNotification($"Trial Completed: Marksman Discipline  (+{cfg.quest2MarksmanXpReward:F0} XP, +{cfg.quest2MarksmanEssenceReward} Essence)");
             }
 
-            if (!_quest3Done && s.monstersDefeated >= 5)
+            if (!_quest3Done && s.monstersDefeated >= cfg.quest3CullRequiredKills)
             {
                 _quest3Done = true;
-                s.availableStatPoints += 2;
-                s.AddSkillPoints(1);
-                s.AddXP(90f);
-                EnqueueNotification("Trial Completed: Arena Cull  (+90 XP, +2 Stat Pts, +1 Skill Pt)");
+                s.availableStatPoints += cfg.quest3CullStatPoints;
+                s.AddXP(cfg.quest3CullXpReward);
+                EnqueueNotification($"Trial Completed: Frontier Cull ({cfg.quest3CullRequiredKills} Kills)  (+{cfg.quest3CullXpReward:F0} XP, +{cfg.quest3CullStatPoints} Stat Pt)");
             }
         }
 
@@ -406,7 +406,8 @@ namespace SoloLeveling.UI
                 float mpTarget = Mathf.Clamp01(s.currentMP / Mathf.Max(1f, s.maxMP));
                 _mpFill.fillAmount = mpTarget;
 
-                float xpTarget = Mathf.Clamp01(s.currentXP / Mathf.Max(1f, s.xpToNextLevel));
+                bool atMaxLvl = s.level >= s.Balance.maxPlayerLevel;
+                float xpTarget = atMaxLvl ? 1f : Mathf.Clamp01(s.currentXP / Mathf.Max(1f, s.xpToNextLevel));
                 _xpFill.fillAmount = xpTarget;
 
                 if (_hpNumericLabel != null)
@@ -414,7 +415,9 @@ namespace SoloLeveling.UI
                 if (_mpNumericLabel != null)
                     _mpNumericLabel.text = $"{Mathf.CeilToInt(s.currentMP)} / {Mathf.CeilToInt(s.maxMP)}";
                 if (_xpNumericLabel != null)
-                    _xpNumericLabel.text = $"XP {Mathf.RoundToInt(xpTarget * 100f)}%";
+                    _xpNumericLabel.text = atMaxLvl ? "XP MAX" : $"{Mathf.FloorToInt(s.currentXP)}/{Mathf.RoundToInt(s.xpToNextLevel)} XP";
+
+                RefreshHudFlaskSlots();
             }
 
             // Zone Transition Whisper when walking from Starter Village -> Dragon Bridge -> Zone 1 Storm Hills
@@ -637,8 +640,8 @@ namespace SoloLeveling.UI
                 _mpNumericLabel.text = $"{Mathf.CeilToInt(s.currentMP)} / {Mathf.CeilToInt(s.maxMP)}";
             if (_xpNumericLabel != null)
             {
-                float xpPct = Mathf.Clamp01(s.currentXP / Mathf.Max(1f, s.xpToNextLevel)) * 100f;
-                _xpNumericLabel.text = $"XP {Mathf.RoundToInt(xpPct)}%";
+                bool atMaxLvl = s.level >= s.Balance.maxPlayerLevel;
+                _xpNumericLabel.text = atMaxLvl ? "XP MAX" : $"{Mathf.FloorToInt(s.currentXP)}/{Mathf.RoundToInt(s.xpToNextLevel)} XP";
             }
 
             if (_unspentPtsHint != null && _unspentPtsRoot != null)
@@ -658,19 +661,22 @@ namespace SoloLeveling.UI
 
             if (_statusWindow != null && _statusWindow.activeSelf)
             {
-                _statusHeaderText.text = $"Hunter Status   ·   Lv. {s.level}  {s.GetRank()}";
+                float armorDrPct = s.GetArmorDamageReduction(s.level) * 100f;
+                float atkSpdPct = s.GetEffectiveAttackSpeedMultiplier() * 100f;
+                float leechPct = s.GetEffectiveLifestealPercent(false) * 100f;
+                _statusHeaderText.text = $"Hunter Status   ·   Lv. {s.level}  {s.GetRank()}   ({Mathf.FloorToInt(s.currentXP)}/{Mathf.RoundToInt(s.xpToNextLevel)} XP)";
                 _statPointsText.text = $"Unallocated Points: {s.availableStatPoints}     ·     Essence: {s.essenceStones}     ·     World Tier {s.worldTier}";
                 _strText.text = $"Strength  (Attack Damage)      {s.EffectiveStrength}";
                 _dexText.text = $"Dexterity  (Miss {s.GetEvasionChance() * 100f:F1}%)       {s.EffectiveDexterity}";
-                _vitText.text = $"Vitality  (Health & Armor)     {s.EffectiveVitality}";
+                _vitText.text = $"Vitality  (HP & {armorDrPct:F1}% DR)     {s.EffectiveVitality}";
                 _arcText.text = $"Arcana  (Max Mana & Regen)     {s.EffectiveArcana}";
-                _agiText.text = $"Agility  (Speed & Blade)       {s.EffectiveAgility}";
-                _perText.text = $"Perception  (Bow & Crit)       {s.EffectivePerception}";
+                _agiText.text = $"Agility  (Spd {s.GetMoveSpeed():F1} & Blade)     {s.EffectiveAgility}";
+                _perText.text = $"Perception  (Bow & ×{s.GetCritMultiplier():F2} Crit) {s.EffectivePerception}";
                 _intText.text = $"Intelligence  (Arts Power)     {s.EffectiveIntelligence}";
                 _combatSummaryText.text =
-                    $"HP  {Mathf.CeilToInt(s.currentHP)}/{Mathf.CeilToInt(s.maxHP)}    ·    MP  {Mathf.CeilToInt(s.currentMP)}/{Mathf.CeilToInt(s.maxMP)}    ·    ARMOR {s.GetDefense():F1}\n" +
-                    $"Axe {s.GetMeleeDamage():F1}   ·   Bow {s.GetBowDamage():F1}   ·   Blade {s.GetShurikenDamage():F1}   ·   Crit {s.GetCritChance() * 100f:F1}%   ·   Miss {s.GetEvasionChance() * 100f:F1}%\n" +
-                    $"Foes: {s.monstersDefeated}   ·   Bow Best: {s.archeryScore}   ·   Blade Best: {s.shurikenScore}   ·   Apples: {s.appleBestRound}/{s.appleTotalHits}   ·   Parry: {s.parryBestRound}/{s.parryTotalCount}";
+                    $"HP {Mathf.CeilToInt(s.currentHP)}/{Mathf.CeilToInt(s.maxHP)}   ·   MP {Mathf.CeilToInt(s.currentMP)}/{Mathf.CeilToInt(s.maxMP)}   ·   ARMOR {s.GetDefense():F1} ({armorDrPct:F1}% DR)\n" +
+                    $"Axe {s.GetMeleeDamage():F1}  ·  Bow {s.GetBowDamage():F1}  ·  Blade {s.GetShurikenDamage():F1}  ·  AtkSpd {atkSpdPct:F0}%  ·  Crit {s.GetCritChance() * 100f:F1}% (×{s.GetCritMultiplier():F2})\n" +
+                    $"Leech {leechPct:F1}%  ·  Miss {s.GetEvasionChance() * 100f:F1}%  ·  Foes: {s.monstersDefeated}  ·  Apples: {s.appleBestRound}  ·  Parry: {s.parryBestRound}";
             }
         }
 
@@ -1347,11 +1353,11 @@ namespace SoloLeveling.UI
         {
             var inv = InventoryManager.Instance;
             if (inv == null) return;
-            UpdateSingleHudFlask(inv.GetEquipped(EquipmentSlot.HealthFlask), _hpFlaskHudIcon, _hpFlaskChargeText, new Color(1f, 0.55f, 0.55f));
-            UpdateSingleHudFlask(inv.GetEquipped(EquipmentSlot.ManaFlask), _mpFlaskHudIcon, _mpFlaskChargeText, new Color(0.55f, 0.84f, 1f));
+            UpdateSingleHudFlask(inv.GetEquipped(EquipmentSlot.HealthFlask), _hpFlaskHudIcon, _hpFlaskChargeText, new Color(1f, 0.55f, 0.55f), inv.HpFlaskCooldownRemaining);
+            UpdateSingleHudFlask(inv.GetEquipped(EquipmentSlot.ManaFlask), _mpFlaskHudIcon, _mpFlaskChargeText, new Color(0.55f, 0.84f, 1f), inv.MpFlaskCooldownRemaining);
         }
 
-        private static void UpdateSingleHudFlask(ItemInstance flask, Image iconImg, Text chargeTxt, Color activeCol)
+        private static void UpdateSingleHudFlask(ItemInstance flask, Image iconImg, Text chargeTxt, Color activeCol, float cdRemaining)
         {
             if (iconImg == null || chargeTxt == null) return;
             if (flask == null)
@@ -1363,8 +1369,15 @@ namespace SoloLeveling.UI
             }
             iconImg.enabled = true;
             iconImg.sprite = ItemIconGenerator.GetIcon(flask);
+            if (cdRemaining > 0.05f)
+            {
+                chargeTxt.text = $"{cdRemaining:F1}s";
+                chargeTxt.color = new Color(0.95f, 0.78f, 0.36f);
+                iconImg.color = new Color(0.45f, 0.45f, 0.45f, 0.75f);
+                return;
+            }
             var def = flask.GetDefinition();
-            int maxC = def != null ? Mathf.Max(1, def.maxFlaskCharges) : 3;
+            int maxC = def != null ? Mathf.Max(1, def.maxFlaskCharges) : 2;
             chargeTxt.text = $"{flask.flaskCharges}/{maxC}";
             chargeTxt.color = flask.flaskCharges > 0 ? activeCol : new Color(0.55f, 0.55f, 0.55f);
             iconImg.color = flask.flaskCharges > 0 ? Color.white : new Color(0.45f, 0.45f, 0.45f, 0.7f);

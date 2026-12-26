@@ -14,7 +14,7 @@ namespace SoloLeveling.Editor
     public static class WitchHutScenePlacementEditor
     {
         private const string HutAssetPath = "Assets/SoloLeveling/Resources/LootMeshes/Witch_Hut.fbx";
-        private const string PlacedMarkerName = "WitchHut_Placed_v2";
+        private const string PlacedMarkerName = "WitchHut_Placed_v3";
 
         private static readonly Vector3 DefaultHutXZ = new Vector3(169.5f, 0f, -198.5f);
         private static readonly Vector3 DefaultFaceTargetXZ = new Vector3(142.0f, 0f, -197.0f);

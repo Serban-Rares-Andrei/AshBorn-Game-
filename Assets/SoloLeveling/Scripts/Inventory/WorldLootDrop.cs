@@ -38,16 +38,22 @@ namespace SoloLeveling.Inventory
 
         public static void SpawnMonsterLoot(string monsterKind, int monsterLevel, bool isBoss, Vector3 origin)
         {
+            SpawnMonsterLoot(monsterKind, monsterLevel, isBoss ? EnemyRankCategory.Boss : EnemyRankCategory.Normal, origin);
+        }
+
+        public static void SpawnMonsterLoot(string monsterKind, int monsterLevel, EnemyRankCategory rankCategory, Vector3 origin)
+        {
             int worldTier = HunterStats.Instance != null ? HunterStats.Instance.worldTier : 1;
-            List<ItemInstance> rolled = ItemDatabase.RollMonsterLoot(monsterKind, monsterLevel, isBoss, worldTier);
+            List<ItemInstance> rolled = ItemDatabase.RollMonsterLoot(monsterKind, monsterLevel, rankCategory, worldTier);
             if (rolled == null || rolled.Count == 0) return;
 
+            bool isBossLike = rankCategory >= EnemyRankCategory.MiniBoss;
             bool playedRare = false;
             for (int i = 0; i < rolled.Count; i++)
             {
                 if (rolled[i] == null) continue;
                 float angle = (i / (float)Mathf.Max(1, rolled.Count)) * Mathf.PI * 2f + Random.Range(-0.35f, 0.35f);
-                float radius = Random.Range(0.75f, isBoss ? 2.4f : 1.55f);
+                float radius = Random.Range(0.75f, isBossLike ? 2.4f : 1.55f);
                 Vector3 offset = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
                 SpawnDrop(rolled[i], origin, origin + offset, playSound: false);
                 if (rolled[i].rarity >= ItemRarity.Rare) playedRare = true;

@@ -437,16 +437,18 @@ namespace SoloLeveling.Training
                 stats.parryBestRound = _roundParries;
             }
 
-            stats.AddXP(3.0f);
+            stats.AddTrainingXP(0.9f);
 
             int gainedNow = 0;
             while (_progressTowardNextDex >= CurrentParriesRequired())
             {
                 _progressTowardNextDex -= CurrentParriesRequired();
-                _totalDexEarned++;
-                _roundDexGained++;
-                gainedNow++;
-                stats.dexterity += 1;
+                if (stats.TryGrantTrainingBonusAttribute("DEX"))
+                {
+                    _totalDexEarned++;
+                    _roundDexGained++;
+                    gainedNow++;
+                }
             }
 
             if (gainedNow > 0)

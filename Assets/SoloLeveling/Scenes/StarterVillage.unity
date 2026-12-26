@@ -34634,11 +34634,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SoloLeveling.Core.HunterStats
   level: 1
   currentXP: 0
-  xpToNextLevel: 120
+  xpToNextLevel: 180
   availableStatPoints: 0
-  totalSkillPointsEarned: 2
+  totalSkillPointsEarned: 1
   infiniteSkillPointsForTesting: 0
-  infiniteHealthForTesting: 1
+  infiniteHealthForTesting: 0
   essenceStones: 0
   worldTier: 1
   strength: 1

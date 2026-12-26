@@ -1020,23 +1020,42 @@ def create_witch_animations(arm_obj):
         key_all(arm_obj, f)
     actions.append(act_hit)
 
-    # 8. Witch_Death (0..42): dramatic backward collapse to the ground
+    # 8. Witch_Death (0..42): grounded dramatic knees-buckle & backward collapse onto the floor
+    # Note: Hips bone points straight up (+Z world), so bone-local Y is vertical (+Z world) and bone-local Z is forward (-Y world).
+    # Negative X rotation pitches the torso backward onto her back instead of falling face-down in mid-air!
     act_death = bpy.data.actions.new("Witch_Death")
     arm_obj.animation_data.action = act_death
     death_keys = [
-        (0,   0.00,  0,   0,  (-18, 0, 14),  (-14, 0, -14)),
-        (12, -0.18, 22,  16,  (-48, 0, 44),  (-46, 0, -44)),
-        (26, -0.62, 68,  24,  (-20, 0, 72),  (-18, 0, -70)),
-        (42, -0.84, 86,  28,  (-6, 0, 80),   (-6, 0, -78)),
+        # (frame, hips_loc_xyz, hips_rot_xyz, spine_rx, head_rx, legL_rx, kneeL_rx, legR_rx, kneeR_rx, uaR, laR, uaL, laL, clk1_rx, clk2_rx, skb_rx)
+        (0,  (0.00,  0.00,  0.00), (  0,  0,   0),   0,   0,   0,   0,   0,   0, (-18, 0,  14), (-24, 0,  8), (-14, 0, -14), (-20, 0, -8),   6,   8,  0),
+        (10, (0.00, -0.22, -0.08), (-16,  4, -10), -14,  18,  34, -62,  22, -48, (-42, 0, -24), (-16, 0,  6), (-44, 0, -44), (-16, 0, -6),  14,  16,  0),
+        (22, (0.02, -0.52, -0.22), (-52,  6, -10), -10,  22,  52, -78,  38, -64, (-18, 0, -42), (-10, 0,  4), (-28, 0, -62), (-10, 0, -8),   6,   8, -8),
+        (34, (0.03, -0.67, -0.32), (-82,  4,  -8),   4,  14,  18, -22,  14, -18, (  6, 0, -54), (  0, 0,  0), (-16, 0, -68), ( -6, 0, -8), -14, -12, -16),
+        (42, (0.03, -0.68, -0.34), (-86,  4,  -8),   6,  10,   8,  -8,   6,  -8, (  8, 0, -55), (  0, 0,  0), (-14, 0, -70), ( -6, 0, -8), -18, -14, -18),
     ]
-    for f, hz, hp_rx, hp_rz, ua_r, ua_l in death_keys:
+    for f, h_loc, h_rot, sp_rx, hd_rx, ul_l, ll_l, ul_r, ll_r, ua_r, la_r, ua_l, la_l, c1, c2, skb in death_keys:
         reset_pose(arm_obj)
-        set_loc(arm_obj, "Hips", (0, -hz * 0.35, hz))
-        set_rot(arm_obj, "Hips", (hp_rx, 0, hp_rz))
-        set_rot(arm_obj, "Head", (18, 0, 14))
+        set_loc(arm_obj, "Hips", h_loc)
+        set_rot(arm_obj, "Hips", h_rot)
+        set_rot(arm_obj, "Spine", (sp_rx, 0, 0))
+        set_rot(arm_obj, "Head", (hd_rx, 0, 8))
         set_rot(arm_obj, "Jaw", (22, 0, 0))
+        set_rot(arm_obj, "UpperLeg_L", (ul_l, 0, 6))
+        set_rot(arm_obj, "LowerLeg_L", (ll_l, 0, 0))
+        set_rot(arm_obj, "UpperLeg_R", (ul_r, 0, -8))
+        set_rot(arm_obj, "LowerLeg_R", (ll_r, 0, 0))
         set_rot(arm_obj, "UpperArm_R", ua_r)
+        set_rot(arm_obj, "LowerArm_R", la_r)
+        if f >= 34:
+            set_rot(arm_obj, "Wand", (0, 0, 72))
+        elif f == 22:
+            set_rot(arm_obj, "Wand", (0, 0, 32))
         set_rot(arm_obj, "UpperArm_L", ua_l)
+        set_rot(arm_obj, "LowerArm_L", la_l)
+        set_rot(arm_obj, "Cloak_1", (c1, 0, 0))
+        set_rot(arm_obj, "Cloak_2", (c2, 0, 0))
+        set_rot(arm_obj, "Skirt_Back", (skb, 0, 0))
+        set_rot(arm_obj, "Skirt_L", (0, 0, -skb * 0.8))
         key_all(arm_obj, f)
     actions.append(act_death)
 

@@ -14,7 +14,9 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector, Euler
 
-OUT_PATH = "/Users/rares/Desktop/antigravity/Joculet/Assets/SoloLeveling/Resources/LootMeshes/Witch_Hut.fbx"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+OUT_PATH = os.path.join(PROJECT_ROOT, "Assets", "SoloLeveling", "Resources", "LootMeshes", "Witch_Hut.fbx")
 
 
 def clear_scene():
@@ -427,6 +429,7 @@ def build_witch_hut(mats):
 
 
 def export_fbx(root_obj):
+    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     for obj in [root_obj] + list(root_obj.children_recursive):
         obj.select_set(True)
@@ -434,8 +437,8 @@ def export_fbx(root_obj):
     bpy.ops.export_scene.fbx(
         filepath=OUT_PATH,
         use_selection=True,
-        apply_scale_options="FBX_SCALE_UNITS",
-        bake_space_transform=True,
+        apply_scale_options="FBX_SCALE_ALL",
+        bake_space_transform=False,
         object_types={"EMPTY", "MESH"},
         use_mesh_modifiers=True,
         mesh_smooth_type="FACE",

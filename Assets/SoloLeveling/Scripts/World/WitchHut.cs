@@ -374,7 +374,7 @@ namespace SoloLeveling.World
         {
             if (srcMatName.Contains("BrewGlow") || objName.Contains("Brew") || objName.Contains("HangOrb") || objName.Contains("CrateBottle2") || objName.Contains("WindowPane_L"))
                 return "BrewGlow";
-            if (srcMatName.Contains("VioletGlow") || objName.Contains("GableCharm") || objName.Contains("Ritual_Ring") || objName.Contains("Ritual_Center") || objName.Contains("FlaskViolet") || objName.Contains("WitchRugTrim") || objName.Contains("WindowPane_R") || objName.Contains("_Eye_") || objName.Contains("Ritual_Candles"))
+            if (srcMatName.Contains("VioletGlow") || objName.Contains("GableCharm") || objName.Contains("Ritual_Ring") || objName.Contains("Ritual_Center") || objName.Contains("FlaskViolet") || objName.Contains("WitchRugTrim") || objName.Contains("WindowPane_R") || objName.Contains("_Eye_") || (objName.Contains("Ritual_Candles") && objName.Contains("_Flame_")))
                 return "VioletGlow";
             if (srcMatName.Contains("LanternGlow") || objName.Contains("LanternCore") || objName.Contains("Flame") || objName.Contains("Embers"))
                 return "LanternGlow";
@@ -799,6 +799,7 @@ namespace SoloLeveling.World
             if (_doorwayLockCollider != null) _doorwayLockCollider.enabled = true;
             if (_doorAnimator != null)
             {
+                _doorAnimator.ResetTrigger(HashDoorUnlockOpen);
                 _doorAnimator.SetBool(HashDoorIsLocked, true);
                 _doorAnimator.SetTrigger(HashDoorSlamClose);
             }
@@ -993,6 +994,7 @@ namespace SoloLeveling.World
 
             if (_doorAnimator != null)
             {
+                _doorAnimator.ResetTrigger(HashDoorSlamClose);
                 _doorAnimator.SetBool(HashDoorIsLocked, false);
                 _doorAnimator.SetTrigger(HashDoorUnlockOpen);
             }
@@ -1066,6 +1068,7 @@ namespace SoloLeveling.World
                 _doorArcaneSeal.SetActive(false);
             if (_doorAnimator != null)
             {
+                _doorAnimator.ResetTrigger(HashDoorSlamClose);
                 _doorAnimator.SetBool(HashDoorIsLocked, false);
                 _doorAnimator.SetTrigger(HashDoorUnlockOpen);
             }

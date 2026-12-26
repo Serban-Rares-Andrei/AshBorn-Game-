@@ -20,16 +20,21 @@ namespace SoloLeveling.World
         public string rankLabel = "[E-RANK]";
         public Color rankColor = Color.white;
         public int rankTier = 1;
+        public int monsterLevel = 1;
+        public float enemyArmor = 0f;
+        public EnemyRankCategory rankCategory = EnemyRankCategory.Normal;
+        public string bossUniqueKey = "";
         public bool isUltimateBoss = false;
 
-        public float maxHP = 80f;
-        public float currentHP = 80f;
+        public float maxHP = 105f;
+        public float currentHP = 105f;
         public float maxStagger = 100f;
         public float currentStagger = 100f;
 
-        public float attackDamage = 9f;
-        public float xpReward = 55f;
-        public long essenceReward = 20;
+        public float attackDamage = 13f;
+        public float heavyAttackDamage = 26f;
+        public float xpReward = 20f;
+        public long essenceReward = 7;
         public float moveSpeed = 3.6f;
         public float aggroRange = 19f;
         public float leashRange = 32f;
@@ -47,6 +52,7 @@ namespace SoloLeveling.World
         private float _provokedChaseTimer;
         private bool _isReturningToSpawn;
         private bool _spawnedInSafeZone;
+        private bool _isDead;
         private CharacterRigAnimator _rig;
 
         private GameObject _hudRoot;
@@ -64,23 +70,33 @@ namespace SoloLeveling.World
             float xp,
             long essence,
             float speed,
-            float barHeight)
+            float barHeight,
+            int resolvedLevel = 0,
+            EnemyRankCategory category = EnemyRankCategory.Normal)
         {
+            var cfg = GameBalanceConfig.Instance;
             monsterName = mName;
             weaponTag = wTag;
             rankLabel = rLabel;
             rankColor = rCol;
             rankTier = tier;
             isUltimateBoss = boss;
+            rankCategory = boss ? EnemyRankCategory.Boss : category;
+            monsterLevel = resolvedLevel > 0 ? resolvedLevel : Mathf.Max(1, tier * 2);
+
             maxHP = hp;
             currentHP = hp;
-            maxStagger = 80f + tier * 35f;
+            enemyArmor = cfg.GetEnemyArmor(monsterLevel, rankCategory);
+            maxStagger = (rankCategory == EnemyRankCategory.Boss ? 220f : (rankCategory == EnemyRankCategory.Elite ? 140f : 90f)) + monsterLevel * 12f;
             currentStagger = maxStagger;
             attackDamage = dmg;
+            heavyAttackDamage = boss ? cfg.GetEnemyBaseDamage(monsterLevel, EnemyRankCategory.Boss, isHeavyAttack: true) : dmg * 1.4f;
             xpReward = xp;
             essenceReward = essence;
-            moveSpeed = speed;
+            moveSpeed = speed * cfg.GetEnemyMoveSpeedMultiplier(monsterLevel);
             nameplateHeight = barHeight;
+            if (boss && string.IsNullOrEmpty(bossUniqueKey))
+                bossUniqueKey = "arena_horned_sovereign";
 
             if (boss) ActiveBoss = this;
             _rig = GetComponentInChildren<CharacterRigAnimator>();
@@ -118,6 +134,7 @@ namespace SoloLeveling.World
 
         private void Update()
         {
+            if (_isDead) return;
             if (_cam == null) _cam = Camera.main;
             if (_player == null) return;
 
@@ -180,12 +197,15 @@ namespace SoloLeveling.World
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 8.5f * Time.deltaTime);
                 }
 
+                var cfg = GameBalanceConfig.Instance;
+                float cdMult = cfg.GetEnemyAttackCooldownMultiplier(monsterLevel, rankCategory);
+
                 if (isUltimateBoss)
                 {
                     _bossSkillCd -= Time.deltaTime;
                     if (_bossSkillCd <= 0f && dist <= 9.5f)
                     {
-                        _bossSkillCd = 6.2f;
+                        _bossSkillCd = 6.0f * cdMult;
                         PerformBossShockwaveSlam(dist);
                     }
                 }
@@ -201,11 +221,11 @@ namespace SoloLeveling.World
                 }
                 else if (_attackCd <= 0f)
                 {
-                    _attackCd = isUltimateBoss ? 1.55f : 1.75f;
+                    _attackCd = (isUltimateBoss ? 1.60f : 1.80f) * cdMult;
                     if (_rig != null) _rig.TriggerAttack(Random.Range(0, 3), WeaponType.Melee, 0.45f);
                     if (HunterStats.Instance != null)
                     {
-                        HunterStats.Instance.TakeDamage(attackDamage);
+                        HunterStats.Instance.TakeDamage(attackDamage, monsterLevel, false);
                     }
                 }
             }
@@ -261,7 +281,7 @@ namespace SoloLeveling.World
 
             if (playerDist <= 5.6f && HunterStats.Instance != null)
             {
-                HunterStats.Instance.TakeDamage(attackDamage * 1.5f);
+                HunterStats.Instance.TakeDamage(heavyAttackDamage, monsterLevel, isBossHeavyAttack: true);
             }
         }
 
@@ -274,29 +294,39 @@ namespace SoloLeveling.World
 
         public void TakeHit(float damage, bool isCrit, Vector3 hitPoint, WeaponType weapon)
         {
+            if (_isDead || damage <= 0f) return;
+
             float staggerMult = 1f;
             if (HunterStats.Instance != null)
             {
                 float hpRatio = maxHP > 0f ? currentHP / maxHP : 1f;
-                damage = HunterStats.Instance.ProcessDarkRootOutgoingHit(damage, hpRatio, isCrit, weapon, out staggerMult);
+                damage = HunterStats.Instance.ProcessDarkRootOutgoingHit(damage, hpRatio, isCrit, weapon, isUltimateBoss, out staggerMult);
             }
+
+            float armorPen = 0f;
+            var debuff = EnemyStatusDebuff.Find(this);
+            if (debuff != null)
+                armorPen = debuff.GetArmorPenetrationFraction();
+
+            float enemyDr = GameBalanceConfig.Instance.GetEnemyArmorDamageReduction(enemyArmor, Mathf.Max(1, monsterLevel), armorPen);
+            float finalDamage = Mathf.Max(0.5f, damage * (1f - enemyDr));
 
             LastDamagedEnemy = this;
             LastDamagedTime = Time.unscaledTime;
-            if (damage > 0f && !SoloLeveling.Combat.EnemyStatusDebuff.IsStatusTickContext)
+            if (!EnemyStatusDebuff.IsStatusTickContext)
                 _provokedChaseTimer = 14f;
-            currentHP = Mathf.Max(0f, currentHP - damage);
-            currentStagger = Mathf.Max(0f, currentStagger - (isCrit ? 34f : 18f) * staggerMult);
+
+            currentHP = Mathf.Max(0f, currentHP - finalDamage);
+            currentStagger = Mathf.Max(0f, currentStagger - (isCrit ? 28f : 15f) * staggerMult);
 
             if (_rig != null) _rig.TriggerHitRecoil(0.20f);
-            // Subtle knockback impulse from heavy blows
             if (_player != null && !isUltimateBoss)
             {
                 Vector3 push = (transform.position - _player.position);
                 push.y = 0f;
                 if (push.sqrMagnitude > 0.01f)
                 {
-                    transform.position += push.normalized * (isCrit ? 0.35f : 0.18f);
+                    transform.position += push.normalized * (isCrit ? 0.30f : 0.16f);
                     SnapToTerrain(out _);
                 }
             }
@@ -304,7 +334,7 @@ namespace SoloLeveling.World
             if (currentStagger <= 0.1f && currentHP > 0f)
             {
                 currentStagger = maxStagger;
-                _attackCd = 2.2f;
+                _attackCd = 2.0f;
                 FloatingTextManager.SpawnText(transform.position + Vector3.up * (nameplateHeight + 0.3f), "STAGGERED!", new Color(1f, 0.82f, 0.28f), 28);
             }
 
@@ -313,7 +343,7 @@ namespace SoloLeveling.World
                 _hpFill.fillAmount = Mathf.Clamp01(currentHP / Mathf.Max(1f, maxHP));
             }
 
-            FloatingTextManager.SpawnDamage(hitPoint + Vector3.up * 0.3f, damage, isCrit);
+            FloatingTextManager.SpawnDamage(hitPoint + Vector3.up * 0.3f, finalDamage, isCrit);
 
             if (currentHP <= 0f)
             {
@@ -323,25 +353,37 @@ namespace SoloLeveling.World
 
         private void Die()
         {
-            CombatVFX.SpawnHitSparks(transform.position + Vector3.up * 1.2f, new Color(1f, 0.80f, 0.35f), isUltimateBoss ? 18 : 9);
-            FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.0f, $"+{xpReward:F0} XP", new Color(0.35f, 0.92f, 0.90f), 26);
+            if (_isDead) return;
+            _isDead = true;
 
+            int adjustedXp = Mathf.RoundToInt(xpReward);
             if (HunterStats.Instance != null)
             {
-                HunterStats.Instance.monstersDefeated++;
-                HunterStats.Instance.AddXP(xpReward);
-                HunterStats.Instance.AddEssence(essenceReward);
-                HunterStats.Instance.NotifyDarkRootKillHarvest(transform.position);
+                var stats = HunterStats.Instance;
+                adjustedXp = stats.ComputeAdjustedMonsterXp(Mathf.RoundToInt(xpReward), monsterLevel, bossUniqueKey);
+                float xpMult = stats.Balance.GetLevelDifferenceXpMultiplier(stats.level, monsterLevel);
+
+                stats.monstersDefeated++;
+                if (adjustedXp > 0) stats.AddXP(adjustedXp, 0);
+                if (essenceReward > 0 && xpMult > 0.01f)
+                {
+                    stats.AddEssence(System.Math.Max(1L, (long)Mathf.Round(essenceReward * Mathf.Clamp01(xpMult))));
+                }
+                stats.NotifyEnemyKillHarvest(transform.position, monsterLevel, rankCategory);
 
                 if (isUltimateBoss)
                 {
-                    HunterStats.Instance.worldTier++;
-                    HunterStats.Instance.availableStatPoints += 5;
-                    HunterStats.Instance.NotifySystem($"[VICTORY] {monsterName.ToUpperInvariant()} SLAIN! WORLD TIER {HunterStats.Instance.worldTier} UNLOCKED (+5 STAT PTS)");
+                    stats.MarkBossSlainInCurrentTier(bossUniqueKey);
+                    stats.AdvanceWorldTier(monsterName);
                 }
             }
 
-            WorldLootDrop.SpawnMonsterLoot("templar", Mathf.Max(1, rankTier), isUltimateBoss, transform.position + Vector3.up * 0.45f);
+            CombatVFX.SpawnHitSparks(transform.position + Vector3.up * 1.2f, new Color(1f, 0.80f, 0.35f), isUltimateBoss ? 18 : 9);
+            string xpLabel = adjustedXp > 0 ? $"+{adjustedXp} XP" : "+0 XP (Trivial)";
+            Color xpCol = adjustedXp > 0 ? new Color(0.35f, 0.92f, 0.90f) : new Color(0.58f, 0.60f, 0.65f);
+            FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.0f, xpLabel, xpCol, adjustedXp > 0 ? 26 : 20);
+
+            WorldLootDrop.SpawnMonsterLoot("templar", Mathf.Max(1, monsterLevel), rankCategory, transform.position + Vector3.up * 0.45f);
 
             onDefeated?.Invoke(this);
             Destroy(gameObject);
@@ -349,7 +391,6 @@ namespace SoloLeveling.World
 
         private void BuildMinimalOverheadBar()
         {
-            // Sleek, thin crimson overhead health line
             _hudRoot = new GameObject("MinimalOverheadHP");
             _hudRoot.transform.SetParent(transform, false);
             _hudRoot.transform.localPosition = new Vector3(0f, nameplateHeight, 0f);

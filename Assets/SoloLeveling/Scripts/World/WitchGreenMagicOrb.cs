@@ -14,6 +14,7 @@ namespace SoloLeveling.World
     {
         public float speed = 15.5f;
         public float damage = 13f;
+        public int attackerLevel = 5;
         public float homingStrength = 2.4f;
         public float maxLifetime = 4.2f;
         public float hitRadius = 0.58f;
@@ -44,7 +45,8 @@ namespace SoloLeveling.World
             Transform owner,
             float damage,
             float speed = 15.5f,
-            float homingStrength = 2.3f)
+            float homingStrength = 2.3f,
+            int attackerLevel = 5)
         {
             var go = new GameObject("Witch_GreenMagic_Bolt");
             go.transform.position = origin;
@@ -58,6 +60,7 @@ namespace SoloLeveling.World
             orb.damage = damage;
             orb.speed = speed;
             orb.homingStrength = homingStrength;
+            orb.attackerLevel = attackerLevel;
             orb.BuildVisuals();
             return orb;
         }
@@ -229,7 +232,7 @@ namespace SoloLeveling.World
 
             if (hitPlayer && HunterStats.Instance != null)
             {
-                HunterStats.Instance.TakeDamage(damage);
+                HunterStats.Instance.TakeDamage(damage, attackerLevel, isBossHeavyAttack: true);
             }
 
             Color emerald = new Color(0.18f, 1.0f, 0.42f);

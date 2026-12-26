@@ -28,6 +28,13 @@ namespace SoloLeveling.Inventory
 
         private bool _starterSeeded;
         private HeroClassType _starterClassSeeded = (HeroClassType)(-1);
+        private float _hpFlaskCdTimer;
+        private float _mpFlaskCdTimer;
+        private float _consumableCdTimer;
+
+        public float HpFlaskCooldownRemaining => Mathf.Max(0f, _hpFlaskCdTimer);
+        public float MpFlaskCooldownRemaining => Mathf.Max(0f, _mpFlaskCdTimer);
+        public float ConsumableCooldownRemaining => Mathf.Max(0f, _consumableCdTimer);
 
         public event Action OnInventoryChanged;
         public event Action<ItemInstance, EquipmentSlot> OnItemEquipped;
@@ -51,6 +58,22 @@ namespace SoloLeveling.Inventory
             {
                 ApplyClassStarterLoadout(HunterStats.Instance.selectedClass);
             }
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            if (_hpFlaskCdTimer > 0f) _hpFlaskCdTimer = Mathf.Max(0f, _hpFlaskCdTimer - dt);
+            if (_mpFlaskCdTimer > 0f) _mpFlaskCdTimer = Mathf.Max(0f, _mpFlaskCdTimer - dt);
+            if (_consumableCdTimer > 0f) _consumableCdTimer = Mathf.Max(0f, _consumableCdTimer - dt);
+        }
+
+        public void ResetFlaskCooldownsAndFill()
+        {
+            _hpFlaskCdTimer = 0f;
+            _mpFlaskCdTimer = 0f;
+            _consumableCdTimer = 0f;
+            RestoreFlaskCharges(99, fillMax: true);
         }
 
         public ItemInstance GetEquipped(EquipmentSlot slot)
@@ -440,9 +463,18 @@ namespace SoloLeveling.Inventory
                 return false;
             }
 
+            bool isHp = flaskSlot == EquipmentSlot.HealthFlask;
+            float cdRem = isHp ? _hpFlaskCdTimer : _mpFlaskCdTimer;
+            if (cdRem > 0.05f)
+            {
+                stats.NotifySystem($"{(isHp ? "HP" : "MP")} Flask on cooldown ({cdRem:F1}s)");
+                if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
+                return false;
+            }
+
             if (flask.flaskCharges <= 0)
             {
-                stats.NotifySystem($"{flask.GetDisplayName()} has 0 charges! Defeat enemies to refill.");
+                stats.NotifySystem($"{flask.GetDisplayName()} has 0 charges! Slay monsters to refill.");
                 if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
                 return false;
             }
@@ -450,18 +482,23 @@ namespace SoloLeveling.Inventory
             var def = flask.GetDefinition();
             if (def == null) return false;
 
-            float hpGain = def.healHpFlat + stats.maxHP * def.healHpPercent;
-            float mpGain = def.restoreMpFlat + stats.maxMP * def.restoreMpPercent;
+            var cfg = stats.Balance;
+            float sustainMult = cfg.globalPlayerSustainMultiplier;
+            float hpGain = (def.healHpFlat + stats.maxHP * def.healHpPercent) * sustainMult;
+            float mpGain = (def.restoreMpFlat + stats.maxMP * def.restoreMpPercent) * sustainMult;
             bool needsHp = hpGain > 0f && stats.currentHP < stats.maxHP - 0.5f;
             bool needsMp = mpGain > 0f && stats.currentMP < stats.maxMP - 0.5f;
 
             if (!needsHp && !needsMp)
             {
-                stats.NotifySystem(flaskSlot == EquipmentSlot.HealthFlask ? "Life is already full." : "Mana is already full.");
+                stats.NotifySystem(isHp ? "Life is already full." : "Mana is already full.");
                 return false;
             }
 
             flask.flaskCharges = Mathf.Max(0, flask.flaskCharges - 1);
+            if (isHp) _hpFlaskCdTimer = cfg.healthFlaskCooldown;
+            else _mpFlaskCdTimer = cfg.manaFlaskCooldown;
+
             ApplyFlaskRestoreEffects(hpGain, mpGain, stats);
             OnInventoryChanged?.Invoke();
             return true;
@@ -500,8 +537,17 @@ namespace SoloLeveling.Inventory
                 return TryEquipItem(item, EquipmentSlot.None, true, out _);
             }
 
-            float hpGain = def.healHpFlat + stats.maxHP * def.healHpPercent;
-            float mpGain = def.restoreMpFlat + stats.maxMP * def.restoreMpPercent;
+            if (_consumableCdTimer > 0.05f)
+            {
+                stats.NotifySystem($"Tonic cooldown active ({_consumableCdTimer:F1}s)");
+                if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
+                return false;
+            }
+
+            var cfg = stats.Balance;
+            float sustainMult = cfg.globalPlayerSustainMultiplier;
+            float hpGain = (def.healHpFlat + stats.maxHP * def.healHpPercent) * sustainMult;
+            float mpGain = (def.restoreMpFlat + stats.maxMP * def.restoreMpPercent) * sustainMult;
             bool needsHp = hpGain > 0f && stats.currentHP < stats.maxHP - 0.5f;
             bool needsMp = mpGain > 0f && stats.currentMP < stats.maxMP - 0.5f;
 
@@ -511,6 +557,7 @@ namespace SoloLeveling.Inventory
                 return false;
             }
 
+            _consumableCdTimer = cfg.gridConsumableCooldown;
             ApplyFlaskRestoreEffects(hpGain, mpGain, stats);
 
             item.stackCount--;

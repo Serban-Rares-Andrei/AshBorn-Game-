@@ -16,7 +16,8 @@ namespace SoloLeveling.World
     public class DreadfangBoarEnemy : MonoBehaviour
     {
         [Header("Level & Identity")]
-        [Range(1, 20)] public int monsterLevel = 1;
+        [Range(1, 25)] public int monsterLevel = 1;
+        public bool isElite = false;
         public bool alwaysShowLevelAndBarWhenNear = true;
         public float hudVisibleDistance = 28f;
 
@@ -94,11 +95,19 @@ namespace SoloLeveling.World
             float dmg,
             int xpReward,
             long essence,
-            float speedScale = 1f)
+            float speedScale = 1f,
+            int level = 1,
+            float armor = 0f,
+            bool elite = false)
         {
+            monsterLevel = Mathf.Max(1, level);
+            isElite = elite;
             if (_health == null) _health = GetComponent<BoarHealthAndXP>();
             _health.boarDisplayName = displayName;
             _health.rankLabel = rank;
+            _health.enemyLevel = monsterLevel;
+            _health.enemyArmor = Mathf.Max(0f, armor);
+            _health.rankCategory = elite ? EnemyRankCategory.Elite : EnemyRankCategory.Normal;
             _health.maxHealth = hp;
             _health.currentHealth = hp;
             _health.totalXpReward = xpReward;
@@ -112,64 +121,70 @@ namespace SoloLeveling.World
         }
 
         /// <summary>
-        /// Configures Boar level (1-5) scaling maxHealth, charge/attack damage, totalXpReward,
-        /// localScale (e.g. Lv.1 = 0.95x .. Lv.5 = 1.22x), and overhead Level + HP Bar billboard.
+        /// Configures Boar level & Normal/Elite tier directly from centralized GameBalanceConfig
+        /// (preserving legacy optional parameters for serialized/editor caller compatibility).
         /// </summary>
         public void ConfigureLevel(
             int level,
             string customTitle = null,
             float minScaleLv1 = 0.95f,
             float maxScaleLv5 = 1.22f,
-            float baseHp = 65f,
-            float hpPerLevel = 38f,
-            float baseDmg = 5.5f,
-            float dmgPerLevel = 2.15f,
-            int baseXp = 45,
-            int xpPerLevel = 36)
+            float baseHp = 0f,
+            float hpPerLevel = 0f,
+            float baseDmg = 0f,
+            float dmgPerLevel = 0f,
+            int baseXp = 0,
+            int xpPerLevel = 0,
+            bool forceElite = false)
         {
-            monsterLevel = Mathf.Clamp(level, 1, 20);
-            float t5 = Mathf.Clamp01((monsterLevel - 1f) / 4f);
+            var cfg = GameBalanceConfig.Instance;
+            monsterLevel = Mathf.Clamp(level, 1, cfg.maxPlayerLevel);
+            isElite = forceElite;
 
-            float scaleMul = Mathf.Lerp(minScaleLv1, maxScaleLv5, t5);
+            float tScale = Mathf.Clamp01((monsterLevel - 1f) / 12f);
+            float scaleMul = Mathf.Lerp(minScaleLv1, maxScaleLv5, tScale) * (isElite ? 1.12f : 1.0f);
             transform.localScale = Vector3.one * scaleMul;
 
-            // Non-linear smooth RPG progression curve across Lv.1 -> Lv.5
-            float curveBonus = (monsterLevel >= 5) ? 1.12f : 1.0f;
-            float scaledHp = Mathf.Round((baseHp + (monsterLevel - 1) * hpPerLevel) * curveBonus);
-            float scaledDmg = Mathf.Round((baseDmg + (monsterLevel - 1) * dmgPerLevel) * curveBonus * 10f) * 0.1f;
-            int scaledXp = Mathf.RoundToInt((baseXp + (monsterLevel - 1) * xpPerLevel) * curveBonus);
-            long scaledEssence = Mathf.RoundToInt(scaledXp * 0.42f);
+            EnemyRankCategory cat = isElite ? EnemyRankCategory.Elite : EnemyRankCategory.Normal;
+            float scaledHp = cfg.GetEnemyMaxHp(monsterLevel, cat);
+            float scaledDmg = cfg.GetEnemyBaseDamage(monsterLevel, cat, isHeavyAttack: false);
+            float heavyDmg = cfg.GetEnemyBaseDamage(monsterLevel, cat, isHeavyAttack: true);
+            float scaledArmor = cfg.GetEnemyArmor(monsterLevel, cat);
+            int scaledXp = cfg.GetEnemyXpReward(monsterLevel, cat);
+            long scaledEssence = cfg.GetEnemyEssenceReward(monsterLevel, cat);
 
-            chargeDamageMultiplier = Mathf.Lerp(1.42f, 1.62f, t5);
+            chargeDamageMultiplier = scaledDmg > 0.1f ? (heavyDmg / scaledDmg) : 1.35f;
+            aggroRange = isElite ? 21f : 18f;
 
             string title = !string.IsNullOrEmpty(customTitle)
                 ? customTitle
-                : GetDefaultTitleForLevel(monsterLevel);
-            string rank = monsterLevel >= 5 ? $"[LV.{monsterLevel} · D-RANK ALPHA]"
-                        : monsterLevel >= 3 ? $"[LV.{monsterLevel} · E+ RANK]"
+                : GetDefaultTitleForLevel(monsterLevel, isElite);
+            string rank = isElite ? $"[LV.{monsterLevel} · ELITE ALPHA]"
+                        : monsterLevel >= 12 ? $"[LV.{monsterLevel} · B-RANK]"
+                        : monsterLevel >= 7 ? $"[LV.{monsterLevel} · C-RANK]"
+                        : monsterLevel >= 4 ? $"[LV.{monsterLevel} · D-RANK]"
                         : $"[LV.{monsterLevel} · E-RANK]";
 
-            float speedMul = Mathf.Lerp(0.96f, 1.12f, t5);
-            Configure(title, rank, scaledHp, scaledDmg, scaledXp, scaledEssence, speedMul);
+            float speedMul = cfg.GetEnemyMoveSpeedMultiplier(monsterLevel) * (isElite ? 1.06f : 1f);
+            Configure(title, rank, scaledHp, scaledDmg, scaledXp, scaledEssence, speedMul, monsterLevel, scaledArmor, isElite);
         }
 
-        private static string GetDefaultTitleForLevel(int lvl)
+        private static string GetDefaultTitleForLevel(int lvl, bool elite = false)
         {
-            switch (lvl)
-            {
-                case 1: return "Young Dreadfang Boar";
-                case 2: return "Dreadfang Prowler";
-                case 3: return "Stormhide Boar";
-                case 4: return "Craghorn Razorback";
-                default: return "Thundertusk Alpha";
-            }
+            if (elite) return "Thundertusk Alpha";
+            if (lvl <= 1) return "Young Dreadfang Boar";
+            if (lvl <= 2) return "Dreadfang Prowler";
+            if (lvl <= 4) return "Stormhide Boar";
+            if (lvl <= 8) return "Craghorn Razorback";
+            return "Tempest Goreboar";
         }
 
         private Color GetLevelBadgeColor()
         {
-            if (monsterLevel >= 5) return new Color(1.0f, 0.40f, 0.34f, 1f);
-            if (monsterLevel == 4) return new Color(1.0f, 0.68f, 0.28f, 1f);
-            if (monsterLevel == 3) return new Color(0.96f, 0.86f, 0.42f, 1f);
+            if (isElite) return new Color(1.0f, 0.34f, 0.30f, 1f);
+            if (monsterLevel >= 10) return new Color(1.0f, 0.56f, 0.26f, 1f);
+            if (monsterLevel >= 5) return new Color(1.0f, 0.72f, 0.30f, 1f);
+            if (monsterLevel >= 3) return new Color(0.96f, 0.86f, 0.42f, 1f);
             return new Color(0.84f, 0.94f, 0.88f, 1f);
         }
 
@@ -179,7 +194,8 @@ namespace SoloLeveling.World
             string bName = _health != null && !string.IsNullOrEmpty(_health.boarDisplayName)
                 ? _health.boarDisplayName
                 : "Dreadfang Boar";
-            _levelTitleLabel.text = $"Lv. {monsterLevel}  ·  {bName}";
+            string elitePrefix = isElite ? "★ ELITE  ·  " : "";
+            _levelTitleLabel.text = $"{elitePrefix}Lv. {monsterLevel}  ·  {bName}";
             _levelTitleLabel.color = GetLevelBadgeColor();
         }
 
@@ -351,7 +367,9 @@ namespace SoloLeveling.World
         private IEnumerator PerformTuskGoreAttackRoutine()
         {
             _isExecutingAttack = true;
-            _attackCooldown = 1.85f;
+            var cfg = GameBalanceConfig.Instance;
+            EnemyRankCategory cat = isElite ? EnemyRankCategory.Elite : EnemyRankCategory.Normal;
+            _attackCooldown = 1.85f * cfg.GetEnemyAttackCooldownMultiplier(monsterLevel, cat);
             SetLocomotionAnim(false, false);
 
             if (_animator != null)
@@ -398,7 +416,7 @@ namespace SoloLeveling.World
                 {
                     dealtDamage = true;
                     if (HunterStats.Instance != null)
-                        HunterStats.Instance.TakeDamage(attackDamage);
+                        HunterStats.Instance.TakeDamage(attackDamage, monsterLevel);
                 }
                 yield return null;
             }
@@ -411,8 +429,11 @@ namespace SoloLeveling.World
         private IEnumerator PerformChargeRushRoutine()
         {
             _isExecutingAttack = true;
-            _chargeCooldown = 5.2f;
-            _attackCooldown = 1.6f;
+            var cfg = GameBalanceConfig.Instance;
+            EnemyRankCategory cat = isElite ? EnemyRankCategory.Elite : EnemyRankCategory.Normal;
+            float cdMult = cfg.GetEnemyAttackCooldownMultiplier(monsterLevel, cat);
+            _chargeCooldown = (isElite ? 4.3f : 5.2f) * cdMult;
+            _attackCooldown = 1.55f * cdMult;
 
             // Brief snort telegraph before charging
             SetLocomotionAnim(false, false);
@@ -477,7 +498,7 @@ namespace SoloLeveling.World
 
                 if (hitPlayer && HunterStats.Instance != null)
                 {
-                    HunterStats.Instance.TakeDamage(attackDamage * chargeDamageMultiplier);
+                    HunterStats.Instance.TakeDamage(attackDamage * chargeDamageMultiplier, monsterLevel);
                     CombatVFX.SpawnHitSparks(_player.position + Vector3.up * 1.0f, new Color(1f, 0.45f, 0.18f), 8);
                 }
                 yield return new WaitForSeconds(0.48f);

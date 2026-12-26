@@ -410,33 +410,34 @@ def build_cabin_door():
     seal.add_box((-1.08, -0.115, 1.28), (1.58, 0.025, 0.055), (0, -28, 0), 6, "Door_Hinge")
     seal.finalize(arm_obj)
 
-    # Animations (-102 deg around Z swings door INWARD into +Y inside the cabin; 0 deg seals doorway!)
+    # Animations (-96 deg around bone-local Y swings door INWARD into +Y inside the cabin; 0 deg seals doorway!)
+    # Note: Door_Hinge points straight up (+Z world), so its bone-local Y axis is the vertical hinge pivot.
     arm_obj.animation_data_create()
     actions = []
 
     # 1. Door_Open_Idle (0..36 loop): resting wide open inside the cabin with subtle eerie creak
     act_open = bpy.data.actions.new("Door_Open_Idle")
     arm_obj.animation_data.action = act_open
-    for f, rz in ((0, -102.0), (18, -98.5), (36, -102.0)):
+    for f, ry in ((0, -96.0), (18, -93.0), (36, -96.0)):
         reset_pose(arm_obj)
-        set_rot(arm_obj, "Door_Hinge", (0, 0, rz))
+        set_rot(arm_obj, "Door_Hinge", (0, ry, 0))
         key_all(arm_obj, f)
     actions.append(act_open)
 
     # 2. Door_Slam_Close (0..32): ominous pull -> violent gust slams door shut + knocker bounces on impact!
     act_slam = bpy.data.actions.new("Door_Slam_Close")
     arm_obj.animation_data.action = act_slam
-    for f, rz, krx in (
-        (0,  -102.0,   0.0),
-        (8,   -84.0,  10.0),
-        (15,  -28.0,  26.0),
-        (19,    3.2, -46.0),
-        (23,   -2.6,  10.0),
-        (27,    0.8, -16.0),
-        (32,    0.0,   0.0),
+    for f, ry, krx in (
+        (0,  -96.0,   0.0),
+        (8,  -80.0,  10.0),
+        (15, -26.0,  26.0),
+        (19,   3.0, -46.0),
+        (23,  -2.4,  10.0),
+        (27,   0.8, -16.0),
+        (32,   0.0,   0.0),
     ):
         reset_pose(arm_obj)
-        set_rot(arm_obj, "Door_Hinge", (0, 0, rz))
+        set_rot(arm_obj, "Door_Hinge", (0, ry, 0))
         set_rot(arm_obj, "Door_Knocker", (krx, 0, 0))
         key_all(arm_obj, f)
     actions.append(act_slam)
@@ -444,24 +445,24 @@ def build_cabin_door():
     # 3. Door_Locked_Idle (0..32 loop): sealed shut with subtle dark-magic vibration
     act_locked = bpy.data.actions.new("Door_Locked_Idle")
     arm_obj.animation_data.action = act_locked
-    for f, rz in ((0, 0.0), (16, -0.4), (32, 0.0)):
+    for f, ry in ((0, 0.0), (16, -0.4), (32, 0.0)):
         reset_pose(arm_obj)
-        set_rot(arm_obj, "Door_Hinge", (0, 0, rz))
+        set_rot(arm_obj, "Door_Hinge", (0, ry, 0))
         key_all(arm_obj, f)
     actions.append(act_locked)
 
     # 4. Door_Unlock_Open (0..34): seal breaks when Witch dies -> door creaks & swings wide open!
     act_unlock = bpy.data.actions.new("Door_Unlock_Open")
     arm_obj.animation_data.action = act_unlock
-    for f, rz, krx in (
-        (0,     0.0,   0.0),
-        (8,   -14.0, -10.0),
-        (20,  -68.0, -16.0),
-        (29, -105.0,   6.0),
-        (34, -102.0,   0.0),
+    for f, ry, krx in (
+        (0,    0.0,   0.0),
+        (8,  -14.0, -10.0),
+        (20, -64.0, -16.0),
+        (29, -99.0,   6.0),
+        (34, -96.0,   0.0),
     ):
         reset_pose(arm_obj)
-        set_rot(arm_obj, "Door_Hinge", (0, 0, rz))
+        set_rot(arm_obj, "Door_Hinge", (0, ry, 0))
         set_rot(arm_obj, "Door_Knocker", (krx, 0, 0))
         key_all(arm_obj, f)
     actions.append(act_unlock)

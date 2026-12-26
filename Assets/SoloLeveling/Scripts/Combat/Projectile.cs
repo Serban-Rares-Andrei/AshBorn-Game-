@@ -94,21 +94,24 @@ namespace SoloLeveling.Combat
                 if (HunterStats.Instance != null)
                 {
                     var b = HunterStats.Instance.SkillBonuses;
+                    float situationalMult = 1f;
                     if (weaponType == WeaponType.Bow && b.archerLongshotMaxBonus > 0f && travelDist > 10f)
                     {
                         float longT = Mathf.Clamp01((travelDist - 10f) / 18f);
-                        hitDmg *= (1f + longT * b.archerLongshotMaxBonus);
+                        situationalMult += longT * b.archerLongshotMaxBonus;
                     }
                     else if (weaponType == WeaponType.Shuriken && b.ninjaPointBlankBonus > 0f && travelDist <= 7.2f)
                     {
-                        hitDmg *= (1f + b.ninjaPointBlankBonus);
+                        situationalMult += b.ninjaPointBlankBonus;
                     }
 
                     var debuff = EnemyStatusDebuff.Find(dmgTarget);
                     if (debuff != null)
                     {
-                        hitDmg *= debuff.GetIncomingDamageMultiplier(weaponType);
+                        situationalMult += (debuff.GetIncomingDamageMultiplier(weaponType) - 1f);
                     }
+
+                    hitDmg *= Mathf.Clamp(situationalMult, 1f, HunterStats.Instance.Balance.maxSituationalDamageMultiplier);
 
                     HunterStats.Instance.OnSkillTreeHitFeedback(weaponType, isCrit);
                     if (darkEmpower) HunterStats.Instance.IsDarkSkillContext = true;

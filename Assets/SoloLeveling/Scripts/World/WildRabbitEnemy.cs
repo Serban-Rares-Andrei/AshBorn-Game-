@@ -147,29 +147,36 @@ namespace SoloLeveling.World
 
         public void ConfigureLevel(int level, string customTitle = null)
         {
-            monsterLevel = Mathf.Clamp(level, 1, 20);
-            float t5 = Mathf.Clamp01((monsterLevel - 1f) / 4f);
+            var cfg = GameBalanceConfig.Instance;
+            monsterLevel = Mathf.Clamp(level, 1, cfg.maxPlayerLevel);
+            float tScale = Mathf.Clamp01((monsterLevel - 1f) / 12f);
 
-            float scaleMul = Mathf.Lerp(0.95f, 1.18f, t5);
+            float scaleMul = Mathf.Lerp(0.95f, 1.18f, tScale);
             transform.localScale = Vector3.one * scaleMul;
 
-            // Lean ambushers: lower HP and lighter per-hit damage than Boars, but very fast
-            float scaledHp = Mathf.Round(28f + (monsterLevel - 1) * 14f);
-            float scaledDmg = Mathf.Round((2.6f + (monsterLevel - 1) * 0.65f) * 10f) * 0.1f;
-            int scaledXp = Mathf.RoundToInt(28f + (monsterLevel - 1) * 16f);
-            long scaledEssence = Mathf.RoundToInt(scaledXp * 0.40f);
+            float scaledHp = cfg.GetEnemyMaxHp(monsterLevel, EnemyRankCategory.Swarm);
+            float scaledDmg = cfg.GetEnemyBaseDamage(monsterLevel, EnemyRankCategory.Swarm, isHeavyAttack: false);
+            float ambushDmg = cfg.GetEnemyBaseDamage(monsterLevel, EnemyRankCategory.Swarm, isHeavyAttack: true);
+            float scaledArmor = cfg.GetEnemyArmor(monsterLevel, EnemyRankCategory.Swarm);
+            int scaledXp = cfg.GetEnemyXpReward(monsterLevel, EnemyRankCategory.Swarm);
+            long scaledEssence = cfg.GetEnemyEssenceReward(monsterLevel, EnemyRankCategory.Swarm);
+
+            ambushDamageMultiplier = scaledDmg > 0.1f ? (ambushDmg / scaledDmg) : 1.55f;
 
             if (_health == null) _health = GetComponent<BoarHealthAndXP>();
             _health.boarDisplayName = !string.IsNullOrEmpty(customTitle) ? customTitle : GetDefaultTitleForLevel(monsterLevel);
-            _health.rankLabel = monsterLevel >= 4 ? $"[LV.{monsterLevel} · E+ AMBUSH]" : $"[LV.{monsterLevel} · E-RANK]";
+            _health.rankLabel = monsterLevel >= 6 ? $"[LV.{monsterLevel} · D-RANK AMBUSH]" : $"[LV.{monsterLevel} · E-RANK AMBUSH]";
+            _health.enemyLevel = monsterLevel;
+            _health.enemyArmor = scaledArmor;
+            _health.rankCategory = EnemyRankCategory.Swarm;
             _health.maxHealth = scaledHp;
             _health.currentHealth = scaledHp;
             _health.totalXpReward = scaledXp;
             _health.essenceReward = scaledEssence;
 
             attackDamage = scaledDmg;
-            hopSpeed = Mathf.Lerp(5.8f, 7.0f, t5);
-            quickAttackCooldown = Mathf.Lerp(0.76f, 0.58f, t5);
+            hopSpeed = 5.9f * cfg.GetEnemyMoveSpeedMultiplier(monsterLevel);
+            quickAttackCooldown = 0.85f * cfg.GetEnemyAttackCooldownMultiplier(monsterLevel, EnemyRankCategory.Swarm);
             RefreshOverheadLabelText();
         }
 
@@ -478,7 +485,7 @@ namespace SoloLeveling.World
 
             if (HunterStats.Instance != null)
             {
-                HunterStats.Instance.TakeDamage(attackDamage * ambushDamageMultiplier);
+                HunterStats.Instance.TakeDamage(attackDamage * ambushDamageMultiplier, monsterLevel);
                 CombatVFX.SpawnHitSparks(_player.position + Vector3.up * 0.95f, new Color(1f, 0.50f, 0.20f), 7);
             }
         }
@@ -539,7 +546,7 @@ namespace SoloLeveling.World
                     }
                     else if (HunterStats.Instance != null)
                     {
-                        HunterStats.Instance.TakeDamage(attackDamage);
+                        HunterStats.Instance.TakeDamage(attackDamage, monsterLevel);
                     }
                 }
                 yield return null;

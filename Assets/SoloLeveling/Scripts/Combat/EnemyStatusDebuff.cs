@@ -7,7 +7,8 @@ namespace SoloLeveling.Combat
 {
     /// <summary>
     /// Lightweight runtime debuff tracker attached to damageable enemies for
-    /// Knight Sunder Armor, Archer Hawkeye Mark, and Ninja Crimson Venom/Bleed.
+    /// Knight Sunder Armor (25% Armor shred + 10% Melee vuln), Archer Hawkeye Mark (15% Armor shred + 10% Bow vuln),
+    /// and Ninja Crimson Venom/Bleed.
     /// </summary>
     public class EnemyStatusDebuff : MonoBehaviour
     {
@@ -15,9 +16,12 @@ namespace SoloLeveling.Combat
 
         private IDamageable _target;
         private float _sunderTimer;
-        private float _sunderBonus = 0.16f;
+        private float _sunderDmgBonus = 0.10f;
+        private float _sunderArmorShred = 0.25f;
+
         private float _hawkeyeTimer;
-        private float _hawkeyeBonus = 0.14f;
+        private float _hawkeyeDmgBonus = 0.10f;
+        private float _hawkeyeArmorShred = 0.15f;
 
         private float _venomTimer;
         private float _venomTickTimer;
@@ -26,9 +30,17 @@ namespace SoloLeveling.Combat
         public float GetIncomingDamageMultiplier(WeaponType weapon)
         {
             float mult = 1f;
-            if (_sunderTimer > 0f) mult += _sunderBonus;
-            if (_hawkeyeTimer > 0f && weapon == WeaponType.Bow) mult += _hawkeyeBonus;
-            return mult;
+            if (_sunderTimer > 0f && weapon == WeaponType.Melee) mult += _sunderDmgBonus;
+            if (_hawkeyeTimer > 0f && weapon == WeaponType.Bow) mult += _hawkeyeDmgBonus;
+            return Mathf.Min(mult, GameBalanceConfig.Instance.maxSituationalDamageMultiplier);
+        }
+
+        public float GetArmorPenetrationFraction()
+        {
+            float shred = 0f;
+            if (_sunderTimer > 0f) shred = Mathf.Max(shred, _sunderArmorShred);
+            if (_hawkeyeTimer > 0f) shred = Mathf.Max(shred, _hawkeyeArmorShred);
+            return Mathf.Clamp(shred, 0f, 0.45f);
         }
 
         public static EnemyStatusDebuff GetOrAdd(IDamageable target)
@@ -52,22 +64,24 @@ namespace SoloLeveling.Combat
             return null;
         }
 
-        public void ApplySunder(float duration = 4.0f, float bonusRatio = 0.16f)
+        public void ApplySunder(float duration = 4.0f, float bonusRatio = 0.10f, float armorShred = 0.25f)
         {
             bool fresh = _sunderTimer <= 0f;
             _sunderTimer = Mathf.Max(_sunderTimer, duration);
-            _sunderBonus = Mathf.Max(_sunderBonus, bonusRatio);
+            _sunderDmgBonus = Mathf.Max(_sunderDmgBonus, bonusRatio);
+            _sunderArmorShred = Mathf.Max(_sunderArmorShred, armorShred);
             if (fresh)
             {
                 FloatingTextManager.SpawnText(transform.position + Vector3.up * 1.9f, "SUNDERED", new Color(1.0f, 0.62f, 0.28f), 17);
             }
         }
 
-        public void ApplyHawkeyeMark(float duration = 5.0f, float bonusRatio = 0.14f)
+        public void ApplyHawkeyeMark(float duration = 5.0f, float bonusRatio = 0.10f, float armorShred = 0.15f)
         {
             bool fresh = _hawkeyeTimer <= 0f;
             _hawkeyeTimer = Mathf.Max(_hawkeyeTimer, duration);
-            _hawkeyeBonus = Mathf.Max(_hawkeyeBonus, bonusRatio);
+            _hawkeyeDmgBonus = Mathf.Max(_hawkeyeDmgBonus, bonusRatio);
+            _hawkeyeArmorShred = Mathf.Max(_hawkeyeArmorShred, armorShred);
             if (fresh)
             {
                 FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.0f, "MARKED", new Color(0.55f, 1.0f, 0.64f), 17);
@@ -78,7 +92,7 @@ namespace SoloLeveling.Combat
         {
             _target = target;
             int ticks = 5;
-            float perTick = Mathf.Max(0.8f, totalDamage / ticks);
+            float perTick = Mathf.Max(0.5f, totalDamage / ticks);
             _venomDmgPerTick = Mathf.Max(_venomDmgPerTick, perTick);
             bool fresh = _venomTimer <= 0f;
             _venomTimer = duration;

@@ -105,18 +105,12 @@ namespace SoloLeveling.Training
 
             if (HunterStats.Instance != null)
             {
-                float bonusXP = Mathf.Min(_comboHits * 2.2f, 40f);
-                int bonusStr = 0;
-                if (_comboHits >= 16 && _bonusStrEarned < 2)
-                {
-                    bonusStr = 1;
-                    _bonusStrEarned++;
-                    HunterStats.Instance.strength += 1;
-                }
-                HunterStats.Instance.AddXP(bonusXP);
-                HunterStats.Instance.RecalculateVitals(false);
-                string strMsg = bonusStr > 0 ? ", +1 STR" : "";
-                HunterStats.Instance.NotifySystem($"Melee Trial: {_comboHits} Hits  (+{bonusXP:F0} XP{strMsg})");
+                float rawBonusXP = Mathf.Min(_comboHits * 0.6f, 10f);
+                float grantedXP = HunterStats.Instance.AddTrainingXP(rawBonusXP);
+                bool gainedStr = _comboHits >= 20 && HunterStats.Instance.TryGrantTrainingBonusAttribute("STR");
+                string xpPart = grantedXP > 0.1f ? $"+{grantedXP:F0} XP" : "Practice XP Cap Reached";
+                string strMsg = gainedStr ? ", +1 STR Mastery" : "";
+                HunterStats.Instance.NotifySystem($"Melee Trial: {_comboHits} Hits  ({xpPart}{strMsg})");
             }
         }
 
@@ -137,8 +131,8 @@ namespace SoloLeveling.Training
             if (HunterStats.Instance == null) return;
 
             HunterStats.Instance.dummyHits++;
-            // Modest 1 XP per practice strike so leveling requires real effort & forest hunting
-            HunterStats.Instance.AddXP(isCrit ? 1.5f : 1.0f);
+            // Safe-zone practice strikes respect lifetime training XP cap (no AFK dummy leveling)
+            HunterStats.Instance.AddTrainingXP(0.35f);
 
             if (_challengeActive)
             {

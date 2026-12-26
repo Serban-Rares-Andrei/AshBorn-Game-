@@ -287,7 +287,8 @@ namespace SoloLeveling.World
                 {
                     dealtHit = true;
                     float dmg = empowered ? contactDamage * 1.2f : contactDamage;
-                    HunterStats.Instance?.TakeDamage(dmg);
+                    int lvl = _ownerWitch != null ? _ownerWitch.resolvedWitchLevel : 5;
+                    HunterStats.Instance?.TakeDamage(dmg, lvl, isBossHeavyAttack: empowered);
                     CombatVFX.SpawnHitSparks(transform.position, emerald, 12);
                 }
 
@@ -333,7 +334,8 @@ namespace SoloLeveling.World
                     Vector3.Distance(transform.position, _player.position + Vector3.up * 1.05f) <= 1.22f)
                 {
                     hitDone = true;
-                    HunterStats.Instance?.TakeDamage(contactDamage);
+                    int lvl = _ownerWitch != null ? _ownerWitch.resolvedWitchLevel : 5;
+                    HunterStats.Instance?.TakeDamage(contactDamage, lvl);
                     CombatVFX.SpawnHitSparks(transform.position, new Color(0.58f, 0.22f, 1.0f), 10);
                 }
                 yield return null;

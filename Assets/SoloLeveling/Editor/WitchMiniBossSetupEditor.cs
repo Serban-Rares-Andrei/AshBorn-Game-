@@ -53,7 +53,7 @@ namespace SoloLeveling.Editor
         public const string SmokeResPrefabPath = "Assets/SoloLeveling/Resources/Prefabs/Witch_Mysterious_Smoke.prefab";
 
         public const string SceneBossName = "[MINI-BOSS] Morwenna, Vrăjitoarea Cabanei";
-        private const string SetupStampKey = "WitchAmbushSetup_v3";
+        private const string SetupStampKey = "WitchAmbushSetup_v4";
 
         static WitchMiniBossSetupEditor()
         {

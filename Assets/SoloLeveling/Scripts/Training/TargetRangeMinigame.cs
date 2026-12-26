@@ -196,7 +196,7 @@ namespace SoloLeveling.Training
 
             if (HunterStats.Instance != null)
             {
-                HunterStats.Instance.AddXP(4.5f * pts);
+                HunterStats.Instance.AddTrainingXP(0.8f * pts);
             }
         }
 
@@ -216,18 +216,14 @@ namespace SoloLeveling.Training
                 if (mode == RangeMode.Archery)
                 {
                     if (_score > HunterStats.Instance.archeryScore) HunterStats.Instance.archeryScore = _score;
-                    int bonus = 0;
-                    if (_score >= 8 && _bonusStatEarned < 2) { bonus = 1; _bonusStatEarned++; HunterStats.Instance.perception += 1; }
-                    HunterStats.Instance.RecalculateVitals(false);
-                    HunterStats.Instance.NotifySystem($"Archery Trial Score: {_score}" + (bonus > 0 ? "  (+1 PER)" : ""));
+                    bool gained = _score >= 12 && HunterStats.Instance.TryGrantTrainingBonusAttribute("PER");
+                    HunterStats.Instance.NotifySystem($"Archery Trial Score: {_score}" + (gained ? "  (+1 PER Mastery)" : ""));
                 }
                 else
                 {
                     if (_score > HunterStats.Instance.shurikenScore) HunterStats.Instance.shurikenScore = _score;
-                    int bonus = 0;
-                    if (_score >= 10 && _bonusStatEarned < 2) { bonus = 1; _bonusStatEarned++; HunterStats.Instance.agility += 1; }
-                    HunterStats.Instance.RecalculateVitals(false);
-                    HunterStats.Instance.NotifySystem($"Throwing Blade Score: {_score}" + (bonus > 0 ? "  (+1 AGI)" : ""));
+                    bool gained = _score >= 14 && HunterStats.Instance.TryGrantTrainingBonusAttribute("AGI");
+                    HunterStats.Instance.NotifySystem($"Throwing Blade Score: {_score}" + (gained ? "  (+1 AGI Mastery)" : ""));
                 }
             }
         }

@@ -219,7 +219,11 @@ namespace SoloLeveling.World
             }
 
             GameObject inst = Instantiate(boarPrefab, spawnPos, rot, _spawnedBoarsContainer);
-            int clampedLvl = Mathf.Clamp(slot.boarLevel, 1, 5);
+            var cfg = SoloLeveling.Core.GameBalanceConfig.Instance;
+            int worldTier = SoloLeveling.Core.HunterStats.Instance != null ? SoloLeveling.Core.HunterStats.Instance.worldTier : 1;
+            int baseSlotLvl = Mathf.Clamp(slot.boarLevel, 1, 5);
+            bool isAlphaElite = baseSlotLvl >= 5;
+            int scaledLvl = cfg.ResolveWorldScaledEnemyLevel(baseSlotLvl, worldTier);
 
             var boarAi = inst.GetComponent<DreadfangBoarEnemy>();
             var boarHealth = inst.GetComponent<BoarHealthAndXP>();
@@ -227,7 +231,7 @@ namespace SoloLeveling.World
             if (boarAi != null)
             {
                 boarAi.ConfigureLevel(
-                    clampedLvl,
+                    scaledLvl,
                     slot.customDisplayName,
                     level1Scale,
                     level5Scale,
@@ -236,23 +240,29 @@ namespace SoloLeveling.World
                     baseAttackDamage,
                     damagePerLevel,
                     baseXpReward,
-                    xpRewardPerLevel);
+                    xpRewardPerLevel,
+                    forceElite: isAlphaElite);
             }
             else if (boarHealth != null)
             {
-                float t5 = Mathf.Clamp01((clampedLvl - 1f) / 4f);
-                inst.transform.localScale = Vector3.one * Mathf.Lerp(level1Scale, level5Scale, t5);
-                boarHealth.maxHealth = baseMaxHealth + (clampedLvl - 1) * healthPerLevel;
+                var cat = isAlphaElite ? SoloLeveling.Core.EnemyRankCategory.Elite : SoloLeveling.Core.EnemyRankCategory.Normal;
+                float tScale = Mathf.Clamp01((scaledLvl - 1f) / 12f);
+                inst.transform.localScale = Vector3.one * Mathf.Lerp(level1Scale, level5Scale, tScale) * (isAlphaElite ? 1.12f : 1f);
+                boarHealth.enemyLevel = scaledLvl;
+                boarHealth.enemyArmor = cfg.GetEnemyArmor(scaledLvl, cat);
+                boarHealth.rankCategory = cat;
+                boarHealth.maxHealth = cfg.GetEnemyMaxHp(scaledLvl, cat);
                 boarHealth.currentHealth = boarHealth.maxHealth;
-                boarHealth.totalXpReward = baseXpReward + (clampedLvl - 1) * xpRewardPerLevel;
-                boarHealth.rankLabel = $"[LV.{clampedLvl}]";
+                boarHealth.totalXpReward = cfg.GetEnemyXpReward(scaledLvl, cat);
+                boarHealth.essenceReward = cfg.GetEnemyEssenceReward(scaledLvl, cat);
+                boarHealth.rankLabel = isAlphaElite ? $"[LV.{scaledLvl} · ELITE]" : $"[LV.{scaledLvl}]";
                 if (!string.IsNullOrEmpty(slot.customDisplayName))
                     boarHealth.boarDisplayName = slot.customDisplayName;
                 boarHealth.UpdateWoundVisuals();
             }
 
             string disp = boarHealth != null ? boarHealth.boarDisplayName : "Dreadfang Boar";
-            inst.name = $"[Lv.{clampedLvl}] {disp}";
+            inst.name = $"[Lv.{scaledLvl}{(isAlphaElite ? " ELITE" : "")}] {disp}";
 
             slot.activeBoar = boarHealth;
             slot.isWaitingRespawn = false;
@@ -423,16 +433,18 @@ namespace SoloLeveling.World
 
             Quaternion rot = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
             GameObject inst = Instantiate(rabbitPrefab, spawnPos, rot, _spawnedRabbitsContainer);
-            int clampedLvl = Mathf.Clamp(slot.boarLevel, 1, 5);
+            var cfg = SoloLeveling.Core.GameBalanceConfig.Instance;
+            int worldTier = SoloLeveling.Core.HunterStats.Instance != null ? SoloLeveling.Core.HunterStats.Instance.worldTier : 1;
+            int scaledLvl = cfg.ResolveWorldScaledEnemyLevel(Mathf.Clamp(slot.boarLevel, 1, 5), worldTier);
 
             var rabbitAi = inst.GetComponent<WildRabbitEnemy>();
             var rabbitHealth = inst.GetComponent<BoarHealthAndXP>();
 
             if (rabbitAi != null)
-                rabbitAi.ConfigureLevel(clampedLvl, slot.customDisplayName);
+                rabbitAi.ConfigureLevel(scaledLvl, slot.customDisplayName);
 
             string disp = rabbitHealth != null ? rabbitHealth.boarDisplayName : "Wild Storm Rabbit";
-            inst.name = $"[Lv.{clampedLvl}] {disp}";
+            inst.name = $"[Lv.{scaledLvl}] {disp}";
 
             slot.activeBoar = rabbitHealth;
             slot.isWaitingRespawn = false;

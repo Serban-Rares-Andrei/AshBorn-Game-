@@ -192,9 +192,10 @@ namespace SoloLeveling.Inventory
             CombatVFX.SpawnShockwaveRing(transform.position + Vector3.up * 0.12f, burstCol, 4.2f, 0.35f);
 
             int worldTier = HunterStats.Instance != null ? HunterStats.Instance.worldTier : 1;
-            List<ItemInstance> items = ItemDatabase.RollChestLoot(chestTier, worldTier);
+            int hunterLvl = HunterStats.Instance != null ? HunterStats.Instance.level : 1;
+            List<ItemInstance> items = ItemDatabase.RollChestLoot(chestTier, worldTier, hunterLvl);
 
-            long essenceBonus = chestTier * 18L * worldTier;
+            long essenceBonus = chestTier * 10L * worldTier;
             if (HunterStats.Instance != null)
             {
                 HunterStats.Instance.AddEssence(essenceBonus);
@@ -251,16 +252,16 @@ namespace SoloLeveling.Inventory
 
             if (WorldHeightField.IsStarterVillageScene())
             {
-                // Maximum 3 Treasure Chests across all of Zone 1 Storm Hills (none near entrance, none inside Witch's Hut, and Portal hill kept free for the Boss!)
+                // Zone 1 Storm Hills Chests: Tier 1 Iron Chest on East Lookout + Tier 2 Runed Chest in Alpha Summit (no free Tier 3 Mythic gear at Lv.1!)
                 TreasureChest.SpawnChest(new Vector3(62.0f, 0f, -193.0f), 80f, 1, "East Lookout Iron Chest", root.transform);
-                TreasureChest.SpawnChest(new Vector3(100.0f, 0f, -234.0f), 145f, 3, "Sovereign Alpha Mythic Chest", root.transform);
+                TreasureChest.SpawnChest(new Vector3(100.0f, 0f, -234.0f), 145f, 2, "Stormridge Runed Chest", root.transform);
             }
             else
             {
-                // Arena Clearings Chests (max 3)
+                // Arena Clearings Chests (Tier 1 & Tier 2; Tier 3 guarded clearing scales strictly to level)
                 TreasureChest.SpawnChest(new Vector3(36.0f, 0f, 44.0f), 190f, 1, "Outskirts Relic Chest", root.transform);
-                TreasureChest.SpawnChest(new Vector3(-39.0f, 0f, 38.0f), 140f, 2, "Ancient Shrine Gold Chest", root.transform);
-                TreasureChest.SpawnChest(new Vector3(-42.0f, 0f, -42.0f), 45f, 3, "Monarch Grove Mythic Chest", root.transform);
+                TreasureChest.SpawnChest(new Vector3(-39.0f, 0f, 38.0f), 140f, 2, "Ancient Shrine Runed Chest", root.transform);
+                TreasureChest.SpawnChest(new Vector3(-42.0f, 0f, -42.0f), 45f, 3, "Monarch Grove Sovereign Chest", root.transform);
             }
         }
 

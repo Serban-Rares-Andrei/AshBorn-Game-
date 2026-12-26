@@ -8136,7 +8136,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SoloLeveling.Core.HunterStats
   level: 1
   currentXP: 0
-  xpToNextLevel: 150
+  xpToNextLevel: 180
   availableStatPoints: 0
   totalSkillPointsEarned: 1
   essenceStones: 0

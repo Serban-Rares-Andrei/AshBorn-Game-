@@ -504,9 +504,10 @@ namespace SoloLeveling.Inventory
 
             if (_statsStripText != null)
             {
+                float armorDrPct = stats.GetArmorDamageReduction(stats.level) * 100f;
                 _statsStripText.text =
-                    $"DMG {primaryDmg:F1}   ·   ATK SPD {stats.EquipBonuses.attackSpeedMult * 100f:F0}%   ·   CRIT {stats.GetCritChance() * 100f:F1}%\n" +
-                    $"HP {Mathf.CeilToInt(stats.maxHP)}   ·   ARMOR {stats.GetDefense():F1}   ·   EVA {stats.GetEvasionChance() * 100f:F1}%";
+                    $"DMG {primaryDmg:F1}   ·   ATK SPD {stats.GetEffectiveAttackSpeedMultiplier() * 100f:F0}%   ·   CRIT {stats.GetCritChance() * 100f:F1}%\n" +
+                    $"HP {Mathf.CeilToInt(stats.maxHP)}   ·   ARMOR {stats.GetDefense():F1} ({armorDrPct:F0}% DR)   ·   EVA {stats.GetEvasionChance() * 100f:F1}%";
             }
         }
 
@@ -1124,12 +1125,28 @@ namespace SoloLeveling.Inventory
 
             if (def.slotKind == EquipSlotKind.HealthFlask || def.slotKind == EquipSlotKind.ManaFlask)
             {
-                string hk = def.slotKind == EquipSlotKind.HealthFlask ? "[1]" : "[2]";
-                sb.AppendLine($"<color=#F2EAD3>Flask Charges: {item.flaskCharges} / {Mathf.Max(1, def.maxFlaskCharges)}   (Hotkey {hk})</color>");
+                var cfg = GameBalanceConfig.Instance;
+                float sMult = cfg.globalPlayerSustainMultiplier;
+                bool isHpFlask = def.slotKind == EquipSlotKind.HealthFlask;
+                string hk = isHpFlask ? "[1]" : "[2]";
+                float cdSec = isHpFlask ? cfg.healthFlaskCooldown : cfg.manaFlaskCooldown;
+                sb.AppendLine($"<color=#F2EAD3>Flask Charges: {item.flaskCharges} / {Mathf.Max(1, def.maxFlaskCharges)}   (Hotkey {hk} · {cdSec:F1}s CD)</color>");
                 if (def.healHpFlat > 0f || def.healHpPercent > 0f)
-                    sb.AppendLine($"<color=#FF9999>Restores {def.healHpPercent * 100f:F0}% (+{def.healHpFlat:F0}) Life on use</color>");
+                    sb.AppendLine($"<color=#FF9999>Restores {def.healHpPercent * sMult * 100f:F0}% (+{def.healHpFlat * sMult:F0}) Life on use</color>");
                 if (def.restoreMpFlat > 0f || def.restoreMpPercent > 0f)
-                    sb.AppendLine($"<color=#88C8FF>Restores {def.restoreMpPercent * 100f:F0}% (+{def.restoreMpFlat:F0}) Mana on use</color>");
+                    sb.AppendLine($"<color=#88C8FF>Restores {def.restoreMpPercent * sMult * 100f:F0}% (+{def.restoreMpFlat * sMult:F0}) Mana on use</color>");
+                sb.AppendLine($"<color=#B8B09C>Refills +1 charge per {cfg.killPointsPerFlaskCharge:F0} normal kills</color>");
+                hasBase = true;
+            }
+            else if (item.IsConsumable)
+            {
+                var cfg = GameBalanceConfig.Instance;
+                float sMult = cfg.globalPlayerSustainMultiplier;
+                sb.AppendLine($"<color=#F2EAD3>Field Tonic   ({cfg.gridConsumableCooldown:F1}s Cooldown)</color>");
+                if (def.healHpFlat > 0f || def.healHpPercent > 0f)
+                    sb.AppendLine($"<color=#FF9999>Restores {def.healHpPercent * sMult * 100f:F0}% (+{def.healHpFlat * sMult:F0}) Life on use</color>");
+                if (def.restoreMpFlat > 0f || def.restoreMpPercent > 0f)
+                    sb.AppendLine($"<color=#88C8FF>Restores {def.restoreMpPercent * sMult * 100f:F0}% (+{def.restoreMpFlat * sMult:F0}) Mana on use</color>");
                 hasBase = true;
             }
 

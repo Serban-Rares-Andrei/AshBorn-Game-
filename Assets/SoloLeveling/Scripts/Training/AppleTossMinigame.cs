@@ -462,16 +462,18 @@ namespace SoloLeveling.Training
                 stats.appleBestRound = _roundHits;
             }
 
-            stats.AddXP(isGolden ? 4.5f : (isCrit ? 3.2f : 2.5f));
+            stats.AddTrainingXP(isGolden ? 1.2f : 0.7f);
 
             int gainedNow = 0;
             while (_progressTowardNextDex >= CurrentHitsRequired())
             {
                 _progressTowardNextDex -= CurrentHitsRequired();
-                _totalDexEarned++;
-                _roundDexGained++;
-                gainedNow++;
-                stats.dexterity += 1;
+                if (stats.TryGrantTrainingBonusAttribute("DEX"))
+                {
+                    _totalDexEarned++;
+                    _roundDexGained++;
+                    gainedNow++;
+                }
             }
 
             if (gainedNow > 0)

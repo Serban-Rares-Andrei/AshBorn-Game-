@@ -37,8 +37,8 @@ namespace SoloLeveling.Player
         public float dashCooldown = 1.15f;
 
         [Header("Skills")]
-        public float skillQCooldown = 5.0f;
-        public float skillRCooldown = 11.0f;
+        public float skillQCooldown = 8.5f;
+        public float skillRCooldown = 18.0f;
 
         private CharacterController _cc;
         private Vector3 _velocity;
@@ -110,8 +110,26 @@ namespace SoloLeveling.Player
 
         public float SkillQReadyRemaining => Mathf.Max(0f, _skillQCdTimer);
         public float SkillRReadyRemaining => Mathf.Max(0f, _skillRCdTimer);
-        public float ActiveSkillQCooldown => Mathf.Max(1.6f, skillQCooldown - (HunterStats.Instance != null ? HunterStats.Instance.SkillBonuses.skillQCooldownReduction : 0f));
-        public float ActiveSkillRCooldown => Mathf.Max(3.5f, skillRCooldown - (HunterStats.Instance != null ? HunterStats.Instance.SkillBonuses.skillRCooldownReduction : 0f));
+        public float ActiveSkillQCooldown
+        {
+            get
+            {
+                var stats = HunterStats.Instance;
+                float baseCd = stats != null ? stats.Balance.skillQBaseCooldown : skillQCooldown;
+                float cdr = stats != null ? stats.GetEffectiveCooldownReduction(stats.SkillBonuses.skillQCooldownReductionPct) : 0f;
+                return Mathf.Max(3.5f, baseCd * (1f - cdr));
+            }
+        }
+        public float ActiveSkillRCooldown
+        {
+            get
+            {
+                var stats = HunterStats.Instance;
+                float baseCd = stats != null ? stats.Balance.skillRBaseCooldown : skillRCooldown;
+                float cdr = stats != null ? stats.GetEffectiveCooldownReduction(stats.SkillBonuses.skillRCooldownReductionPct) : 0f;
+                return Mathf.Max(8.0f, baseCd * (1f - cdr));
+            }
+        }
         public float DashReadyRemaining => Mathf.Max(0f, _dashCdTimer);
         public bool IsDashing => _dashTimer > 0f;
         public bool IsGuarding => _isGuarding;
@@ -178,11 +196,9 @@ namespace SoloLeveling.Player
                 float mult = HunterStats.Instance != null ? Mathf.Max(1f, HunterStats.Instance.SkillBonuses.shurikenReloadSpeedMult) : 1f;
                 if (HunterStats.Instance != null)
                 {
-                    mult *= Mathf.Max(0.7f, HunterStats.Instance.EquipBonuses.attackSpeedMult);
-                    if (HunterStats.Instance.IsLowHpFrenzyActive)
-                        mult += HunterStats.Instance.SkillBonuses.lowHpSpeedBonus;
+                    mult *= HunterStats.Instance.GetEffectiveAttackSpeedMultiplier();
                 }
-                return ShurikenReloadDuration / mult;
+                return ShurikenReloadDuration / Mathf.Min(1.75f, mult);
             }
         }
         public int ShurikenAmmo => _shurikenAmmo;
@@ -193,16 +209,14 @@ namespace SoloLeveling.Player
             get
             {
                 if (!_isBowAiming) return 0f;
-                float mult = HunterStats.Instance != null ? Mathf.Max(1f, HunterStats.Instance.SkillBonuses.bowChargeSpeedMult) : 1f;
+                float mult = HunterStats.Instance != null ? Mathf.Max(0.75f, HunterStats.Instance.SkillBonuses.bowChargeSpeedMult) : 1f;
                 if (HunterStats.Instance != null)
                 {
-                    mult *= Mathf.Max(0.7f, HunterStats.Instance.EquipBonuses.attackSpeedMult);
-                    if (HunterStats.Instance.IsLowHpFrenzyActive)
-                        mult += HunterStats.Instance.SkillBonuses.lowHpSpeedBonus;
+                    mult *= HunterStats.Instance.GetEffectiveAttackSpeedMultiplier();
                 }
-                if (_archerInstantDrawReady) mult *= 2.0f;
-                float fullDur = 0.85f / mult;
-                return Mathf.Clamp01(_bowChargeTime / Mathf.Max(0.15f, fullDur));
+                if (_archerInstantDrawReady) mult *= 1.38f;
+                float fullDur = 0.85f / Mathf.Min(1.85f, mult);
+                return Mathf.Clamp01(_bowChargeTime / Mathf.Max(0.24f, fullDur));
             }
         }
 
@@ -378,27 +392,38 @@ namespace SoloLeveling.Player
 
         public bool TryHandleGuardOrParry(ref float incomingDamage)
         {
+            return TryHandleGuardOrParry(ref incomingDamage, 0);
+        }
+
+        public bool TryHandleGuardOrParry(ref float incomingDamage, int attackerLevel)
+        {
             if (!_isGuarding) return false;
 
-            var bonuses = HunterStats.Instance != null ? HunterStats.Instance.SkillBonuses : default;
-            bool isPerfectParry = (Time.time - _guardStartTime) <= (0.25f + bonuses.parryWindowBonus);
+            var stats = HunterStats.Instance;
+            var cfg = stats != null ? stats.Balance : GameBalanceConfig.Instance;
+            var bonuses = stats != null ? stats.SkillBonuses : default;
+            bool isPerfectParry = (Time.time - _guardStartTime) <= (0.22f + bonuses.parryWindowBonus);
             if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.05f);
             CombatVFX.SpawnHitSparks(transform.position + Vector3.up * 1.3f + transform.forward * 0.55f, new Color(1f, 0.85f, 0.35f), isPerfectParry ? 10 : 5);
             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.06f, 0.09f);
 
             if (isPerfectParry)
             {
-                if (HunterStats.Instance != null)
+                if (stats != null)
                 {
-                    if (bonuses.parryHealHp > 0f)
-                        HunterStats.Instance.currentHP = Mathf.Min(HunterStats.Instance.maxHP, HunterStats.Instance.currentHP + bonuses.parryHealHp);
-                    if (bonuses.parryRestoreMp > 0f)
-                        HunterStats.Instance.currentMP = Mathf.Min(HunterStats.Instance.maxMP, HunterStats.Instance.currentMP + bonuses.parryRestoreMp);
+                    if ((bonuses.parryHealHp > 0f || bonuses.parryRestoreMp > 0f) && stats.CanTriggerParryHeal())
+                    {
+                        float sMult = cfg.globalPlayerSustainMultiplier;
+                        if (bonuses.parryHealHp > 0f)
+                            stats.currentHP = Mathf.Min(stats.maxHP, stats.currentHP + bonuses.parryHealHp * sMult);
+                        if (bonuses.parryRestoreMp > 0f)
+                            stats.currentMP = Mathf.Min(stats.maxMP, stats.currentMP + bonuses.parryRestoreMp * sMult);
+                    }
                     if (bonuses.knightParryCounterWave)
                     {
-                        CombatVFX.SpawnShockwaveRing(transform.position, new Color(1.0f, 0.78f, 0.30f), 6.2f, 0.30f);
-                        float counterDmg = HunterStats.Instance.GetMeleeDamage() * 1.35f;
-                        DealImmediateRadialWeaponHits(transform.position + Vector3.up * 0.9f, 3.8f, counterDmg, true, WeaponType.Melee, new Color(1f, 0.80f, 0.32f));
+                        CombatVFX.SpawnShockwaveRing(transform.position, new Color(1.0f, 0.78f, 0.30f), 5.6f, 0.30f);
+                        float counterDmg = stats.GetMeleeDamage() * 0.95f;
+                        DealImmediateRadialWeaponHits(transform.position + Vector3.up * 0.9f, 3.6f, counterDmg, false, WeaponType.Melee, new Color(1f, 0.80f, 0.32f));
                     }
                 }
                 FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.15f, "PARRY", new Color(0.96f, 0.84f, 0.42f), 26);
@@ -406,21 +431,53 @@ namespace SoloLeveling.Player
                 return true;
             }
 
-            float blockRatio = bonuses.blockDamageTakenRatio > 0f ? bonuses.blockDamageTakenRatio : 0.32f;
-            float reduced = Mathf.Max(1f, incomingDamage * blockRatio);
-            if (HunterStats.Instance != null)
+            // Regular Guard Block drains Mana proportional to blow strength; insufficient Mana breaks guard!
+            float armorDr = stats != null ? stats.GetArmorDamageReduction(attackerLevel) : 0f;
+            float mitigatedIncoming = Mathf.Max(1f, incomingDamage * (1f - armorDr));
+            float mpBlockCost = cfg.guardBlockBaseMpCost + mitigatedIncoming * cfg.guardBlockDamageMpRatio;
+
+            if (stats != null && incomingDamage > 0.1f && stats.currentMP < mpBlockCost)
             {
-                HunterStats.Instance.currentHP = Mathf.Max(1f, HunterStats.Instance.currentHP - reduced);
+                stats.currentMP = 0f;
+                _isGuarding = false;
+                if (rigAnimator != null) rigAnimator.isGuarding = false;
+                _attackCdTimer = Mathf.Max(_attackCdTimer, 0.65f);
+
+                float guardBreakDmg = Mathf.Max(1f, mitigatedIncoming * cfg.guardBreakDamageTakenRatio);
+                if (!stats.IsDebugInfiniteHealthActive)
+                {
+                    stats.currentHP = Mathf.Max(1f, stats.currentHP - guardBreakDmg);
+                }
+                FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.15f, $"GUARD BREAK -{guardBreakDmg:F0}", new Color(1f, 0.42f, 0.25f), 24);
+                return true;
+            }
+
+            if (stats != null && incomingDamage > 0.1f)
+            {
+                stats.currentMP = Mathf.Max(0f, stats.currentMP - mpBlockCost);
+            }
+
+            float blockRatio = bonuses.blockDamageTakenRatio > 0f ? bonuses.blockDamageTakenRatio : cfg.defaultBlockDamageTakenRatio;
+            float reduced = incomingDamage > 0.1f ? Mathf.Max(1f, mitigatedIncoming * blockRatio) : 0f;
+            if (stats != null && reduced > 0f)
+            {
+                if (!stats.IsDebugInfiniteHealthActive)
+                {
+                    stats.currentHP = Mathf.Max(1f, stats.currentHP - reduced);
+                }
                 if (bonuses.guardBlockRestoreMp > 0f)
                 {
-                    HunterStats.Instance.currentMP = Mathf.Min(HunterStats.Instance.maxMP, HunterStats.Instance.currentMP + bonuses.guardBlockRestoreMp);
+                    stats.currentMP = Mathf.Min(stats.maxMP, stats.currentMP + bonuses.guardBlockRestoreMp * cfg.globalPlayerSustainMultiplier);
                 }
                 if (bonuses.knightParryCounterWave)
                 {
-                    DealImmediateRadialWeaponHits(transform.position + Vector3.up * 0.9f, 3.5f, incomingDamage * 0.30f, false, WeaponType.Melee, new Color(1f, 0.68f, 0.25f));
+                    DealImmediateRadialWeaponHits(transform.position + Vector3.up * 0.9f, 3.4f, mitigatedIncoming * 0.20f, false, WeaponType.Melee, new Color(1f, 0.68f, 0.25f));
                 }
             }
-            FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.0f, $"BLOCK -{reduced:F0}", new Color(0.78f, 0.84f, 0.90f), 21);
+            if (reduced > 0f)
+            {
+                FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.0f, $"BLOCK -{reduced:F0}", new Color(0.78f, 0.84f, 0.90f), 21);
+            }
             return true;
         }
 
@@ -573,75 +630,85 @@ namespace SoloLeveling.Player
             if (_dashCdTimer > 0f) _dashCdTimer -= Time.deltaTime;
             if (kb.leftShiftKey.wasPressedThisFrame && _dashCdTimer <= 0f)
             {
-                if (_isBowAiming)
-                {
-                    ReleaseChargedBowShot();
-                }
-                _dashDirection = moveDir.sqrMagnitude > 0.01f ? moveDir : transform.forward;
-                _dashBrakingDustSpawned = false;
-                _archerRollTrailDustSpawned = false;
-                _attackLungeTimer = 0f;
+                var stats = HunterStats.Instance;
+                var cfg = stats != null ? stats.Balance : GameBalanceConfig.Instance;
+                float extraSnapCost = (_activeClass == HeroClassType.Archer && bonuses.archerRollInstantDraw) ? 1.5f : 0f;
+                float dashMpNeeded = stats != null ? stats.GetEffectiveMpCost(cfg.dashMpCost + extraSnapCost) : cfg.dashMpCost;
 
-                if (_activeClass == HeroClassType.Ninja)
+                if (stats != null && !stats.TrySpendMP(dashMpNeeded))
                 {
-                    // Shadow Smoke Teleport Dash:
-                    // 1) Instant smoke at origin + vanish
-                    // 2) Short beat -> blink forward + arrival smoke + emerge out of smoke
-                    _dashTimer = 0.34f;
-                    _dashCdTimer = Mathf.Max(0.35f, 0.90f - bonuses.dashCooldownReduction);
-                    _ninjaTeleportPending = true;
-                    _ninjaTeleportTimer = 0.12f;
-                    if (bonuses.ambushBuffDuration > 0f) _ninjaAmbushTimer = bonuses.ambushBuffDuration;
-                    if (bonuses.shadowDashRestoreMp > 0f && HunterStats.Instance != null)
-                    {
-                        HunterStats.Instance.currentMP = Mathf.Min(HunterStats.Instance.maxMP, HunterStats.Instance.currentMP + bonuses.shadowDashRestoreMp);
-                    }
-                    if (bonuses.ninjaDashReloadsAmmo)
-                    {
-                        if (_isShurikenReloading)
-                        {
-                            _isShurikenReloading = false;
-                            _shurikenReloadTimer = 0f;
-                            if (_activeFbxAnimator != null) _activeFbxAnimator.SetBool(HashIsReloading, false);
-                        }
-                        _shurikenAmmo = Mathf.Min(MaxShurikenAmmo, _shurikenAmmo + 4);
-                    }
-                    if (bonuses.hasShadowDashClone)
-                    {
-                        StartCoroutine(NinjaShadowCloneDetonateRoutine(transform.position));
-                    }
-                    CombatVFX.SpawnShadowSmokeBurst(transform.position, 44);
-                    SetNinjaBodyVisible(false);
-                    if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.03f, 0.08f);
-                    if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("shuriken", 0.10f);
-                }
-                else if (_activeClass == HeroClassType.Archer)
-                {
-                    // Acrobatic Evasive Roll Dash
-                    _dashTimer = 0.48f;
-                    _dashCdTimer = Mathf.Max(0.35f, 0.85f - bonuses.dashCooldownReduction);
-                    if (bonuses.rollBuffDuration > 0f) _archerRollBuffTimer = bonuses.rollBuffDuration;
-                    if (bonuses.archerRollInstantDraw) _archerInstantDrawReady = true;
-                    if (bonuses.archerGaleDecoyRoll && HunterStats.Instance != null)
-                    {
-                        CombatVFX.SpawnShockwaveRing(transform.position, new Color(0.55f, 1.0f, 0.65f), 5.8f, 0.25f);
-                        DealImmediateRadialWeaponHits(transform.position + Vector3.up * 0.8f, 3.6f, HunterStats.Instance.GetBowDamage() * 0.45f, false, WeaponType.Bow, new Color(0.62f, 1.0f, 0.68f));
-                    }
-                    CombatVFX.SpawnArcherRollDust(transform.position, _dashDirection, 0.72f);
-                    if (_activeFbxAnimator != null) _activeFbxAnimator.SetTrigger(HashDash);
-                    if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.025f, 0.08f);
-                    if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("bow", 0.10f);
+                    FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.1f, "LOW MP", new Color(0.65f, 0.82f, 0.92f), 20);
+                    if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
                 }
                 else
                 {
-                    // Vanguard Knight Armored Charge Dash
-                    _knightDashHitTargets.Clear();
-                    _dashTimer = dashDuration;
-                    _dashCdTimer = Mathf.Max(0.40f, dashCooldown - bonuses.dashCooldownReduction);
-                    CombatVFX.SpawnDashLaunchBurst(transform.position, _dashDirection);
-                    if (rigAnimator != null && rigAnimator.enabled) rigAnimator.TriggerDash(dashDuration);
-                    if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.035f, 0.10f);
-                    if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("swing", 0.14f);
+                    if (_isBowAiming)
+                    {
+                        ReleaseChargedBowShot();
+                    }
+                    _dashDirection = moveDir.sqrMagnitude > 0.01f ? moveDir : transform.forward;
+                    _dashBrakingDustSpawned = false;
+                    _archerRollTrailDustSpawned = false;
+                    _attackLungeTimer = 0f;
+
+                    float dashCdr = stats != null ? stats.GetEffectiveCooldownReduction(bonuses.dashCooldownReductionPct) : 0f;
+
+                    if (_activeClass == HeroClassType.Ninja)
+                    {
+                        _dashTimer = 0.34f;
+                        _dashCdTimer = Mathf.Max(0.75f, (cfg.ninjaDashCooldown + bonuses.dashFlatCooldownPenalty) * (1f - dashCdr));
+                        _ninjaTeleportPending = true;
+                        _ninjaTeleportTimer = 0.12f;
+                        if (bonuses.ambushBuffDuration > 0f) _ninjaAmbushTimer = bonuses.ambushBuffDuration;
+                        if (bonuses.shadowDashRestoreMp > 0f && stats != null)
+                        {
+                            stats.currentMP = Mathf.Min(stats.maxMP, stats.currentMP + bonuses.shadowDashRestoreMp * cfg.globalPlayerSustainMultiplier);
+                        }
+                        if (bonuses.ninjaDashReloadsAmmo)
+                        {
+                            if (_isShurikenReloading)
+                            {
+                                _isShurikenReloading = false;
+                                _shurikenReloadTimer = 0f;
+                                if (_activeFbxAnimator != null) _activeFbxAnimator.SetBool(HashIsReloading, false);
+                            }
+                            _shurikenAmmo = Mathf.Min(MaxShurikenAmmo, _shurikenAmmo + 2);
+                        }
+                        if (bonuses.hasShadowDashClone)
+                        {
+                            StartCoroutine(NinjaShadowCloneDetonateRoutine(transform.position));
+                        }
+                        CombatVFX.SpawnShadowSmokeBurst(transform.position, 44);
+                        SetNinjaBodyVisible(false);
+                        if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.03f, 0.08f);
+                        if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("shuriken", 0.10f);
+                    }
+                    else if (_activeClass == HeroClassType.Archer)
+                    {
+                        _dashTimer = 0.48f;
+                        _dashCdTimer = Mathf.Max(0.72f, cfg.archerDashCooldown * (1f - dashCdr));
+                        if (bonuses.rollBuffDuration > 0f) _archerRollBuffTimer = bonuses.rollBuffDuration;
+                        if (bonuses.archerRollInstantDraw) _archerInstantDrawReady = true;
+                        if (bonuses.archerGaleDecoyRoll && stats != null)
+                        {
+                            CombatVFX.SpawnShockwaveRing(transform.position, new Color(0.55f, 1.0f, 0.65f), 5.2f, 0.25f);
+                            DealImmediateRadialWeaponHits(transform.position + Vector3.up * 0.8f, 3.4f, stats.GetBowDamage() * 0.35f, false, WeaponType.Bow, new Color(0.62f, 1.0f, 0.68f));
+                        }
+                        CombatVFX.SpawnArcherRollDust(transform.position, _dashDirection, 0.72f);
+                        if (_activeFbxAnimator != null) _activeFbxAnimator.SetTrigger(HashDash);
+                        if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.025f, 0.08f);
+                        if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("bow", 0.10f);
+                    }
+                    else
+                    {
+                        _knightDashHitTargets.Clear();
+                        _dashTimer = dashDuration;
+                        _dashCdTimer = Mathf.Max(0.80f, cfg.knightDashCooldown * (1f - dashCdr));
+                        CombatVFX.SpawnDashLaunchBurst(transform.position, _dashDirection);
+                        if (rigAnimator != null && rigAnimator.enabled) rigAnimator.TriggerDash(dashDuration);
+                        if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.035f, 0.10f);
+                        if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("swing", 0.14f);
+                    }
                 }
             }
 
@@ -666,7 +733,7 @@ namespace SoloLeveling.Player
                             }
                             if (bonuses.ninjaDashRazorNova && HunterStats.Instance != null)
                             {
-                                SpawnNinjaRazorNova(3, HunterStats.Instance.GetShurikenDamage() * 0.70f);
+                                SpawnNinjaRazorNova(3, HunterStats.Instance.GetShurikenDamage() * 0.50f);
                             }
                             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.045f, 0.10f);
                         }
@@ -727,13 +794,13 @@ namespace SoloLeveling.Player
                             var target = bashHits[bh].GetComponentInParent<IDamageable>();
                             if (target == null || !_knightDashHitTargets.Add(target)) continue;
 
-                            float bashDmg = HunterStats.Instance.GetMeleeDamage() * 0.90f;
+                            float bashDmg = HunterStats.Instance.GetMeleeDamage() * 0.70f;
                             Vector3 pt = bashHits[bh].ClosestPoint(transform.position + Vector3.up * 1.0f);
                             target.TakeHit(bashDmg, false, pt, WeaponType.Melee);
                             HunterStats.Instance.ActivateBulwarkMitigation(2.5f);
                             if (bonuses.knightBloodlustDash && HunterStats.Instance.IsLowHpFrenzyActive)
                             {
-                                HunterStats.Instance.currentHP = Mathf.Min(HunterStats.Instance.maxHP, HunterStats.Instance.currentHP + 5f);
+                                HunterStats.Instance.currentHP = Mathf.Min(HunterStats.Instance.maxHP, HunterStats.Instance.currentHP + 3.5f * HunterStats.Instance.Balance.globalPlayerSustainMultiplier);
                             }
                             CombatVFX.SpawnHitSparks(pt, new Color(1.0f, 0.80f, 0.34f), 9);
                             if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("hit", 0.06f);
@@ -849,17 +916,16 @@ namespace SoloLeveling.Player
 
             var stats = HunterStats.Instance;
             var bonuses = stats.SkillBonuses;
-            float equipAtkSpd = Mathf.Max(0.7f, stats.EquipBonuses.attackSpeedMult);
-            float frenzySpeedBonus = stats.IsLowHpFrenzyActive ? bonuses.lowHpSpeedBonus : 0f;
-            float agiBonus = Mathf.Min((stats.EffectiveAgility - 1) * 0.005f, 0.16f);
+            float equipAtkSpd = stats.GetEffectiveAttackSpeedMultiplier();
+            float agiBonus = Mathf.Min((stats.EffectiveAgility - 1) * 0.004f, 0.12f);
 
-            float chargeMult = Mathf.Max(1f, bonuses.bowChargeSpeedMult + frenzySpeedBonus) * equipAtkSpd;
-            if (_archerInstantDrawReady && bonuses.archerRollInstantDraw) chargeMult *= 2.0f;
-            float fullChargeDur = 0.85f / chargeMult;
+            float chargeMult = Mathf.Max(0.75f, bonuses.bowChargeSpeedMult) * equipAtkSpd;
+            if (_archerInstantDrawReady && bonuses.archerRollInstantDraw) chargeMult *= 1.38f;
+            float fullChargeDur = 0.85f / Mathf.Min(1.85f, chargeMult);
 
-            float chargeT = Mathf.Clamp01((_bowChargeTime - 0.12f) / Mathf.Max(0.18f, fullChargeDur - 0.12f));
-            float maxMult = 1.55f + bonuses.bowFullChargeBonusMult;
-            float dmgMult = Mathf.Lerp(0.85f, maxMult, chargeT);
+            float chargeT = Mathf.Clamp01((_bowChargeTime - 0.12f) / Mathf.Max(0.22f, fullChargeDur - 0.12f));
+            float maxMult = 1.45f + bonuses.bowFullChargeBonusMult;
+            float dmgMult = Mathf.Lerp(0.82f, maxMult, chargeT);
             float arrowSpeed = Mathf.Lerp(32f, 52f, chargeT) * Mathf.Max(1f, bonuses.bowVelocityMult);
 
             _isBowAiming = false;
@@ -872,9 +938,10 @@ namespace SoloLeveling.Player
             if (blightedShot)
             {
                 dmgMult *= (1f + bonuses.blightedFullChargeBonus);
-                if (bonuses.blightedFullChargeHpCost > 0f && stats.currentHP > 10f)
+                if (bonuses.blightedFullChargeHpCostPct > 0f && stats.currentHP > stats.maxHP * 0.15f)
                 {
-                    stats.currentHP = Mathf.Max(1f, stats.currentHP - bonuses.blightedFullChargeHpCost);
+                    float drain = Mathf.Max(1f, stats.maxHP * bonuses.blightedFullChargeHpCostPct);
+                    stats.currentHP = Mathf.Max(1f, stats.currentHP - drain);
                 }
             }
 
@@ -882,7 +949,7 @@ namespace SoloLeveling.Player
             _bowShotCounter++;
             bool markOnHit = (_bowShotCounter % 3 == 0);
 
-            _attackCdTimer = Mathf.Max(0.14f, ((0.34f - agiBonus * 0.5f) * (1f - bonuses.bowRecoveryReduction)) / equipAtkSpd);
+            _attackCdTimer = Mathf.Max(0.20f, ((0.36f - agiBonus * 0.5f) * (1f - bonuses.bowRecoveryReduction)) / equipAtkSpd);
             PerformRangedAttack(WeaponType.Bow, 1, 0f, dmgMult, arrowSpeed, triggerAttackAnim: false, darkTrail: blightedShot, yawSpreadOffset: 0f, pierceCount: pierceCount, markOnHit: markOnHit);
 
             if (_bowShotCounter % 3 == 0)
@@ -893,7 +960,7 @@ namespace SoloLeveling.Player
                 }
                 if (bonuses.hasShadowEchoArrows)
                 {
-                    PerformRangedAttack(WeaponType.Bow, 2, 7.5f, dmgMult * 0.45f, arrowSpeed * 1.05f, triggerAttackAnim: false, darkTrail: true);
+                    PerformRangedAttack(WeaponType.Bow, 2, 7.5f, dmgMult * 0.32f, arrowSpeed * 1.05f, triggerAttackAnim: false, darkTrail: true);
                 }
             }
         }
@@ -924,7 +991,8 @@ namespace SoloLeveling.Player
                     HunterStats.Instance.NotifySystem("Skill [Q] Locked! Unlock 'Skyfall Volley [Q]' in Skill Tree [Tab].");
                     return;
                 }
-                if (HunterStats.Instance.TrySpendMP(HunterStats.Instance.GetEffectiveMpCost(7f)))
+                float qMpCost = HunterStats.Instance.GetEffectiveMpCost(HunterStats.Instance.Balance.skillQBaseMpCost);
+                if (HunterStats.Instance.TrySpendMP(qMpCost))
                 {
                     CancelBowAim();
                     _skillQCdTimer = ActiveSkillQCooldown;
@@ -936,7 +1004,8 @@ namespace SoloLeveling.Player
 
             if (kb != null && kb.rKey.wasPressedThisFrame && _skillRCdTimer <= 0f)
             {
-                if (HunterStats.Instance.TrySpendMP(HunterStats.Instance.GetEffectiveMpCost(12f)))
+                float rMpCost = HunterStats.Instance.GetEffectiveMpCost(HunterStats.Instance.Balance.skillRBaseMpCost);
+                if (HunterStats.Instance.TrySpendMP(rMpCost))
                 {
                     CancelBowAim();
                     _skillRCdTimer = ActiveSkillRCooldown;
@@ -947,8 +1016,8 @@ namespace SoloLeveling.Player
             }
 
             WeaponType w = HunterStats.Instance.activeWeapon;
-            float agiBonus = Mathf.Min((HunterStats.Instance.EffectiveAgility - 1) * 0.005f, 0.16f);
-            float equipAtkSpd = Mathf.Max(0.7f, HunterStats.Instance.EquipBonuses.attackSpeedMult);
+            float agiBonus = Mathf.Min((HunterStats.Instance.EffectiveAgility - 1) * 0.004f, 0.12f);
+            float equipAtkSpd = HunterStats.Instance.GetEffectiveAttackSpeedMultiplier();
 
             // Hold-to-aim & release-to-shoot for Bow (hold LMB as long as desired, fire on release)
             if (w == WeaponType.Bow)
@@ -970,9 +1039,9 @@ namespace SoloLeveling.Player
 
                 if (_isBowAiming)
                 {
-                    float chargeMult = Mathf.Max(1f, bonuses.bowChargeSpeedMult + frenzySpeedBonus) * equipAtkSpd;
-                    if (_archerInstantDrawReady && bonuses.archerRollInstantDraw) chargeMult *= 2.0f;
-                    float fullChargeDur = 0.85f / chargeMult;
+                    float chargeMult = Mathf.Max(0.75f, bonuses.bowChargeSpeedMult) * equipAtkSpd;
+                    if (_archerInstantDrawReady && bonuses.archerRollInstantDraw) chargeMult *= 1.38f;
+                    float fullChargeDur = 0.85f / Mathf.Min(1.85f, chargeMult);
                     if (holdingLmb)
                     {
                         _bowChargeTime += Time.deltaTime;
@@ -1023,8 +1092,8 @@ namespace SoloLeveling.Player
                 {
                     case WeaponType.Melee:
                         bool isFinisher = (_comboStep == 2);
-                        float meleeRecMult = Mathf.Max(0.45f, 1f - bonuses.meleeRecoveryReduction - frenzySpeedBonus);
-                        _attackCdTimer = Mathf.Max(0.18f, (((isFinisher ? 0.88f : 0.52f) - agiBonus) * meleeRecMult) / equipAtkSpd);
+                        float meleeRecMult = Mathf.Max(0.62f, 1f - bonuses.meleeRecoveryReduction);
+                        _attackCdTimer = Mathf.Max(0.26f, (((isFinisher ? 0.92f : 0.56f) - agiBonus * 0.5f) * meleeRecMult) / equipAtkSpd);
                         PerformMeleeAttack();
                         break;
 
@@ -1032,27 +1101,28 @@ namespace SoloLeveling.Player
                         if (_isShurikenReloading) break;
                         bool isLastStar = bonuses.ninjaLastStarFinale && _shurikenAmmo == 1;
                         _shurikenAmmo = Mathf.Max(0, _shurikenAmmo - 1);
-                        float starRecMult = Mathf.Max(0.45f, 1f - bonuses.shurikenFireRateReduction - frenzySpeedBonus);
-                        _attackCdTimer = Mathf.Max(0.14f, ((0.32f - agiBonus * 0.30f) * starRecMult) / equipAtkSpd);
-                        float clipMult = _ninjaSacrificeClipBuff ? 1.18f : 1f;
+                        float starRecMult = Mathf.Max(0.65f, 1f - bonuses.shurikenFireRateReduction);
+                        _attackCdTimer = Mathf.Max(0.20f, ((0.33f - agiBonus * 0.25f) * starRecMult) / equipAtkSpd);
+                        float clipMult = _ninjaSacrificeClipBuff ? 1.14f : 1f;
                         if (isLastStar)
                         {
-                            PerformRangedAttack(WeaponType.Shuriken, 1, 0f, 1.65f * clipMult, darkTrail: _ninjaSacrificeClipBuff, forceCrit: true);
+                            PerformRangedAttack(WeaponType.Shuriken, 1, 0f, 1.25f * clipMult, darkTrail: _ninjaSacrificeClipBuff, forceCrit: true);
                         }
                         else
                         {
                             bool twinThrow = bonuses.twinStarChance > 0f && Random.value < bonuses.twinStarChance;
                             if (twinThrow)
-                                PerformRangedAttack(WeaponType.Shuriken, 2, 4.5f, 0.825f * clipMult, darkTrail: _ninjaSacrificeClipBuff);
+                                PerformRangedAttack(WeaponType.Shuriken, 2, 4.5f, 0.775f * clipMult, darkTrail: _ninjaSacrificeClipBuff);
                             else
                                 PerformRangedAttack(WeaponType.Shuriken, 1, 0f, 1f * clipMult, darkTrail: _ninjaSacrificeClipBuff);
                         }
                         if (_shurikenAmmo <= 0)
                         {
                             _ninjaSacrificeClipBuff = false;
-                            if (bonuses.ninjaCrimsonSacrificeClip && HunterStats.Instance.currentHP > 12f)
+                            if (bonuses.ninjaCrimsonSacrificeClip && HunterStats.Instance.currentHP > HunterStats.Instance.maxHP * 0.20f)
                             {
-                                HunterStats.Instance.currentHP = Mathf.Max(1f, HunterStats.Instance.currentHP - 2f);
+                                float drain = Mathf.Max(1f, HunterStats.Instance.maxHP * 0.05f);
+                                HunterStats.Instance.currentHP = Mathf.Max(1f, HunterStats.Instance.currentHP - drain);
                                 _ninjaSacrificeClipBuff = true;
                                 FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.0f, "BLOOD CLIP", new Color(0.95f, 0.28f, 0.40f), 19);
                             }
@@ -1113,13 +1183,16 @@ namespace SoloLeveling.Player
             Collider[] hits = Physics.OverlapSphere(origin, 2.3f * reachMult);
             bool abyssalFinisher = (step == 2 && bonuses.abyssalFinisherBonus > 0f);
             float comboMult = step == 2
-                ? (1.38f + bonuses.meleeFinisherBonusMult) * (abyssalFinisher ? (1f + bonuses.abyssalFinisherBonus) : 1f)
-                : (step == 1 ? 1.10f : 1.0f);
+                ? (1.28f + bonuses.meleeFinisherBonusMult) * (abyssalFinisher ? (1f + bonuses.abyssalFinisherBonus) : 1f)
+                : (step == 1 ? 1.08f : 1.0f);
 
             if (abyssalFinisher)
             {
-                if (bonuses.abyssalFinisherHpCost > 0f && stats.currentHP > 10f)
-                    stats.currentHP = Mathf.Max(1f, stats.currentHP - bonuses.abyssalFinisherHpCost);
+                if (bonuses.abyssalFinisherHpCostPct > 0f && stats.currentHP > stats.maxHP * 0.15f)
+                {
+                    float drain = Mathf.Max(1f, stats.maxHP * bonuses.abyssalFinisherHpCostPct);
+                    stats.currentHP = Mathf.Max(1f, stats.currentHP - drain);
+                }
                 CombatVFX.SpawnShockwaveRing(origin, new Color(0.58f, 0.22f, 0.90f), 3.4f, 0.24f);
             }
 
@@ -1162,7 +1235,7 @@ namespace SoloLeveling.Player
                 _meleeHitCounter++;
                 if (bonuses.hasShadowMeleePulse && _meleeHitCounter % 4 == 0)
                 {
-                    StartCoroutine(KnightShadowPulseSingleRoutine(stats.GetMeleeDamage() * 0.45f, 3.8f));
+                    StartCoroutine(KnightShadowPulseSingleRoutine(stats.GetMeleeDamage() * 0.35f, 3.6f));
                 }
 
                 if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play(anyCrit ? "crit" : "hit");
@@ -1233,10 +1306,11 @@ namespace SoloLeveling.Player
                 float angleOffset = (count == 1 ? 0f : Mathf.Lerp(-spreadAngleDeg, spreadAngleDeg, (float)i / (count - 1))) + yawSpreadOffset;
                 Vector3 dir = Quaternion.AngleAxis(angleOffset, Vector3.up) * baseDir;
 
-                float critChance = stats.GetCritChance() + (ambushActive ? bonuses.ambushBonusCrit : 0f) + (rollCritActive ? bonuses.rollBuffCrit : 0f);
+                float rawCrit = stats.GetCritChance() + (ambushActive ? bonuses.ambushBonusCrit : 0f) + (rollCritActive ? bonuses.rollBuffCrit : 0f);
+                float critChance = GameBalanceConfig.ApplySoftCap(rawCrit, stats.Balance.critChanceSoftCap, stats.Balance.critChanceHardCap);
                 bool crit = forceCrit || Random.value < Mathf.Clamp01(critChance);
                 float baseDmg = wType == WeaponType.Bow ? stats.GetBowDamage() : stats.GetShurikenDamage();
-                float ambushMult = ambushActive ? (1f + bonuses.ambushBonusDamageMult) : 1f;
+                float ambushMult = ambushActive ? Mathf.Min(1f + bonuses.ambushBonusDamageMult, stats.Balance.maxSituationalDamageMultiplier) : 1f;
                 float dmg = baseDmg * dmgMultiplier * ambushMult * (crit ? stats.GetCritMultiplier() : 1f);
 
                 if (wType == WeaponType.Bow)
@@ -1299,7 +1373,7 @@ namespace SoloLeveling.Player
             {
                 var bonuses = stats.SkillBonuses;
                 int fanCount = 5 + bonuses.ninjaFanExtraStars;
-                float fanMult = 1.25f * (1f + bonuses.skillQDamageBonus);
+                float fanMult = 0.58f * (1f + bonuses.skillQDamageBonus);
                 PerformRangedAttack(WeaponType.Shuriken, fanCount, fanCount > 5 ? 21f : 16f, fanMult);
             }
         }
@@ -1342,8 +1416,8 @@ namespace SoloLeveling.Player
                             }
                         }
 
-                        bool crit = Random.value < (stats.GetCritChance() + 0.12f);
-                        float dmg = stats.GetMeleeDamage() * 0.72f * (1f + bonuses.skillQDamageBonus) * (crit ? stats.GetCritMultiplier() : 1f);
+                        bool crit = Random.value < stats.GetCritChance();
+                        float dmg = stats.GetMeleeDamage() * 0.62f * (1f + bonuses.skillQDamageBonus) * (crit ? stats.GetCritMultiplier() : 1f);
                         var debuff = EnemyStatusDebuff.Find(dmgTarget);
                         if (debuff != null) dmg *= debuff.GetIncomingDamageMultiplier(WeaponType.Melee);
                         Vector3 pt = col.ClosestPoint(transform.position + Vector3.up * 1.0f);
@@ -1376,7 +1450,7 @@ namespace SoloLeveling.Player
 
             if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("bow", 0.04f);
             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.06f, 0.12f);
-            if (bonuses.archerCelestialHoming) SpawnCelestialHomingArrows(3, stats.GetBowDamage() * 0.80f);
+            if (bonuses.archerCelestialHoming) SpawnCelestialHomingArrows(2, stats.GetBowDamage() * 0.65f);
 
             // Launch 6 visible skyward volley arrows shooting upward from the raised bow
             Vector3 skyLaunchPos = transform.position + Vector3.up * 2.15f;
@@ -1499,8 +1573,8 @@ namespace SoloLeveling.Player
                 if (dmgTarget == null || !hitTargets.Add(dmgTarget)) continue;
 
                 hitAny = true;
-                bool crit = Random.value < (stats.GetCritChance() + 0.10f);
-                float dmg = stats.GetBowDamage() * 1.15f * (1f + stats.SkillBonuses.skillQDamageBonus) * (crit ? stats.GetCritMultiplier() : 1f);
+                bool crit = Random.value < stats.GetCritChance();
+                float dmg = stats.GetBowDamage() * 0.85f * (1f + stats.SkillBonuses.skillQDamageBonus) * (crit ? stats.GetCritMultiplier() : 1f);
                 var debuff = EnemyStatusDebuff.Find(dmgTarget);
                 if (debuff != null) dmg *= debuff.GetIncomingDamageMultiplier(WeaponType.Bow);
                 Vector3 pt = col.ClosestPoint(center + Vector3.up * 1.0f);
@@ -1519,21 +1593,23 @@ namespace SoloLeveling.Player
         private void PerformShockwaveR()
         {
             var stats = HunterStats.Instance;
+            var cfg = stats.Balance;
             var bonuses = stats.SkillBonuses;
             if (rigAnimator != null) rigAnimator.TriggerAttack(2, stats.activeWeapon, 0.50f);
             if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("crit", 0.02f);
             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.14f, 0.20f);
 
-            float hitRadius = 5.5f + bonuses.skillRRadiusBonus;
+            float hitRadius = 5.2f + bonuses.skillRRadiusBonus;
             CombatVFX.SpawnShockwaveRing(transform.position, new Color(0.85f, 0.76f, 0.52f), hitRadius * 1.64f, 0.40f);
-
-            stats.currentHP = Mathf.Min(stats.maxHP, stats.currentHP + stats.maxHP * 0.15f);
 
             Collider[] hits = Physics.OverlapSphere(transform.position, hitRadius);
             float baseStatDmg = stats.activeWeapon == WeaponType.Bow
                 ? stats.GetBowDamage()
                 : (stats.activeWeapon == WeaponType.Shuriken ? stats.GetShurikenDamage() : stats.GetMeleeDamage());
-            float rawPower = (baseStatDmg + stats.EffectiveIntelligence * 1.8f) * 2.1f * (1f + bonuses.skillRDamageBonus);
+            float rawBase = (baseStatDmg + stats.EffectiveIntelligence * cfg.skillRIntelligenceScale)
+                          * cfg.skillRBaseDamageMult
+                          * (1f + bonuses.skillRDamageBonus);
+
             var hitTargets = new System.Collections.Generic.HashSet<IDamageable>();
             foreach (var col in hits)
             {
@@ -1541,19 +1617,21 @@ namespace SoloLeveling.Player
                 var dmgTarget = col.GetComponentInParent<IDamageable>();
                 if (dmgTarget != null && hitTargets.Add(dmgTarget))
                 {
+                    bool crit = Random.value < stats.GetCritChance();
+                    float hitDmg = rawBase * (crit ? stats.GetCritMultiplier() : 1f);
                     Vector3 pt = col.ClosestPoint(transform.position);
-                    dmgTarget.TakeHit(rawPower, true, pt, stats.activeWeapon);
+                    dmgTarget.TakeHit(hitDmg, crit, pt, stats.activeWeapon);
                     if (stats.activeWeapon == WeaponType.Melee && bonuses.knightSunderArmor)
                         EnemyStatusDebuff.GetOrAdd(dmgTarget)?.ApplySunder();
                     else if (stats.activeWeapon == WeaponType.Shuriken && bonuses.ninjaVenomBleedRatio > 0f)
-                        EnemyStatusDebuff.GetOrAdd(dmgTarget)?.ApplyVenom(dmgTarget, rawPower * bonuses.ninjaVenomBleedRatio, 3.0f);
-                    CombatVFX.SpawnHitSparks(pt, new Color(1f, 0.82f, 0.35f), 10);
+                        EnemyStatusDebuff.GetOrAdd(dmgTarget)?.ApplyVenom(dmgTarget, hitDmg * bonuses.ninjaVenomBleedRatio, 3.0f);
+                    CombatVFX.SpawnHitSparks(pt, new Color(1f, 0.82f, 0.35f), crit ? 11 : 7);
                 }
             }
 
             if (stats.activeWeapon == WeaponType.Bow && bonuses.archerCelestialHoming)
             {
-                SpawnCelestialHomingArrows(3, stats.GetBowDamage() * 0.85f);
+                SpawnCelestialHomingArrows(2, stats.GetBowDamage() * 0.70f);
             }
         }
 
@@ -1709,10 +1787,10 @@ namespace SoloLeveling.Player
             var bonuses = stats.SkillBonuses;
             if (bonuses.ninjaCloneVenomAndMp)
             {
-                stats.currentMP = Mathf.Min(stats.maxMP, stats.currentMP + 5f);
+                stats.currentMP = Mathf.Min(stats.maxMP, stats.currentMP + 3f * stats.Balance.globalPlayerSustainMultiplier);
             }
 
-            float dmg = stats.GetShurikenDamage() * 1.15f;
+            float dmg = stats.GetShurikenDamage() * 0.85f;
             stats.IsDarkSkillContext = true;
             try
             {

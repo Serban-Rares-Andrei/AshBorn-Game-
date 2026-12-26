@@ -30,15 +30,16 @@ namespace SoloLeveling.World
     [RequireComponent(typeof(BoarHealthAndXP))]
     public class WitchMiniBossEnemy : MonoBehaviour
     {
-        [Header("Mini-Boss Identity & Balanced Scaling (Tough, Slightly Easier Than Boss 1)")]
+        [Header("Mini-Boss Identity & Centralized Balance Scaling")]
         public string bossTitle = "Morwenna, Vrăjitoarea Cabanei";
         public string bossRank = "[LV.5 · MINI-BOSS CABANĂ]";
-        public float bossMaxHealth = 460f;      // Tougher than Lv.5 Alphas (238 HP), slightly easier than Boss 1 (580 HP)
-        public float greenMagicDamage = 16.5f;  // Punishing ranged magic, below Boss 1's 28 maul slam
-        public float flyingHatDamage = 13.5f;   // Dual-threat pressure in Phase 2 (<= 50% HP)
+        public int resolvedWitchLevel = 5;
+        public float bossMaxHealth = 460f;
+        public float greenMagicDamage = 16.5f;
+        public float flyingHatDamage = 13.5f;
         public float meleeWandDamage = 15.0f;
-        public int bossXpReward = 480;
-        public long bossEssenceReward = 220;
+        public int bossXpReward = 165;
+        public long bossEssenceReward = 65;
         public float nameplateHeight = 2.65f;
         public float hudVisibleDistance = 40f;
 
@@ -173,26 +174,31 @@ namespace SoloLeveling.World
 
         private void ConfigureHealthComponent()
         {
+            var cfg = GameBalanceConfig.Instance;
             int worldTier = HunterStats.Instance != null ? Mathf.Max(1, HunterStats.Instance.worldTier) : 1;
-            float tierMult = Mathf.Pow(1.8f, worldTier - 1);
-            float scaledHp = bossMaxHealth * tierMult;
+            resolvedWitchLevel = cfg.ResolveWorldScaledEnemyLevel(5, worldTier);
+            bossRank = $"[LV.{resolvedWitchLevel} · MINI-BOSS CABANĂ]";
 
-            if (worldTier > 1)
-            {
-                greenMagicDamage *= tierMult;
-                flyingHatDamage *= tierMult;
-                meleeWandDamage *= tierMult;
-            }
+            bossMaxHealth = cfg.GetEnemyMaxHp(resolvedWitchLevel, EnemyRankCategory.MiniBoss);
+            meleeWandDamage = cfg.GetEnemyBaseDamage(resolvedWitchLevel, EnemyRankCategory.MiniBoss, isHeavyAttack: false);
+            greenMagicDamage = cfg.GetEnemyBaseDamage(resolvedWitchLevel, EnemyRankCategory.MiniBoss, isHeavyAttack: true) * 0.88f;
+            flyingHatDamage = meleeWandDamage * 0.90f;
+            bossXpReward = cfg.GetEnemyXpReward(resolvedWitchLevel, EnemyRankCategory.MiniBoss);
+            bossEssenceReward = cfg.GetEnemyEssenceReward(resolvedWitchLevel, EnemyRankCategory.MiniBoss);
 
             _health.isBoss = true;
+            _health.enemyLevel = resolvedWitchLevel;
+            _health.enemyArmor = cfg.GetEnemyArmor(resolvedWitchLevel, EnemyRankCategory.MiniBoss);
+            _health.rankCategory = EnemyRankCategory.MiniBoss;
+            _health.bossUniqueKey = "witch_morwenna";
             _health.boarDisplayName = bossTitle;
             _health.rankLabel = bossRank;
-            _health.maxHealth = scaledHp;
-            _health.currentHealth = scaledHp;
+            _health.maxHealth = bossMaxHealth;
+            _health.currentHealth = bossMaxHealth;
             _health.stage1WoundThreshold = stage1Threshold;
             _health.stage2WoundThreshold = stage2HatUnlockThreshold;
-            _health.totalXpReward = Mathf.RoundToInt(bossXpReward * tierMult);
-            _health.essenceReward = (long)(bossEssenceReward * tierMult);
+            _health.totalXpReward = bossXpReward;
+            _health.essenceReward = bossEssenceReward;
             _health.xpOrbCount = 24;
             _health.burstRadius = 2.15f;
             _health.dissolveDelay = 2.10f;
@@ -276,6 +282,18 @@ namespace SoloLeveling.World
                 _activeRoutine = null;
             }
             _isExecutingAction = false;
+
+            if (snapToWorldHeightField)
+                SnapToTerrain();
+
+            if (_animator != null)
+            {
+                _animator.ResetTrigger(HashCastGreenMagic);
+                _animator.ResetTrigger(HashThrowHat);
+                _animator.ResetTrigger(HashCommandHat);
+                _animator.ResetTrigger(HashMeleeSlash);
+                _animator.ResetTrigger(HashAppearFromSmoke);
+            }
 
             if (_activeFlyingHat != null)
                 _activeFlyingHat.TriggerSharedDeath();
@@ -556,7 +574,8 @@ namespace SoloLeveling.World
                     transform,
                     greenMagicDamage,
                     speed: boltSpeed,
-                    homingStrength: boltCount == 1 ? 2.6f : 1.75f);
+                    homingStrength: boltCount == 1 ? 2.6f : 1.75f,
+                    attackerLevel: resolvedWitchLevel);
             }
 
             CombatVFX.SpawnHitSparks(origin, emerald, 12);
@@ -691,7 +710,7 @@ namespace SoloLeveling.World
             // Fires a synchronized emerald magic bolt from her wand as the Hat dives!
             Vector3 origin = GetWandTipWorldPos();
             Vector3 aim = _player != null ? (_player.position + Vector3.up * 1.05f) : (origin + transform.forward * 8f);
-            WitchGreenMagicOrb.Spawn(origin, (aim - origin).normalized, _player, transform, greenMagicDamage * 0.9f, 16.0f, 2.1f);
+            WitchGreenMagicOrb.Spawn(origin, (aim - origin).normalized, _player, transform, greenMagicDamage * 0.9f, 16.0f, 2.1f, resolvedWitchLevel);
 
             yield return new WaitForSeconds(0.52f);
             _isExecutingAction = false;
@@ -726,7 +745,7 @@ namespace SoloLeveling.World
                 new Vector2(transform.position.x, transform.position.z),
                 new Vector2(_player.position.x, _player.position.z)) <= meleeRange + 0.55f)
             {
-                HunterStats.Instance?.TakeDamage(meleeWandDamage);
+                HunterStats.Instance?.TakeDamage(meleeWandDamage, resolvedWitchLevel);
                 CombatVFX.SpawnHitSparks(_player.position + Vector3.up * 1.0f, emerald, 10);
             }
 

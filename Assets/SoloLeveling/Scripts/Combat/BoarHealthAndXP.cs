@@ -15,9 +15,14 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     public static BoarHealthAndXP ActiveBoarBoss { get; private set; }
     public static float LastDamagedTime { get; private set; }
 
-    [Header("Health & Wound Thresholds")]
+    [Header("Health, Armor & Rank Metadata")]
     public bool isBoss;
-    public float maxHealth = 100f;
+    public int enemyLevel = 1;
+    public float enemyArmor = 0f;
+    public EnemyRankCategory rankCategory = EnemyRankCategory.Normal;
+    public string bossUniqueKey = "";
+
+    public float maxHealth = 105f;
     public float currentHealth;
     [Range(0f, 1f)] public float stage1WoundThreshold = 0.70f;
     [Range(0f, 1f)] public float stage2WoundThreshold = 0.35f;
@@ -25,7 +30,7 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     [Header("HUD & Solo Leveling Metadata")]
     public string boarDisplayName = "Dreadfang Boar";
     public string rankLabel = "[E-RANK]";
-    public long essenceReward = 25;
+    public long essenceReward = 8;
 
     [Header("Mesh References (auto-detected if left empty)")]
     public GameObject woundsStage1;
@@ -35,8 +40,8 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
 
     [Header("Blue XP Orbs Settings")]
     public Transform playerTarget;
-    public int totalXpReward = 50;
-    public int xpOrbCount = 12;
+    public int totalXpReward = 20;
+    public int xpOrbCount = 10;
     public float dissolveDelay = 1.05f;
     public float burstRadius = 1.15f;
     public float hoverTime = 0.28f;
@@ -58,7 +63,12 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     private void Awake()
     {
         currentHealth = maxHealth;
-        if (isBoss) ActiveBoarBoss = this;
+        if (isBoss)
+        {
+            ActiveBoarBoss = this;
+            if (rankCategory < EnemyRankCategory.MiniBoss)
+                rankCategory = EnemyRankCategory.Boss;
+        }
 
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (woundsStage1 == null) woundsStage1 = FindChildByName(transform, "Boar_Wounds_Stage1");
@@ -101,32 +111,44 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     }
 
     /// <summary>
-    /// Integrare directă cu sistemul de combat existent (HunterController Melee/Skills + Projectile Bow/Shuriken).
+    /// Integrare directă cu sistemul de combat: aplică modificatorii situaționali plafonați, Lifesteal (50% vs Boss)
+    /// și reducerea hiperbolică de armură a inamicului (cu Sunder / Hawkeye armor shred).
     /// </summary>
     public void TakeHit(float damage, bool isCrit, Vector3 hitPoint, WeaponType weapon)
     {
-        if (_isDead) return;
+        if (_isDead || damage <= 0f) return;
 
+        bool bossTarget = isBoss || rankCategory >= EnemyRankCategory.MiniBoss;
         if (HunterStats.Instance != null)
         {
             float hpRatio = maxHealth > 0f ? currentHealth / maxHealth : 1f;
-            damage = HunterStats.Instance.ProcessDarkRootOutgoingHit(damage, hpRatio, isCrit, weapon, out _);
+            damage = HunterStats.Instance.ProcessDarkRootOutgoingHit(damage, hpRatio, isCrit, weapon, bossTarget, out _);
         }
 
-        if (damage > 0f && !EnemyStatusDebuff.IsStatusTickContext)
+        float armorPen = 0f;
+        var debuff = EnemyStatusDebuff.Find(this);
+        if (debuff != null)
+        {
+            armorPen = debuff.GetArmorPenetrationFraction();
+        }
+
+        float enemyDr = GameBalanceConfig.Instance.GetEnemyArmorDamageReduction(enemyArmor, Mathf.Max(1, enemyLevel), armorPen);
+        float finalDamage = Mathf.Max(0.5f, damage * (1f - enemyDr));
+
+        if (!EnemyStatusDebuff.IsStatusTickContext)
             _lastProvokedTime = Time.time;
 
         LastDamagedBoar = this;
         LastDamagedTime = Time.unscaledTime;
-        FloatingTextManager.SpawnDamage(hitPoint + Vector3.up * 0.3f, damage, isCrit);
-        TakeDamage(damage);
+        FloatingTextManager.SpawnDamage(hitPoint + Vector3.up * 0.3f, finalDamage, isCrit);
+        TakeDamage(finalDamage);
     }
 
     public void TakeDamage(float damage)
     {
-        if (_isDead) return;
+        if (_isDead || damage <= 0f) return;
 
-        if (damage > 0f && !EnemyStatusDebuff.IsStatusTickContext)
+        if (!EnemyStatusDebuff.IsStatusTickContext)
             _lastProvokedTime = Time.time;
 
         LastDamagedBoar = this;
@@ -185,26 +207,46 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
 
         CombatVFX.SpawnHitSparks(transform.position + Vector3.up * 0.85f, xpOrbColor, 10);
 
+        var rabbitAi = GetComponent<WildRabbitEnemy>();
+        var boarAi = GetComponent<DreadfangBoarEnemy>();
+        string monsterKind = rabbitAi != null ? "rabbit" : "boar";
+        int resolvedLvl = Mathf.Max(1, enemyLevel);
+        if (rabbitAi != null) resolvedLvl = Mathf.Max(1, rabbitAi.monsterLevel);
+        else if (boarAi != null) resolvedLvl = Mathf.Max(1, boarAi.monsterLevel);
+        enemyLevel = resolvedLvl;
+
+        int adjustedXp = totalXpReward;
         if (HunterStats.Instance != null)
         {
-            HunterStats.Instance.monstersDefeated++;
-            if (essenceReward > 0)
-                HunterStats.Instance.AddEssence(essenceReward);
-            HunterStats.Instance.NotifyDarkRootKillHarvest(transform.position);
+            var stats = HunterStats.Instance;
+            stats.monstersDefeated++;
+
+            float xpMult = stats.Balance.GetLevelDifferenceXpMultiplier(stats.level, resolvedLvl);
+            adjustedXp = stats.ComputeAdjustedMonsterXp(totalXpReward, resolvedLvl, bossUniqueKey);
+
+            if (essenceReward > 0 && xpMult > 0.01f)
+            {
+                long scaledEssence = Math.Max(1L, (long)Mathf.Round(essenceReward * Mathf.Clamp01(xpMult)));
+                stats.AddEssence(scaledEssence);
+            }
+
+            stats.NotifyEnemyKillHarvest(transform.position, resolvedLvl, rankCategory);
+
+            if (rankCategory >= EnemyRankCategory.MiniBoss && !string.IsNullOrEmpty(bossUniqueKey))
+            {
+                stats.MarkBossSlainInCurrentTier(bossUniqueKey);
+                stats.AdvanceWorldTier(boarDisplayName);
+            }
         }
 
         OnBoarDied?.Invoke(this);
 
-        var rabbitAi = GetComponent<WildRabbitEnemy>();
-        var boarAi = GetComponent<DreadfangBoarEnemy>();
-        string monsterKind = rabbitAi != null ? "rabbit" : "boar";
-        int monsterLevel = rabbitAi != null ? rabbitAi.monsterLevel : (boarAi != null ? boarAi.monsterLevel : (isBoss ? 6 : 1));
-        WorldLootDrop.SpawnMonsterLoot(monsterKind, monsterLevel, isBoss, transform.position + Vector3.up * 0.45f);
+        WorldLootDrop.SpawnMonsterLoot(monsterKind, resolvedLvl, rankCategory, transform.position + Vector3.up * 0.45f);
 
-        StartCoroutine(DissolveIntoBlueXP());
+        StartCoroutine(DissolveIntoBlueXP(adjustedXp));
     }
 
-    private IEnumerator DissolveIntoBlueXP()
+    private IEnumerator DissolveIntoBlueXP(int finalXpToAward)
     {
         yield return new WaitForSeconds(dissolveDelay);
 
@@ -213,16 +255,26 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
         foreach (var rend in GetComponentsInChildren<Renderer>())
             rend.enabled = false;
 
-        FloatingTextManager.SpawnText(spawnOrigin + Vector3.up * 1.15f, $"+{totalXpReward} XP", xpOrbColor, 26);
+        if (finalXpToAward <= 0)
+        {
+            FloatingTextManager.SpawnText(spawnOrigin + Vector3.up * 1.15f, "+0 XP (Trivial)", new Color(0.58f, 0.60f, 0.65f), 20);
+            Destroy(gameObject, 1.0f);
+            yield break;
+        }
 
-        int count = Mathf.Max(1, xpOrbCount);
-        int xpPerOrb = Mathf.Max(1, totalXpReward / count);
-        int remainder = totalXpReward - (xpPerOrb * count);
+        FloatingTextManager.SpawnText(spawnOrigin + Vector3.up * 1.15f, $"+{finalXpToAward} XP", xpOrbColor, 26);
+
+        int count = Mathf.Clamp(xpOrbCount, 1, finalXpToAward);
+        int xpPerOrb = finalXpToAward / count;
+        int remainder = finalXpToAward - (xpPerOrb * count);
 
         for (int i = 0; i < count; i++)
         {
-            int orbValue = Mathf.Max(0, xpPerOrb + (i == 0 ? remainder : 0));
-            SpawnHomingXpOrb(spawnOrigin, orbValue, i * 0.03f);
+            int orbValue = xpPerOrb + (i < remainder ? 1 : 0);
+            if (orbValue > 0)
+            {
+                SpawnHomingXpOrb(spawnOrigin, orbValue, i * 0.03f);
+            }
         }
 
         Destroy(gameObject, 4.5f);
@@ -296,7 +348,6 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
             yield return null;
         }
 
-        // Dacă sfera expiră înainte de coliziune (ex. dash la distanță mare), nu pierdem XP-ul jucătorului
         AwardOrbXp(xpValue);
         if (orb != null) Destroy(orb);
     }
@@ -307,7 +358,8 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
         OnXPCollected?.Invoke(xpValue);
         if (HunterStats.Instance != null)
         {
-            HunterStats.Instance.AddXP(xpValue);
+            // xpValue is already adjusted for level-difference anti-farming at death time
+            HunterStats.Instance.AddXP(xpValue, 0);
         }
     }
 
