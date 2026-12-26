@@ -351,6 +351,14 @@ namespace SoloLeveling.World
                 AddArchSidePillarColliders(arch.transform);
             }
 
+            GameObject bossPortalArch = GameObject.Find("ApexBarrow_AncientThunderArch");
+            if (bossPortalArch != null && bossPortalArch.transform.Find("GatewayArch_LeftPillarCollider") == null)
+            {
+                foreach (MeshCollider amc in bossPortalArch.GetComponentsInChildren<MeshCollider>(true))
+                    Object.Destroy(amc);
+                AddArchSidePillarColliders(bossPortalArch.transform);
+            }
+
             foreach (MeshFilter mf in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Exclude))
             {
                 if (mf == null || mf.sharedMesh == null) continue;

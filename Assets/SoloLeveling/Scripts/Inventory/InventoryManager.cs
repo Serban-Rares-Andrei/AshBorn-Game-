@@ -305,6 +305,50 @@ namespace SoloLeveling.Inventory
             OnInventoryChanged?.Invoke();
         }
 
+        public bool HasItemInGrid(string definitionId)
+        {
+            if (string.IsNullOrEmpty(definitionId)) return false;
+            for (int i = 0; i < _gridItems.Count; i++)
+            {
+                var it = _gridItems[i];
+                if (it != null && it.definitionId == definitionId && it.stackCount > 0)
+                    return true;
+            }
+            return false;
+        }
+
+        public bool TryConsumeItemFromGrid(string definitionId, int count = 1)
+        {
+            if (string.IsNullOrEmpty(definitionId) || count <= 0) return false;
+
+            int available = 0;
+            for (int i = 0; i < _gridItems.Count; i++)
+            {
+                var it = _gridItems[i];
+                if (it != null && it.definitionId == definitionId)
+                    available += Mathf.Max(0, it.stackCount);
+            }
+            if (available < count) return false;
+
+            int remaining = count;
+            for (int i = _gridItems.Count - 1; i >= 0 && remaining > 0; i--)
+            {
+                var it = _gridItems[i];
+                if (it == null || it.definitionId != definitionId) continue;
+
+                int take = Mathf.Min(remaining, it.stackCount);
+                it.stackCount -= take;
+                remaining -= take;
+                if (it.stackCount <= 0)
+                {
+                    RemoveFromGridInternal(it);
+                }
+            }
+
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+
         private void PlaceInGridInternal(ItemInstance item, int gx, int gy)
         {
             item.gridX = gx;

@@ -34,6 +34,8 @@ namespace SoloLeveling.Core
         public int totalSkillPointsEarned = 1;
         public bool infiniteSkillPointsForTesting = false;
         public bool infiniteHealthForTesting = true;
+        public bool enableTestDamageOverride = true;
+        public float testDamageOverride = 420f;
         public long essenceStones = 0;
         public int worldTier = 1;
 
@@ -253,6 +255,7 @@ namespace SoloLeveling.Core
 
         public float GetMeleeDamage()
         {
+            if (enableTestDamageOverride && testDamageOverride > 0f) return testDamageOverride;
             var cfg = Balance;
             float masteryCap = cfg.maxTrainingMasteryFlatDamage;
             float baseAndFlat = cfg.baseMeleeDamage
@@ -274,6 +277,7 @@ namespace SoloLeveling.Core
 
         public float GetBowDamage()
         {
+            if (enableTestDamageOverride && testDamageOverride > 0f) return testDamageOverride;
             var cfg = Balance;
             float masteryCap = cfg.maxTrainingMasteryFlatDamage;
             float baseAndFlat = cfg.baseBowDamage
@@ -295,6 +299,7 @@ namespace SoloLeveling.Core
 
         public float GetShurikenDamage()
         {
+            if (enableTestDamageOverride && testDamageOverride > 0f) return testDamageOverride;
             var cfg = Balance;
             float masteryCap = cfg.maxTrainingMasteryFlatDamage;
             float baseAndFlat = cfg.baseShurikenDamage
@@ -803,6 +808,25 @@ namespace SoloLeveling.Core
         public void RefreshSkillBonuses()
         {
             _activeSkillBonuses = SkillTreeCatalog.ComputeBonuses(selectedClass, GetOrCreateUnlockedSet(selectedClass));
+        }
+
+        public bool IsSkillQUnlocked()
+        {
+            switch (activeWeapon)
+            {
+                case WeaponType.Melee: return _activeSkillBonuses.unlocksKnightWhirlwindQ;
+                case WeaponType.Bow: return _activeSkillBonuses.unlocksArcherArrowRainQ;
+                default: return true;
+            }
+        }
+
+        public bool IsSkillRUnlocked()
+        {
+            switch (activeWeapon)
+            {
+                case WeaponType.Melee: return _activeSkillBonuses.unlocksKnightLeapSlamR;
+                default: return true;
+            }
         }
 
         public void OnSkillTreeHitFeedback(WeaponType wType, bool isCrit)

@@ -341,7 +341,7 @@ namespace SoloLeveling.World
         private static Vector3 ClampToZone1Playable(Vector3 pos)
         {
             pos.x = Mathf.Clamp(pos.x, 42.0f, 196.0f);
-            pos.z = Mathf.Clamp(pos.z, -268.0f, -150.0f);
+            pos.z = Mathf.Clamp(pos.z, -298.0f, -150.0f);
             return pos;
         }
 

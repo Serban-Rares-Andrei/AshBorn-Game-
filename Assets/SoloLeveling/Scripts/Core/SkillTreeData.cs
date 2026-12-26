@@ -196,6 +196,7 @@ namespace SoloLeveling.Core
         public bool hasShadowEchoArrows;
         public bool hasShadowDashClone;
         public bool unlocksKnightWhirlwindQ;
+        public bool unlocksKnightLeapSlamR;
         public bool unlocksArcherArrowRainQ;
     }
 
@@ -421,6 +422,7 @@ namespace SoloLeveling.Core
             }
             if (ids.Contains("knight_c2"))
             {
+                b.unlocksKnightLeapSlamR = true;
                 b.skillRDamageBonus += 0.22f;
                 b.skillRRadiusBonus += 1.2f;
             }
@@ -883,7 +885,7 @@ namespace SoloLeveling.Core
 
                     // Center Crown: Warlord (4)
                     nodes.Add(Make("knight_c1", "Battlefield Grit", "Warlord Crown", "Conserve mana and endure longer skirmishes.\n+10 Max HP  ·  +1.2 Armor  ·  -10% Skill MP Costs.", "knight_origin", 4, PosC1, SkillBranchSide.CenterLight, SkillIconType.Shield));
-                    nodes.Add(Make("knight_c2", "Skybreaker Leap [R+]", "Warlord · [R+]", "Empower your Two-Handed Overhead Leap Slam [R].\n+22% [R] Single-Target Slam Dmg  ·  +1.2m Leap Target Range.", "knight_c1", 10, PosC2, SkillBranchSide.CenterLight, SkillIconType.Axe));
+                    nodes.Add(Make("knight_c2", "Skybreaker Leap [R]", "Active R Skill · Warlord", "Leap into the air and crush a single foe with a two-handed overhead war-axe slam.\nUnlocks Skill [R]: Overhead Leap Slam  ·  +22% [R] Slam Dmg  ·  +1.2m Leap Target Range.", "knight_c1", 10, PosC2, SkillBranchSide.CenterLight, SkillIconType.Axe));
                     nodes.Add(Make("knight_c3", "Vanguard Banner", "Warlord · Momentum", "Build steady frontline battle fervor.\nEvery 3rd melee hit grants +3% Damage (up to 4 stacks for 5s).", "knight_c2", 13, PosC3, SkillBranchSide.CenterLight, SkillIconType.Axe, cost: 2));
                     nodes.Add(Make("knight_c4", "Colossus Crown", "Warlord Capstone", "Ascend to supreme vanguard mastery.\n+22 Max HP  ·  +10% All Damage  ·  +15% [R] Leap Slam CDR.", "knight_c3", 18, PosC4, SkillBranchSide.CenterLight, SkillIconType.Crown, isCapstone: true, cost: 3));
 

@@ -148,7 +148,7 @@ namespace SoloLeveling.Visuals
             return mat;
         }
 
-        private static Material GetParticleMat(bool additiveGlow)
+        public static Material GetParticleMat(bool additiveGlow)
         {
             if (additiveGlow && _sparkParticleMat != null) return _sparkParticleMat;
             if (!additiveGlow && _dustParticleMat != null) return _dustParticleMat;
@@ -159,7 +159,7 @@ namespace SoloLeveling.Visuals
             return mat;
         }
 
-        private static Material GetSmokeCloudMat(bool additiveGlow)
+        public static Material GetSmokeCloudMat(bool additiveGlow)
         {
             if (additiveGlow && _smokeGlowCloudMat != null) return _smokeGlowCloudMat;
             if (!additiveGlow && _smokeCloudMat != null) return _smokeCloudMat;

@@ -12,7 +12,7 @@ namespace SoloLeveling.World
     {
         public const float MinX = 10.0f;
         public const float MaxX = 240.0f;
-        public const float MinZ = -305.0f;
+        public const float MinZ = -340.0f;
         public const float MaxZ = -15.0f;
 
         // StarterVillage_Terrain covers X in [-140..140], Z in [-140..140]
@@ -43,6 +43,8 @@ namespace SoloLeveling.World
             new Vector2(118.0f, -224.0f),
             new Vector2(127.0f, -239.0f),
             new Vector2(136.0f, -252.0f),
+            new Vector2(136.0f, -267.0f),
+            new Vector2(136.0f, -281.0f),
         };
 
         public static readonly Vector2[] EastKnollBranchTrail =
@@ -80,10 +82,27 @@ namespace SoloLeveling.World
         public struct AccessibleHillDef
         {
             public Vector2 center;
+            public Vector2 backCenter; // When different from center, elongates the hill into a capsule plateau!
             public float peakBonusHeight;
             public float flatTopRadius;
             public float outerRadius;
+
+            public float DistanceToAxis(float x, float z)
+            {
+                Vector2 p = new Vector2(x, z);
+                Vector2 b = (backCenter.sqrMagnitude > 0.01f) ? backCenter : center;
+                Vector2 ab = b - center;
+                float lenSq = ab.sqrMagnitude;
+                if (lenSq < 1e-4f) return Vector2.Distance(p, center);
+                float t = Mathf.Clamp01(Vector2.Dot(p - center, ab) / lenSq);
+                return Vector2.Distance(p, center + ab * t);
+            }
         }
+
+        // Boss Portal & Arena reference coordinates atop the elongated Apex Storm Barrow plateau
+        public static readonly Vector2 BossPortalArchXZ = new Vector2(136.0f, -286.5f);
+        public static readonly Vector2 BossPortalPedestalXZ = new Vector2(136.0f, -282.3f);
+        public static readonly Vector2 BossArenaCenterXZ = new Vector2(136.0f, -267.5f);
 
         // 3 climbable stylized hills inside Zone 1 (gentle walkable slopes <= 26 deg + flat combat crowns)
         public static readonly AccessibleHillDef[] AccessibleHills =
@@ -92,6 +111,7 @@ namespace SoloLeveling.World
             new AccessibleHillDef
             {
                 center = new Vector2(60.0f, -192.0f),
+                backCenter = new Vector2(60.0f, -192.0f),
                 peakBonusHeight = 4.35f,
                 flatTopRadius = 7.5f,
                 outerRadius = 25.0f
@@ -100,17 +120,19 @@ namespace SoloLeveling.World
             new AccessibleHillDef
             {
                 center = new Vector2(168.0f, -198.0f),
+                backCenter = new Vector2(168.0f, -198.0f),
                 peakBonusHeight = 6.10f,
                 flatTopRadius = 9.0f,
                 outerRadius = 29.0f
             },
-            // 3. Apex Storm Barrow — Highest Hill in deep Zone 1 (Lv. 5 Alpha Boar summit)
+            // 3. Apex Storm Barrow — Elongated Highest Hill & Boss Portal Arena in deep Zone 1
             new AccessibleHillDef
             {
                 center = new Vector2(136.0f, -252.0f),
+                backCenter = new Vector2(136.0f, -286.0f),
                 peakBonusHeight = 9.45f,
-                flatTopRadius = 11.5f,
-                outerRadius = 36.0f
+                flatTopRadius = 15.5f,
+                outerRadius = 41.0f
             },
         };
 
@@ -180,28 +202,35 @@ namespace SoloLeveling.World
             float wEntry = 1.0f - Smoothstep(10.0f, 26.0f, dEntry);
             h = Mathf.Lerp(h, 10.75f, wEntry * 0.75f);
 
-            // 2. Add the 3 accessible climbable stylized hills
+            // 2. Add the 3 accessible climbable stylized hills (with capsule plateau support for elongated Boss Arena!)
             for (int i = 0; i < AccessibleHills.Length; i++)
             {
                 AccessibleHillDef hill = AccessibleHills[i];
-                float d = Vector2.Distance(new Vector2(x, z), hill.center);
+                float d = hill.DistanceToAxis(x, z);
                 if (d < hill.outerRadius)
                 {
                     float hillT = 1.0f - Smoothstep(hill.flatTopRadius, hill.outerRadius, d);
                     float crownMicro = 0.14f * Mathf.Sin(x * 0.18f + i) * Mathf.Cos(z * 0.17f);
+                    if (i == 2)
+                    {
+                        // Flatten base meadow undulations across the Boss Arena summit so dodging & cutscene footing are crisp
+                        float flatArenaMask = 1.0f - Smoothstep(hill.flatTopRadius - 2.5f, hill.flatTopRadius + 3.5f, d);
+                        h = Mathf.Lerp(h, 10.65f, flatArenaMask * 0.86f);
+                        crownMicro *= (1.0f - flatArenaMask * 0.72f);
+                    }
                     h += hill.peakBonusHeight * hillT + crownMicro * hillT;
                 }
             }
 
-            // Gentle ramp corridor onto Apex Storm Barrow (Lv. 5 hill) along (118, -224) -> (136, -252)
+            // Gentle ramp corridor onto Apex Storm Barrow along (118, -224) -> (136, -281)
             EvalPolylineDistance(x, z, Zone1MainSpineTrail, out float dMainTrail, out _);
             float trailSmoothW = 1.0f - Smoothstep(2.4f, 6.5f, dMainTrail);
 
             // 3. Natural high perimeter cliff barriers surrounding Zone 1
             // East cliff wall (X approaching 12..28 for Z < -144)
             float eastRim = (1.0f - Smoothstep(16.0f, 36.0f, x)) * Smoothstep(-142.0f, -162.0f, z);
-            // North cliff wall (Z approaching -278..-302)
-            float northRim = Smoothstep(-272.0f, -298.0f, z);
+            // North cliff wall pushed deeper back (Z approaching -308..-334) behind the elongated Boss Portal plateau
+            float northRim = Smoothstep(-306.0f, -332.0f, z);
             // West cliff wall (X approaching 208..236 for Z < -58)
             float westRim = Smoothstep(204.0f, 232.0f, x) * Smoothstep(-52.0f, -76.0f, z);
             // South-West bluff between entrance pass (X=80, Z=-140) and western river gorge (X>142, Z>-125)
@@ -255,16 +284,24 @@ namespace SoloLeveling.World
             float slope = 1.0f - Mathf.Clamp01(worldNormal.y);
             float rockW = Smoothstep(0.16f, 0.40f, slope);
 
-            // Extra rocky patches on hill crests and outer crags
+            // Extra rocky patches on hill crests and outer crags (plus ritual basalt arena floor around Boss Portal)
             for (int i = 0; i < AccessibleHills.Length; i++)
             {
-                float d = Vector2.Distance(new Vector2(x, z), AccessibleHills[i].center);
+                float d = AccessibleHills[i].DistanceToAxis(x, z);
                 if (d < AccessibleHills[i].flatTopRadius + 4.0f)
                 {
                     float rimPatch = Smoothstep(AccessibleHills[i].flatTopRadius - 3.5f, AccessibleHills[i].flatTopRadius + 1.5f, d)
                                    * (1.0f - Smoothstep(AccessibleHills[i].flatTopRadius + 1.5f, AccessibleHills[i].flatTopRadius + 5.5f, d));
                     rockW = Mathf.Max(rockW, rimPatch * 0.55f);
                 }
+            }
+
+            // Ritual stone plaza tint around the Boss Portal Sanctuary at the back of Apex Storm Barrow
+            float dPortalPlaza = Vector2.Distance(new Vector2(x, z), new Vector2(136.0f, -283.5f));
+            if (dPortalPlaza < 16.5f)
+            {
+                float plazaRock = (1.0f - Smoothstep(7.5f, 15.5f, dPortalPlaza)) * 0.62f;
+                rockW = Mathf.Max(rockW, plazaRock);
             }
 
             // Riverbed rock/mud tint
@@ -300,7 +337,7 @@ namespace SoloLeveling.World
 
             const float minPlayX = 34.0f;
             const float maxPlayX = 204.0f;
-            const float minPlayZ = -274.0f;
+            const float minPlayZ = -304.0f;
             const float maxPlayZ = -144.0f;
 
             if (p.x < minPlayX) { p.x = minPlayX; hitBarrier = true; }

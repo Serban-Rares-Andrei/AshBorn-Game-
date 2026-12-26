@@ -19,7 +19,7 @@ namespace SoloLeveling.Editor
     public static class Zone1StormHillsBuilderEditor
     {
         public const string RootName = "Map_Zone1_StormHills";
-        public const string BuildMarkerName = "Zone1_BuildVersion_v2";
+        public const string BuildMarkerName = "Zone1_BuildVersion_v4";
         private const string AssetOutFolder = "Assets/SoloLeveling/Materials/Zone1_StormHills";
         private const string StarterPrefabFolder = "Assets/SoloLeveling/Prefabs/StarterVillage";
         private const string BlenderPrefabFolder = "Assets/SoloLeveling/Prefabs/Blender";
@@ -234,6 +234,9 @@ namespace SoloLeveling.Editor
             // 8. Section 06: Progressive Boar Spawner (Levels 1–5)
             Transform spawnerGroup = CreateGroup(zoneRoot.transform, "06_Zone1_BoarSpawner");
             BuildZone1BoarSpawner(spawnerGroup);
+
+            // Re-place Witch Hut under Map_Zone1_StormHills so rebuilding Zone 1 never loses the Witch Hut!
+            WitchHutScenePlacementEditor.PlaceWitchHutMenu();
 
             // Save assets & scene cleanly
             AssetDatabase.SaveAssets();
@@ -1197,32 +1200,32 @@ namespace SoloLeveling.Editor
             var mc = terrainGo.AddComponent<MeshCollider>();
             mc.sharedMesh = assets.terrainMesh;
 
-            // Solid safety floor beneath Zone 1
+            // Solid safety floor beneath Zone 1 (expanded northward for elongated Boss Arena)
             var safetyFloor = new GameObject("Zone1_SafetyFloorCollider");
             safetyFloor.transform.SetParent(terrainGo.transform, false);
-            safetyFloor.transform.position = new Vector3(125f, -6.0f, -165f);
+            safetyFloor.transform.position = new Vector3(125f, -6.0f, -182f);
             var safetyBox = safetyFloor.AddComponent<BoxCollider>();
-            safetyBox.size = new Vector3(250f, 1.2f, 310f);
+            safetyBox.size = new Vector3(250f, 1.2f, 355f);
 
             // 2. Natural Perimeter Cliff Rocks, Jagged Basalt Spires & Invisible Perimeter Safety Colliders
             Transform cliffGroup = CreateGroup(parent, "Perimeter_BasaltCliffs_And_Barriers");
             GameObject bigBoulderA = LoadPrefab("Rock_Mossy_Boulder_A") ?? LoadPrefab("SV_Boulder_A");
             GameObject bigBoulderB = LoadPrefab("Rock_Mossy_Boulder_B") ?? LoadPrefab("SV_Boulder_B");
 
-            // Continuous perimeter polyline enclosing Zone 1 while leaving the Entrance Pass (X=66..98, Z=-140) completely open!
+            // Continuous perimeter polyline enclosing Zone 1 + extended northern Boss Portal plateau while leaving Entrance Pass open!
             Vector3[] eastPerimeter =
             {
                 new Vector3(62f, 0f, -140f),
                 new Vector3(44f, 0f, -148f),
                 new Vector3(28f, 0f, -164f),
                 new Vector3(24f, 0f, -195f),
-                new Vector3(25f, 0f, -235f),
-                new Vector3(32f, 0f, -274f),
-                new Vector3(58f, 0f, -288f),
-                new Vector3(98f, 0f, -292f),
-                new Vector3(142f, 0f, -292f),
-                new Vector3(184f, 0f, -286f),
-                new Vector3(212f, 0f, -264f),
+                new Vector3(25f, 0f, -238f),
+                new Vector3(32f, 0f, -284f),
+                new Vector3(58f, 0f, -310f),
+                new Vector3(96f, 0f, -322f),
+                new Vector3(148f, 0f, -322f),
+                new Vector3(186f, 0f, -308f),
+                new Vector3(212f, 0f, -276f),
                 new Vector3(218f, 0f, -225f),
                 new Vector3(218f, 0f, -182f),
                 new Vector3(210f, 0f, -142f),
@@ -1303,32 +1306,91 @@ namespace SoloLeveling.Editor
                 if (k == 0 && sp != null) attractors.Add(sp.transform);
             }
 
-            // Hill 3: Apex Storm Barrow — Highest Hill (136, -252) for Level 5 Thundertusk Alpha!
-            Vector2 h3 = StormHillsHeightField.AccessibleHills[2].center;
+            // Hill 3: Elongated Apex Storm Barrow — Spacious Boss Arena + Boss Portal Sanctuary at the north crest!
+            Vector2 portalArchXZ = StormHillsHeightField.BossPortalArchXZ;
+            float portalGroundY = SampleSeamlessWorldHeight(portalArchXZ.x, portalArchXZ.y);
+            var sanctuaryRoot = new GameObject("Zone1_BossPortal_Sanctuary");
+            sanctuaryRoot.transform.SetParent(crestGroup, false);
+            sanctuaryRoot.transform.position = new Vector3(portalArchXZ.x, portalGroundY, portalArchXZ.y);
+            // Face +Z (yaw = 0) straight toward the spacious hilltop combat arena & approaching player!
+            sanctuaryRoot.transform.rotation = Quaternion.identity;
+
+            GameObject bossPortalArch = null;
             if (stoneArch != null)
             {
-                PlacePrefabOnGround(stoneArch, crestGroup, "ApexBarrow_AncientThunderArch", h3.x + 2.5f, h3.y - 9.8f, 1.35f, 18f, yOffset: -0.22f, overrideMat: assets.basaltRockMat, addMeshCollider: true);
+                bossPortalArch = PlacePrefabOnGround(
+                    stoneArch, sanctuaryRoot.transform, "ApexBarrow_AncientThunderArch",
+                    portalArchXZ.x, portalArchXZ.y, 1.58f, 0f,
+                    yOffset: -0.20f, overrideMat: assets.basaltRockMat, addMeshCollider: false);
+                if (bossPortalArch != null)
+                {
+                    bossPortalArch.isStatic = false;
+                    foreach (MeshCollider amc in bossPortalArch.GetComponentsInChildren<MeshCollider>(true))
+                        Object.DestroyImmediate(amc);
+                    DragonBridgeColliderHelper.AddArchSidePillarColliders(bossPortalArch.transform);
+                }
             }
-            for (int p = 0; p < 5; p++)
+
+            // Flank the Boss Portal & elongated arena rim with grand obsidian monoliths, ruined pillars & wayfinder braziers
+            // while keeping the entire 28m x 36m central combat arena completely unobstructed!
+            GameObject lanternPref = LoadPrefab("SV_Street_Lantern") ?? LoadPrefab("Prop_Street_Lantern");
+            if (lanternPref != null)
             {
-                float ang = Mathf.Lerp(-35f, 215f, p / 4f) * Mathf.Deg2Rad;
-                float rad = 10.2f;
-                float px = h3.x + Mathf.Cos(ang) * rad;
-                float pz = h3.y - Mathf.Sin(ang) * rad;
-                if (p % 2 == 0)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    GameObject brazier = PlacePrefabOnGround(
+                        lanternPref, sanctuaryRoot.transform, $"BossPortal_FlankLantern_{(side < 0 ? "L" : "R")}",
+                        portalArchXZ.x + side * 4.8f, portalArchXZ.y + 2.4f, 1.12f, side < 0 ? 35f : -35f, yOffset: -0.08f);
+                    AttachLanternPointLight(brazier, new Color(0.24f, 1.0f, 0.56f), 2.8f, 12f);
+                }
+            }
+
+            Vector2[] arenaRimMonoliths =
+            {
+                new Vector2(portalArchXZ.x - 9.5f,  portalArchXZ.y - 2.5f),
+                new Vector2(portalArchXZ.x + 9.5f,  portalArchXZ.y - 2.5f),
+                new Vector2(136.0f - 14.8f, -276.0f),
+                new Vector2(136.0f + 14.8f, -276.0f),
+                new Vector2(136.0f - 15.2f, -262.0f),
+                new Vector2(136.0f + 15.2f, -262.0f),
+                new Vector2(136.0f - 13.8f, -248.0f),
+                new Vector2(136.0f + 13.8f, -248.0f),
+            };
+
+            for (int p = 0; p < arenaRimMonoliths.Length; p++)
+            {
+                float px = arenaRimMonoliths[p].x;
+                float pz = arenaRimMonoliths[p].y;
+                if (p % 2 == 0 || p < 2)
                 {
                     GameObject sp = SpawnMeshPropOnGround(
                         assets.basaltSpireMesh, new[] { assets.basaltRockMat }, crestGroup,
                         $"ApexBarrow_ObsidianMonolith_{p}", px, pz,
-                        new Vector3(1.45f, 2.05f, 1.45f), Quaternion.Euler(Random.Range(-7f, 7f), p * 72f, Random.Range(-7f, 7f)),
+                        new Vector3(1.50f, p < 2 ? 2.35f : 1.95f, 1.50f),
+                        Quaternion.Euler(Random.Range(-6f, 6f), p * 54f, Random.Range(-6f, 6f)),
                         yOffset: -0.28f, addCollider: true);
-                    if (sp != null) attractors.Add(sp.transform);
+                    if (sp != null && p >= 2) attractors.Add(sp.transform);
                 }
                 else if (brokenPillar != null)
                 {
-                    PlacePrefabOnGround(brokenPillar, crestGroup, $"ApexBarrow_RuinedPillar_{p}", px, pz, 1.18f, p * 65f, yOffset: -0.18f, overrideMat: assets.basaltRockMat, addMeshCollider: true);
+                    PlacePrefabOnGround(
+                        brokenPillar, crestGroup, $"ApexBarrow_RuinedPillar_{p}",
+                        px, pz, 1.22f, p * 65f, yOffset: -0.18f, overrideMat: assets.basaltRockMat, addMeshCollider: true);
                 }
             }
+
+            // Wire BossPortalGate controller + Boar_Boss prefab onto Zone1_BossPortal_Sanctuary!
+            GameObject bossPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BoarBossSetupEditor.BossPrefabPath);
+            if (bossPrefab == null)
+            {
+                bossPrefab = BoarBossSetupEditor.EnsureBossConfiguredAndPrefabBuilt();
+            }
+            var portalGate = sanctuaryRoot.AddComponent<BossPortalGate>();
+            portalGate.boarBossPrefab = bossPrefab;
+            portalGate.brokenPillarPrefab = brokenPillar;
+            portalGate.archStoneMaterial = assets.basaltRockMat;
+            if (bossPortalArch != null)
+                portalGate.archTransform = bossPortalArch.transform;
 
             Random.state = prev;
             return attractors;
@@ -1356,8 +1418,8 @@ namespace SoloLeveling.Editor
                 new Vector2(84f, -222f),
                 new Vector2(106f, -238f),
                 new Vector2(152f, -232f),
-                new Vector2(122f, -256f),
-                new Vector2(150f, -254f),
+                new Vector2(117f, -258f),
+                new Vector2(155f, -256f),
                 new Vector2(138f, -214f),
             };
 
@@ -1404,12 +1466,12 @@ namespace SoloLeveling.Editor
                 float tx = Random.Range(34f, 206f);
                 float tz = Random.Range(-278f, -148f);
 
-                // Keep trails and hill combat centers open!
+                // Keep trails and hill combat centers (including elongated Boss Portal Arena!) open!
                 if (StormHillsHeightField.GetMinTrailDistance(tx, tz) < 7.5f) continue;
                 bool nearHillCenter = false;
                 for (int h = 0; h < StormHillsHeightField.AccessibleHills.Length; h++)
                 {
-                    if (Vector2.Distance(new Vector2(tx, tz), StormHillsHeightField.AccessibleHills[h].center) < StormHillsHeightField.AccessibleHills[h].flatTopRadius + 4.5f)
+                    if (StormHillsHeightField.AccessibleHills[h].DistanceToAxis(tx, tz) < StormHillsHeightField.AccessibleHills[h].flatTopRadius + 5.5f)
                         nearHillCenter = true;
                 }
                 if (nearHillCenter) continue;
@@ -1496,8 +1558,10 @@ namespace SoloLeveling.Editor
             for (int attempt = 0; attempt < 240 && bushCount < 78; attempt++)
             {
                 float bx = Random.Range(38f, 202f);
-                float bz = Random.Range(-274f, -148f);
+                float bz = Random.Range(-302f, -148f);
                 if (StormHillsHeightField.GetMinTrailDistance(bx, bz) < 3.4f) continue;
+                // Keep the Boss Portal Sanctuary & central combat arena free of random rock obstacles!
+                if (StormHillsHeightField.AccessibleHills[2].DistanceToAxis(bx, bz) < StormHillsHeightField.AccessibleHills[2].flatTopRadius - 1.0f) continue;
 
                 GameObject bp = (bushCount % 2 == 0 && bush0 != null) ? bush0 : bush1;
                 if (bp != null)
@@ -1539,11 +1603,12 @@ namespace SoloLeveling.Editor
             for (int attempt = 0; attempt < 2600 && placed < targetClumps; attempt++)
             {
                 float gx = Random.Range(34f, 206f);
-                float gz = Random.Range(-278f, -144f);
+                float gz = Random.Range(-306f, -144f);
 
-                // Keep footpaths clean of grass blades!
+                // Keep footpaths and the ritual stone plaza right around the Boss Portal clean of grass blades!
                 float trailD = StormHillsHeightField.GetMinTrailDistance(gx, gz);
                 if (trailD < 2.55f) continue;
+                if (Vector2.Distance(new Vector2(gx, gz), StormHillsHeightField.BossPortalArchXZ) < 9.5f) continue;
 
                 Vector3 nrm = EstimateWorldNormal(gx, gz);
                 if (nrm.y < 0.78f) continue; // Skip steep rock cliffs
@@ -1637,13 +1702,13 @@ namespace SoloLeveling.Editor
             snoi.strength = 0.65f;
             sparksGo.GetComponent<ParticleSystemRenderer>().sharedMaterial = assets.sparkParticleMat;
 
-            // 2. ZoneAtmosphereTrigger covering all of Zone 1 (starts right at the Storm Pass Z = -141)
+            // 2. ZoneAtmosphereTrigger covering all of Zone 1 + extended northern Boss Arena (starts right at Storm Pass Z = -141)
             var trigGo = new GameObject("Zone1_AtmosphereTrigger");
             trigGo.transform.SetParent(parent, false);
-            trigGo.transform.position = new Vector3(124f, 16f, -218f);
+            trigGo.transform.position = new Vector3(124f, 16f, -234f);
             var box = trigGo.AddComponent<BoxCollider>();
             box.isTrigger = true;
-            box.size = new Vector3(204f, 46f, 156f);
+            box.size = new Vector3(204f, 48f, 192f);
 
             var atmo = trigGo.AddComponent<ZoneAtmosphereTrigger>();
             GameObject sunObj = GameObject.Find("Directional Light");
@@ -1656,14 +1721,14 @@ namespace SoloLeveling.Editor
             // 3. StormLightningManager
             var lightMgrGo = new GameObject("Zone1_StormLightningManager");
             lightMgrGo.transform.SetParent(parent, false);
-            lightMgrGo.transform.position = new Vector3(122f, 12f, -212f);
+            lightMgrGo.transform.position = new Vector3(122f, 12f, -226f);
             var mgr = lightMgrGo.AddComponent<StormLightningManager>();
             mgr.minStrikeInterval = 1.4f;
             mgr.maxStrikeInterval = 3.2f;
             mgr.secondaryTwinStrikeChance = 0.38f;
-            mgr.activePlayerDistance = 260f;
-            mgr.zoneCenter = new Vector3(122f, 12f, -212f);
-            mgr.zoneHalfExtents = new Vector2(74f, 58f);
+            mgr.activePlayerDistance = 285f;
+            mgr.zoneCenter = new Vector3(122f, 12f, -226f);
+            mgr.zoneHalfExtents = new Vector2(74f, 72f);
             mgr.crestAttractors = lightningAttractors.ToArray();
             mgr.boltMaterial = assets.lightningBoltMat;
             mgr.linkedAtmosphereTrigger = atmo;
@@ -1740,9 +1805,9 @@ namespace SoloLeveling.Editor
                 ("Spawn_15_UpperValleyWest_Lv4",    4, "Craghorn Razorback",   new Vector2(113.0f, -225.0f), 18f),
                 ("Spawn_16_UpperValleyEast_Lv4",    4, "Craghorn Razorback",   new Vector2(148.0f, -226.0f), -42f),
 
-                // Level 5 (2 Alphas — Apex Storm Barrow summit in deep Zone 1)
-                ("Spawn_17_ApexBarrowAlpha_Lv5",    5, "Thundertusk Alpha",    new Vector2(133.5f, -249.5f), 170f),
-                ("Spawn_18_ApexBarrowGuard_Lv5",    5, "Thundertusk Alpha",    new Vector2(142.0f, -256.5f), 205f),
+                // Level 5 (2 Alphas — guarding the lower front ramp of Apex Storm Barrow, leaving the rear Boss Portal plateau open!)
+                ("Spawn_17_ApexBarrowAlpha_Lv5",    5, "Thundertusk Alpha",    new Vector2(129.0f, -247.5f), 170f),
+                ("Spawn_18_ApexBarrowGuard_Lv5",    5, "Thundertusk Alpha",    new Vector2(143.0f, -250.5f), 205f),
             };
 
             spawner.spawnSlots.Clear();

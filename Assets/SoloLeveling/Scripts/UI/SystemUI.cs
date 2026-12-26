@@ -47,6 +47,10 @@ namespace SoloLeveling.UI
         private float _displayedHpGhost = 1f;
 
         // Bottom-Left Whisper-Thin Skill Micro-Strip + Equipped Flasks [1] & [2]
+        private RectTransform _microSkillStripRect;
+        private RectTransform _quickPanelStripRect;
+        private RectTransform _qMicroBarRect;
+        private RectTransform _rMicroBarRect;
         private Image _qCooldownFill;
         private Image _rCooldownFill;
         private Text _qKeyLabel;
@@ -463,21 +467,10 @@ namespace SoloLeveling.UI
                     }
                 }
 
-                // Subtle Q & R Micro-Cooldown Bars
-                bool qLocked = HunterStats.Instance != null
-                    && ((HunterStats.Instance.activeWeapon == WeaponType.Melee && !HunterStats.Instance.SkillBonuses.unlocksKnightWhirlwindQ)
-                        || (HunterStats.Instance.activeWeapon == WeaponType.Bow && !HunterStats.Instance.SkillBonuses.unlocksArcherArrowRainQ));
-                float qReady = qLocked ? 0f : 1f - Mathf.Clamp01(hc.SkillQReadyRemaining / Mathf.Max(0.1f, hc.ActiveSkillQCooldown));
-                float rReady = 1f - Mathf.Clamp01(hc.SkillRReadyRemaining / Mathf.Max(0.1f, hc.ActiveSkillRCooldown));
-                bool hasRMp = HunterStats.Instance == null || HunterStats.Instance.currentMP >= hc.ActiveSkillRMpCost;
-                _qCooldownFill.fillAmount = qReady;
-                _rCooldownFill.fillAmount = rReady;
-                _qKeyLabel.color = qLocked
-                    ? new Color(0.55f, 0.38f, 0.35f, 0.45f)
-                    : (qReady >= 0.99f ? new Color(0.92f, 0.86f, 0.72f, 0.95f) : new Color(0.55f, 0.55f, 0.55f, 0.55f));
-                _rKeyLabel.color = rReady >= 0.99f
-                    ? (hasRMp ? new Color(0.92f, 0.86f, 0.72f, 0.95f) : new Color(0.46f, 0.62f, 0.78f, 0.70f))
-                    : new Color(0.55f, 0.55f, 0.55f, 0.55f);
+                // Subtle Q & R Micro-Cooldown Bars (hidden completely until unlocked)
+                bool qUnlocked = HunterStats.Instance != null && HunterStats.Instance.IsSkillQUnlocked();
+                bool rUnlocked = HunterStats.Instance != null && HunterStats.Instance.IsSkillRUnlocked();
+                UpdateSkillMicroStrip(qUnlocked, rUnlocked, hc);
             }
 
             // Target Enemy Upper Bar (supports both MonsterEnemy knights & BoarHealthAndXP boars!)
@@ -869,18 +862,24 @@ namespace SoloLeveling.UI
 
             // 2. BOTTOM-LEFT: Ultra-Subtle, Delicate Skill Micro-Strip (Q & R cooldowns)
             var microStrip = CreateRect(canvasObj.transform, "MicroSkillStrip", new Vector2(0, 0), new Vector2(0, 0), new Vector2(28, 48), new Vector2(86, 28));
+            _microSkillStripRect = microStrip;
             var stripBg = microStrip.gameObject.AddComponent<Image>();
             stripBg.sprite = _softPillSprite;
             stripBg.color = Color.white;
 
             _qKeyLabel = CreateCrispText(microStrip, "QMicro", "Q", 11, TextAnchor.MiddleCenter, new Vector2(12, -3), new Vector2(24, 17), champagneGold);
             CreateEnamelBar(microStrip, "QMicroBar", new Vector2(14, -22), new Vector2(20, 2), deepTealMP, out _qCooldownFill);
+            _qMicroBarRect = _qCooldownFill.transform.parent as RectTransform;
 
             _rKeyLabel = CreateCrispText(microStrip, "RMicro", "R", 11, TextAnchor.MiddleCenter, new Vector2(48, -3), new Vector2(24, 17), champagneGold);
             CreateEnamelBar(microStrip, "RMicroBar", new Vector2(50, -22), new Vector2(20, 2), champagneGold, out _rCooldownFill);
+            _rMicroBarRect = _rCooldownFill.transform.parent as RectTransform;
 
             // 2B. Subtle Bottom-Left Quick Menu Strip ([I] Bag, [Tab] Tree, [C] Stats)
             var quickStrip = CreateRect(canvasObj.transform, "QuickPanelStrip", new Vector2(0, 0), new Vector2(0, 0), new Vector2(122, 48), new Vector2(238, 28));
+            _quickPanelStripRect = quickStrip;
+            _microSkillStripRect.gameObject.SetActive(false);
+            _quickPanelStripRect.anchoredPosition = new Vector2(28f, 48f);
             var qsBg = quickStrip.gameObject.AddComponent<Image>();
             qsBg.sprite = _softPillSprite;
             qsBg.color = Color.white;
@@ -1350,6 +1349,59 @@ namespace SoloLeveling.UI
             chargeTxt = CreateCrispText(slot, "Charges", "0/0", 8, TextAnchor.LowerRight, new Vector2(4, -39), new Vector2(36, 12), Color.white, FontStyle.Bold);
             chargeTxt.raycastTarget = false;
             AddCrispOutline(chargeTxt);
+        }
+
+        private void UpdateSkillMicroStrip(bool qUnlocked, bool rUnlocked, HunterController hc)
+        {
+            if (_microSkillStripRect == null || _quickPanelStripRect == null) return;
+
+            bool anyUnlocked = qUnlocked || rUnlocked;
+            if (_microSkillStripRect.gameObject.activeSelf != anyUnlocked)
+                _microSkillStripRect.gameObject.SetActive(anyUnlocked);
+
+            if (!anyUnlocked)
+            {
+                _quickPanelStripRect.anchoredPosition = new Vector2(28f, 48f);
+                return;
+            }
+
+            bool bothUnlocked = qUnlocked && rUnlocked;
+            _microSkillStripRect.sizeDelta = new Vector2(bothUnlocked ? 86f : 48f, 28f);
+            _quickPanelStripRect.anchoredPosition = new Vector2(bothUnlocked ? 122f : 84f, 48f);
+
+            if (_qKeyLabel != null && _qMicroBarRect != null)
+            {
+                _qKeyLabel.gameObject.SetActive(qUnlocked);
+                _qMicroBarRect.gameObject.SetActive(qUnlocked);
+                if (qUnlocked)
+                {
+                    _qKeyLabel.rectTransform.anchoredPosition = new Vector2(12f, -3f);
+                    _qMicroBarRect.anchoredPosition = new Vector2(14f, -22f);
+                    float qReady = 1f - Mathf.Clamp01(hc.SkillQReadyRemaining / Mathf.Max(0.1f, hc.ActiveSkillQCooldown));
+                    _qCooldownFill.fillAmount = qReady;
+                    _qKeyLabel.color = qReady >= 0.99f
+                        ? new Color(0.92f, 0.86f, 0.72f, 0.95f)
+                        : new Color(0.55f, 0.55f, 0.55f, 0.55f);
+                }
+            }
+
+            if (_rKeyLabel != null && _rMicroBarRect != null)
+            {
+                _rKeyLabel.gameObject.SetActive(rUnlocked);
+                _rMicroBarRect.gameObject.SetActive(rUnlocked);
+                if (rUnlocked)
+                {
+                    float xOffset = qUnlocked ? 36f : 0f;
+                    _rKeyLabel.rectTransform.anchoredPosition = new Vector2(12f + xOffset, -3f);
+                    _rMicroBarRect.anchoredPosition = new Vector2(14f + xOffset, -22f);
+                    float rReady = 1f - Mathf.Clamp01(hc.SkillRReadyRemaining / Mathf.Max(0.1f, hc.ActiveSkillRCooldown));
+                    bool hasRMp = HunterStats.Instance == null || HunterStats.Instance.currentMP >= hc.ActiveSkillRMpCost;
+                    _rCooldownFill.fillAmount = rReady;
+                    _rKeyLabel.color = rReady >= 0.99f
+                        ? (hasRMp ? new Color(0.92f, 0.86f, 0.72f, 0.95f) : new Color(0.46f, 0.62f, 0.78f, 0.70f))
+                        : new Color(0.55f, 0.55f, 0.55f, 0.55f);
+                }
+            }
         }
 
         private void RefreshHudFlaskSlots()

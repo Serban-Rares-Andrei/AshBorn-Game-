@@ -56,7 +56,7 @@ namespace SoloLeveling.World
         {
             if (IsStarterVillageScene())
             {
-                minXZ = new Vector2(-136.0f, -298.0f);
+                minXZ = new Vector2(-136.0f, -332.0f);
                 maxXZ = new Vector2(234.0f, 136.0f);
             }
             else

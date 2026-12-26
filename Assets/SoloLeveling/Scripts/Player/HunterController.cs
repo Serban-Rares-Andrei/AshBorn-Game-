@@ -1020,24 +1020,10 @@ namespace SoloLeveling.Player
             var bonuses = HunterStats.Instance.SkillBonuses;
             float frenzySpeedBonus = HunterStats.Instance.IsLowHpFrenzyActive ? bonuses.lowHpSpeedBonus : 0f;
 
-            if (kb != null && kb.qKey.wasPressedThisFrame && _skillQCdTimer <= 0f)
+            if (kb != null && kb.qKey.wasPressedThisFrame && HunterStats.Instance.IsSkillQUnlocked() && _skillQCdTimer <= 0f)
             {
                 if (HunterStats.Instance.activeWeapon == WeaponType.Melee && (_isKnightWhirlwindingQ || _dashTimer > 0f || _isGuarding))
                 {
-                    return;
-                }
-                if (HunterStats.Instance.activeWeapon == WeaponType.Melee && !bonuses.unlocksKnightWhirlwindQ)
-                {
-                    if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
-                    FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.1f, "LOCKED [Q]", new Color(0.88f, 0.56f, 0.34f), 20);
-                    HunterStats.Instance.NotifySystem("Skill [Q] Locked! Unlock 'Cyclone Cleave [Q]' in Skill Tree [Tab].");
-                    return;
-                }
-                if (HunterStats.Instance.activeWeapon == WeaponType.Bow && !bonuses.unlocksArcherArrowRainQ)
-                {
-                    if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
-                    FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.1f, "LOCKED [Q]", new Color(0.88f, 0.56f, 0.34f), 20);
-                    HunterStats.Instance.NotifySystem("Skill [Q] Locked! Unlock 'Skyfall Volley [Q]' in Skill Tree [Tab].");
                     return;
                 }
                 float qMpCost = HunterStats.Instance.GetEffectiveMpCost(HunterStats.Instance.Balance.skillQBaseMpCost);
@@ -1051,7 +1037,7 @@ namespace SoloLeveling.Player
                 FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.1f, "LOW MP", new Color(0.65f, 0.82f, 0.92f), 20);
             }
 
-            if (kb != null && kb.rKey.wasPressedThisFrame && _skillRCdTimer <= 0f)
+            if (kb != null && kb.rKey.wasPressedThisFrame && HunterStats.Instance.IsSkillRUnlocked() && _skillRCdTimer <= 0f)
             {
                 bool isKnightMelee = HunterStats.Instance.activeWeapon == WeaponType.Melee;
                 if (isKnightMelee)

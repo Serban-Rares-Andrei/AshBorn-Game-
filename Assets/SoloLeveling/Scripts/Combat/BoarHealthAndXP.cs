@@ -117,6 +117,8 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     public void TakeHit(float damage, bool isCrit, Vector3 hitPoint, WeaponType weapon)
     {
         if (_isDead || damage <= 0f) return;
+        var bossAi = GetComponent<BoarBossEnemy>();
+        if (bossAi != null && bossAi.IsInIntroCutscene) return;
 
         bool bossTarget = isBoss || rankCategory >= EnemyRankCategory.MiniBoss;
         if (HunterStats.Instance != null)
@@ -147,6 +149,8 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     public void TakeDamage(float damage)
     {
         if (_isDead || damage <= 0f) return;
+        var bossAi = GetComponent<BoarBossEnemy>();
+        if (bossAi != null && bossAi.IsInIntroCutscene) return;
 
         if (!EnemyStatusDebuff.IsStatusTickContext)
             _lastProvokedTime = Time.time;
