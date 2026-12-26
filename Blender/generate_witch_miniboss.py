@@ -103,8 +103,8 @@ def create_witch_palette():
         create_material("Witch_CovenPlum_Mat",    (0.145, 0.024, 0.068), metallic=0.08, roughness=0.68),
         create_material("Witch_SlateLeather_Mat", (0.058, 0.055, 0.085), metallic=0.18, roughness=0.52),
         create_material("Witch_AgedBronze_Mat",   (0.680, 0.470, 0.175), metallic=0.90, roughness=0.28),
-        create_material("Witch_PaleSkin_Mat",     (0.540, 0.580, 0.520), metallic=0.00, roughness=0.52),
-        create_material("Witch_SilverHair_Mat",   (0.620, 0.650, 0.710), metallic=0.10, roughness=0.58),
+        create_material("Witch_PaleSkin_Mat",     (0.560, 0.600, 0.540), metallic=0.00, roughness=0.52),
+        create_material("Witch_SilverHair_Mat",   (0.360, 0.385, 0.445), metallic=0.00, roughness=0.70),
         create_material("Witch_CharredWand_Mat",  (0.075, 0.048, 0.036), metallic=0.05, roughness=0.74),
         create_material("Witch_SkullBone_Mat",    (0.760, 0.710, 0.580), metallic=0.04, roughness=0.42),
         create_material(
@@ -629,28 +629,58 @@ def build_witch_meshes(arm_obj, mats):
     # Dark plum witch lips
     body.add_ellipsoid((0.0, -0.118, 1.580), (0.028, 0.014, 0.009), 1, "Jaw", 8, 6)
 
-    # Long Wild Silver-Ash Side & Back Hair Locks (visible both under hat AND when hat is thrown!)
-    for side, sx in (("R", -1.0), ("L", 1.0)):
-        body.add_swept_tube(
-            [
-                (sx * 0.095, -0.02, 1.69),
-                (sx * 0.122, -0.05, 1.56),
-                (sx * 0.135, -0.08, 1.41),
-                (sx * 0.118, -0.09, 1.27),
-            ],
-            [0.038, 0.034, 0.024, 0.008],
-            5, f"Hair_{side}", segments=8
+    # Subtle pointed witch ears beneath side hair
+    for sx in (-1.0, 1.0):
+        body.add_tapered(
+            (sx * 0.098, -0.005, 1.652),
+            (sx * 0.124, 0.015, 1.678),
+            0.016, 0.004, 4, "Head", segments=7
         )
-    # Back hair cascade
-    for hx in (-0.065, 0.0, 0.065):
+
+    # Nape & lower-back hair base (fits cleanly under the hat while preventing bare skull gaps)
+    body.add_ellipsoid((0.0, 0.036, 1.635), (0.098, 0.088, 0.082), 5, "Head", 14, 10)
+
+    # Flowing Silver-Ash Side & Back Hair Locks (visible both under hat AND when hat is thrown!)
+    for side, sx in (("R", -1.0), ("L", 1.0)):
+        # Primary face-framing lock curving softly behind cheekbones
         body.add_swept_tube(
             [
-                (hx, 0.085, 1.68),
-                (hx * 1.25, 0.135, 1.50),
-                (hx * 1.40, 0.175, 1.28),
-                (hx * 1.50, 0.205, 1.08),
+                (sx * 0.094, -0.030, 1.695),
+                (sx * 0.114, -0.048, 1.600),
+                (sx * 0.118, -0.056, 1.485),
+                (sx * 0.108, -0.048, 1.365),
+                (sx * 0.095, -0.035, 1.265),
             ],
-            [0.048, 0.044, 0.032, 0.010],
+            [0.030, 0.028, 0.023, 0.015, 0.005],
+            5, ["Head", f"Hair_{side}", f"Hair_{side}", f"Hair_{side}", f"Hair_{side}"], segments=8
+        )
+        # Secondary layered lock framing the neck/collarbone
+        body.add_swept_tube(
+            [
+                (sx * 0.086, 0.020, 1.675),
+                (sx * 0.118, 0.025, 1.560),
+                (sx * 0.124, 0.035, 1.425),
+                (sx * 0.112, 0.045, 1.290),
+            ],
+            [0.034, 0.030, 0.021, 0.007],
+            5, ["Head", f"Hair_{side}", f"Hair_{side}", f"Hair_{side}"], segments=8
+        )
+    # Rich layered back hair cascade (5 overlapping tapered locks)
+    for hx, z_end, y_push in (
+        (-0.082, 1.18, 0.185),
+        (-0.042, 1.10, 0.210),
+        (0.000,  1.06, 0.220),
+        (0.042,  1.10, 0.210),
+        (0.082,  1.18, 0.185),
+    ):
+        body.add_swept_tube(
+            [
+                (hx, 0.072, 1.675),
+                (hx * 1.18, 0.125, 1.520),
+                (hx * 1.32, 0.165, 1.320),
+                (hx * 1.38, y_push, z_end),
+            ],
+            [0.042, 0.040, 0.029, 0.008],
             5, ["Head", "Hair_Back_1", "Hair_Back_1", "Hair_Back_2"], segments=8
         )
 
@@ -782,30 +812,72 @@ def build_witch_meshes(arm_obj, mats):
     st1.finalize(arm_obj)
 
     # =========================================================================
-    # 6. STAGE 2 (<= 50% HP — HAT THROWN!): UNBOUND WILD HAIR CROWN & HEX FISSURES
+    # 6. STAGE 2 (<= 50% HP — HAT THROWN!): UNBOUND FLOWING WITCH HAIR & HEX FISSURES
     # =========================================================================
     st2 = SkinnedMeshBuilder("Witch_Stage2_UnboundHairAndCracks", mats)
-    # Full wild silver-ash witch hair crown exposed now that her hat is flying in battle!
-    st2.add_ellipsoid((0.0, 0.01, 1.715), (0.116, 0.128, 0.092), 5, "Head", 16, 12)
-    crown_spikes = [
-        ((-0.07, -0.03, 1.76), (-0.16, 0.04, 1.88)),
-        ((0.07, -0.03, 1.76), (0.16, 0.04, 1.88)),
-        ((-0.04, 0.06, 1.78), (-0.10, 0.18, 1.93)),
-        ((0.04, 0.06, 1.78), (0.10, 0.18, 1.93)),
-        ((0.0, 0.08, 1.77), (0.0, 0.24, 1.90)),
-    ]
-    for p0, p1 in crown_spikes:
-        st2.add_tapered(p0, p1, 0.034, 0.006, 5, "Head", 7)
 
-    # Floating Emerald Soul-Link Circlet above her bare head (visually links her shared HP to the Flying Hat!)
-    for r_i in range(10):
-        ang = (r_i / 10.0) * math.tau
+    # Fitted full hair scalp wrap covering the pale crown completely (zero bald dome peeking through!)
+    st2.add_ellipsoid((0.0, 0.004, 1.698), (0.114, 0.125, 0.098), 5, "Head", 20, 14)
+    # Smooth center-parted left & right hair volume lobes for a sleek sculpted crown
+    for sx in (-1.0, 1.0):
         st2.add_ellipsoid(
-            (math.cos(ang) * 0.145, math.sin(ang) * 0.145, 1.83),
-            (0.016, 0.016, 0.024),
-            8 if r_i % 2 == 0 else 9,
-            "Head", 6, 5
+            (sx * 0.038, 0.000, 1.722),
+            (0.078, 0.118, 0.068),
+            5, "Head", 16, 12, (6, sx * -12, 0)
         )
+        # Sculpted swept curtain bangs arching smoothly from the center part & framing cheeks
+        st2.add_swept_tube(
+            [
+                (sx * 0.004, -0.098, 1.756),
+                (sx * 0.056, -0.112, 1.740),
+                (sx * 0.096, -0.088, 1.700),
+                (sx * 0.113, -0.056, 1.630),
+                (sx * 0.112, -0.042, 1.540),
+            ],
+            [0.016, 0.025, 0.023, 0.016, 0.005],
+            5, ["Head", "Head", "Head", f"Hair_{'L' if sx > 0 else 'R'}", f"Hair_{'L' if sx > 0 else 'R'}"], segments=10
+        )
+        # Secondary sleek temple wisps swept back behind the ears
+        st2.add_swept_tube(
+            [
+                (sx * 0.052, -0.055, 1.746),
+                (sx * 0.110, -0.020, 1.710),
+                (sx * 0.132, 0.045, 1.635),
+                (sx * 0.134, 0.105, 1.525),
+            ],
+            [0.018, 0.026, 0.021, 0.006],
+            5, ["Head", "Head", f"Hair_{'L' if sx > 0 else 'R'}", f"Hair_{'L' if sx > 0 else 'R'}"], segments=10
+        )
+
+    # Flowing windswept back locks emerging smoothly from under the crown (no lumpy top ridge!)
+    back_crown_strands = [
+        (0.000,  0.045, 1.750,  0.000, 0.145, 1.720,  0.000, 0.228, 1.580,  0.000, 0.258, 1.390, 0.038),
+        (-0.044, 0.040, 1.746, -0.072, 0.135, 1.712, -0.098, 0.215, 1.568, -0.112, 0.242, 1.380, 0.034),
+        (0.044,  0.040, 1.746,  0.072, 0.135, 1.712,  0.098, 0.215, 1.568,  0.112, 0.242, 1.380, 0.034),
+        (-0.080, 0.022, 1.734, -0.120, 0.105, 1.692, -0.148, 0.175, 1.550, -0.158, 0.205, 1.370, 0.030),
+        (0.080,  0.022, 1.734,  0.120, 0.105, 1.692,  0.148, 0.175, 1.550,  0.158, 0.205, 1.370, 0.030),
+        (-0.026, 0.068, 1.715, -0.056, 0.165, 1.640, -0.078, 0.238, 1.470, -0.090, 0.272, 1.275, 0.035),
+        (0.026,  0.068, 1.715,  0.056, 0.165, 1.640,  0.078, 0.238, 1.470,  0.090, 0.272, 1.275, 0.035),
+    ]
+    for x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, r_mid in back_crown_strands:
+        st2.add_swept_tube(
+            [(x0, y0, z0), (x1, y1, z1), (x2, y2, z2), (x3, y3, z3)],
+            [r_mid * 0.55, r_mid, r_mid * 0.68, 0.006],
+            5, ["Head", "Head", "Hair_Back_1", "Hair_Back_2"], segments=8
+        )
+
+    # Fitted Dark-Fantasy Witch Hair Circlet (aged bronze & coven soul gem cleanly resting on the hairline)
+    circlet_pts = []
+    for c_i in range(15):
+        ang = math.radians(-145 + (c_i / 14.0) * 290.0) - math.pi * 0.5
+        cx = math.cos(ang) * 0.116
+        cy = math.sin(ang) * 0.125 - 0.003
+        cz = 1.732 + (0.012 if abs(cx) < 0.03 else -0.004)
+        circlet_pts.append((cx, cy, cz))
+    st2.add_swept_tube(circlet_pts, [0.0075] * len(circlet_pts), 3, "Head", segments=6, cap_start=True, cap_end=True)
+    # Sharp bronze crest + small glowing emerald soul-link stone on her brow
+    st2.add_box((0.0, -0.126, 1.744), (0.030, 0.012, 0.036), (-12, 0, 0), 3, "Head", top_taper=0.35)
+    st2.add_ellipsoid((0.0, -0.131, 1.742), (0.010, 0.007, 0.014), 8, "Head", 8, 6)
 
     # Glowing green & violet hex-fissures cracking open across her chest & casting arms!
     fissures = [

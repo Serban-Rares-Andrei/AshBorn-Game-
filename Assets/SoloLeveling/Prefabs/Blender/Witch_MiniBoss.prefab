@@ -127,6 +127,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoarHealthAndXP
   isBoss: 1
+  enemyLevel: 1
+  enemyArmor: 0
+  rankCategory: 1
+  bossUniqueKey: 
   maxHealth: 460
   currentHealth: 460
   stage1WoundThreshold: 0.75
@@ -141,7 +145,7 @@ MonoBehaviour:
   playerTarget: {fileID: 0}
   totalXpReward: 480
   xpOrbCount: 24
-  dissolveDelay: 1.55
+  dissolveDelay: 2.1
   burstRadius: 2.15
   hoverTime: 0.28
   orbSpeed: 11
@@ -160,6 +164,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SoloLeveling.World.WitchMiniBossEnemy
   bossTitle: "Morwenna, Vr\u0103jitoarea Cabanei"
   bossRank: "[LV.5 \xB7 MINI-BOSS CABAN\u0102]"
+  resolvedWitchLevel: 5
   bossMaxHealth: 460
   greenMagicDamage: 16.5
   flyingHatDamage: 13.5
@@ -171,12 +176,12 @@ MonoBehaviour:
   stage1Threshold: 0.75
   stage2HatUnlockThreshold: 0.5
   stage3FrenzyThreshold: 0.25
-  walkSpeed: 3.35
+  walkSpeed: 3.15
   aggroRange: 30
   leashRange: 55
   preferredCastMinDist: 5.4
   preferredCastMaxDist: 11.2
-  meleeRange: 2.55
+  meleeRange: 2.75
   snapToWorldHeightField: 1
   flyingHatPrefab: {fileID: 3830015535381008028, guid: df1e3d320c95e4a1e885e0bd2fce1668, type: 3}
   eyesIntactMesh: {fileID: 0}

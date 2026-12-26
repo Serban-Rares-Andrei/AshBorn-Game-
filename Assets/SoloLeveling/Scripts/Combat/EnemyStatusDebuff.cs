@@ -27,6 +27,9 @@ namespace SoloLeveling.Combat
         private float _venomTickTimer;
         private float _venomDmgPerTick;
 
+        public bool HasActiveSunder => _sunderTimer > 0f;
+        public float SunderDamageBonus => _sunderTimer > 0f ? _sunderDmgBonus : 0f;
+
         public float GetIncomingDamageMultiplier(WeaponType weapon)
         {
             float mult = 1f;

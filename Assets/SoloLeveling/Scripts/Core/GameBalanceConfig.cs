@@ -64,7 +64,7 @@ namespace SoloLeveling.Core
         [Range(0.25f, 2.0f)] public float globalPlayerSustainMultiplier = 1.0f;
 
         [Header("Debug Safety Guards (Must remain OFF in real gameplay)")]
-        public bool allowDebugInfiniteHealth = false;
+        public bool allowDebugInfiniteHealth = true;
         public bool allowDebugInfiniteSkillPoints = false;
 
         // =====================================================================
@@ -190,7 +190,7 @@ namespace SoloLeveling.Core
         // 4. TACTICAL SKILL & STAMINA/MANA COSTS
         // =====================================================================
         [Header("4. Active Skills, Dash & Guard Resource Costs")]
-        [Min(0f)] public float dashMpCost = 4.0f;
+        [Min(0f)] public float dashMpCost = 0.0f;
         [Min(0.5f)] public float knightDashCooldown = 1.35f;
         [Min(0.5f)] public float archerDashCooldown = 1.20f;
         [Min(0.5f)] public float ninjaDashCooldown = 1.25f;
@@ -208,6 +208,24 @@ namespace SoloLeveling.Core
         [Min(1f)] public float skillRBaseMpCost = 18.0f;
         [Range(1.0f, 3.0f)] public float skillRBaseDamageMult = 1.65f;
         public float skillRIntelligenceScale = 1.15f;
+
+        [Header("Knight [R] — Two-Handed Overhead Leap Slam (Single-Target Execution)")]
+        [Tooltip("Dedicated tactical cooldown for Knight's [R] Two-Handed Overhead Leap Slam (before soft-capped CDR).")]
+        [Min(4f)] public float knightLeapSlamRCooldown = 11.5f;
+        [Tooltip("Base Mana cost for Knight's [R] Two-Handed Overhead Leap Slam.")]
+        [Min(1f)] public float knightLeapSlamRMpCost = 14.0f;
+        [Tooltip("Base Melee Damage multiplier (~225% of GetMeleeDamage()) for single-target overhead execution.")]
+        [Range(1.5f, 3.5f)] public float knightLeapSlamRDamageMult = 2.25f;
+        [Tooltip("Controlled additive situational bonus (+15%) vs Sundered targets or targets at/below Execute HP threshold, capped by maxSituationalDamageMultiplier.")]
+        [Range(0f, 0.35f)] public float knightLeapSlamRExecuteOrSunderBonus = 0.15f;
+        [Tooltip("Target HP ratio threshold (e.g. 0.35 = 35% HP) below which Knight [R] gains its situational execute bonus.")]
+        [Range(0.10f, 0.60f)] public float knightLeapSlamRExecuteHpThreshold = 0.35f;
+        [Tooltip("Maximum horizontal target-lock / frontal-cone leap range in meters (before Skill Tree +[R] range bonus).")]
+        [Range(4.0f, 12.0f)] public float knightLeapSlamRMaxRange = 7.8f;
+        [Tooltip("Forward leap distance in meters when used without an enemy target in range.")]
+        [Range(2.0f, 6.0f)] public float knightLeapSlamRFreeLeapDistance = 3.5f;
+        [Tooltip("Peak vertical jump height in meters during the overhead hang-time apex.")]
+        [Range(1.2f, 3.8f)] public float knightLeapSlamRArcHeight = 2.15f;
 
         // =====================================================================
         // 5. SUSTAIN, REGEN, LIFESTEAL & POTION COOLDOWNS

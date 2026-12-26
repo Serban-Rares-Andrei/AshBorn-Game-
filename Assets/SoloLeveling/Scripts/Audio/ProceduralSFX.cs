@@ -140,6 +140,16 @@ namespace SoloLeveling.Audio
                 float ring2 = Mathf.Sin(2f * Mathf.PI * 1770f * t) * 0.24f;
                 return (ring1 + ring2) * env;
             });
+
+            // Heavy Two-Handed War-Axe Overhead Leap Slam Impact (sub-bass earth thud + steel cleave ring)
+            _clips["leap_slam"] = CreateToneClip("KnightLeapSlamImpact", 0.38f, (t, dur) =>
+            {
+                float thudEnv = Mathf.Exp(-t * 9.5f);
+                float subDrop = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(195f, 38f, Mathf.Clamp01(t / 0.22f)) * t) * 0.68f;
+                float crunch = (Random.value * 2f - 1f) * Mathf.Exp(-t * 24f) * 0.36f;
+                float steelCleave = (Mathf.Sin(2f * Mathf.PI * 920f * t) * 0.24f + Mathf.Sin(2f * Mathf.PI * 1480f * t) * 0.18f) * Mathf.Exp(-t * 14f);
+                return (subDrop + crunch + steelCleave) * thudEnv;
+            });
         }
 
         private AudioClip CreateToneClip(string name, float duration, System.Func<float, float, float> sampleFunc)

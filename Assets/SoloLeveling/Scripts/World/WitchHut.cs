@@ -47,7 +47,6 @@ namespace SoloLeveling.World
 
         private Transform _meshRoot;
         private Transform _indoorCauldron;
-        private Transform _outdoorCauldron;
         private Light _cauldronLight;
         private Light _lanternLight;
         private Light _ritualLight;
@@ -230,8 +229,13 @@ namespace SoloLeveling.World
             if (_meshRoot == null) return;
             foreach (Transform t in _meshRoot.GetComponentsInChildren<Transform>(true))
             {
-                if (t.name.StartsWith("OpenDoor") || t.name.StartsWith("DoorBand"))
+                if (t.name.StartsWith("OpenDoor") ||
+                    t.name.StartsWith("DoorBand") ||
+                    t.name == "YardProp_OutdoorCauldron" ||
+                    t.name.StartsWith("OutCauld_"))
+                {
                     t.gameObject.SetActive(false);
+                }
             }
         }
 
@@ -528,7 +532,6 @@ namespace SoloLeveling.World
                 if (n.StartsWith("FloorPlanks")) floorTransform = mf.transform;
                 else if (n.StartsWith("WallBackWood")) backWallTransform = mf.transform;
                 else if (n.StartsWith("CauldronBrew")) { cauldronTransform = mf.transform; _indoorCauldron = mf.transform; }
-                else if (n.StartsWith("OutCauld_Brew")) _outdoorCauldron = mf.transform;
                 else if (n.StartsWith("LanternCore")) lanternTransform = mf.transform;
                 else if (n.StartsWith("Ritual_Center")) ritualTransform = mf.transform;
 
@@ -544,7 +547,6 @@ namespace SoloLeveling.World
                     n.StartsWith("DoorPost") ||
                     n.StartsWith("CornerPost") ||
                     n.StartsWith("CauldronPot") ||
-                    n.StartsWith("OutCauld_Pot") ||
                     n.StartsWith("PotionCrate") ||
                     n.StartsWith("AlchemyTableTop") ||
                     n.EndsWith("_Post") ||
@@ -602,9 +604,9 @@ namespace SoloLeveling.World
 
         private void SetupSpookyParticles()
         {
-            Transform outBrew = FindChildByPrefix(_meshRoot, "OutCauld_Brew");
-            if (outBrew != null && transform.Find("OutdoorCauldronSpores") == null)
-                SpawnSporeEmitter("OutdoorCauldronSpores", outBrew.position + Vector3.up * 0.12f, new Color(0.25f, 1.0f, 0.45f, 0.85f), 0.35f, 12f);
+            Transform legacyOutSpores = transform.Find("OutdoorCauldronSpores");
+            if (legacyOutSpores != null)
+                Destroy(legacyOutSpores.gameObject);
 
             Transform inBrew = FindChildByPrefix(_meshRoot, "CauldronBrew");
             if (inBrew != null && transform.Find("IndoorCauldronSpores") == null)
@@ -842,6 +844,12 @@ namespace SoloLeveling.World
             // Let the swirling mist build up clearly for ~1.10s before Morwenna emerges inside it!
             yield return new WaitForSeconds(1.10f);
 
+            if (_activeSmokeVfx != null)
+            {
+                var smokeCtrl = _activeSmokeVfx.GetComponent<WitchApparitionSmokeVFX>();
+                if (smokeCtrl != null) smokeCtrl.TriggerRevealBurst();
+            }
+
             SpawnWitchMiniBossFromSmoke(witchSpawnWorld, outwardDir);
             PlayWitchLaugh();
             FloatingTextManager.SpawnText(
@@ -854,7 +862,13 @@ namespace SoloLeveling.World
             yield return new WaitForSeconds(2.35f);
 
             if (_activeWindVfx != null) { Destroy(_activeWindVfx); _activeWindVfx = null; }
-            if (_activeSmokeVfx != null) { Destroy(_activeSmokeVfx, 0.45f); _activeSmokeVfx = null; }
+            if (_activeSmokeVfx != null)
+            {
+                var smokeCtrl = _activeSmokeVfx.GetComponent<WitchApparitionSmokeVFX>();
+                if (smokeCtrl != null) smokeCtrl.StopAndDissipate();
+                else Destroy(_activeSmokeVfx, 0.45f);
+                _activeSmokeVfx = null;
+            }
 
             // STEP 4: Smoothly return camera behind the player aimed straight at Morwenna to begin battle!
             Vector3 lookTarget = _spawnedWitch != null
@@ -885,24 +899,8 @@ namespace SoloLeveling.World
 
         private GameObject SpawnBlenderMysteriousSmoke(Vector3 pos, Vector3 forwardDir)
         {
-            if (mysteriousSmokePrefab != null)
-            {
-                GameObject inst = Instantiate(mysteriousSmokePrefab, pos, Quaternion.LookRotation(forwardDir, Vector3.up));
-                inst.name = "Witch_Mysterious_Smoke_VFX";
-
-                // Add an eerie emerald-violet occult light inside the swirling smoke column
-                var lightGo = new GameObject("SmokeOccultLight");
-                lightGo.transform.SetParent(inst.transform, false);
-                lightGo.transform.localPosition = new Vector3(0f, 1.15f, 0.25f);
-                var l = lightGo.AddComponent<Light>();
-                l.type = LightType.Point;
-                l.color = new Color(0.24f, 0.96f, 0.56f);
-                l.range = 6.8f;
-                l.intensity = 3.2f;
-                l.shadows = LightShadows.None;
-                return inst;
-            }
-            return null;
+            var smokeVfx = CombatVFX.SpawnWitchApparitionSmoke(pos, forwardDir);
+            return smokeVfx != null ? smokeVfx.gameObject : null;
         }
 
         private void SpawnWitchMiniBossFromSmoke(Vector3 spawnPos, Vector3 faceDir)

@@ -883,9 +883,9 @@ namespace SoloLeveling.Core
 
                     // Center Crown: Warlord (4)
                     nodes.Add(Make("knight_c1", "Battlefield Grit", "Warlord Crown", "Conserve mana and endure longer skirmishes.\n+10 Max HP  ·  +1.2 Armor  ·  -10% Skill MP Costs.", "knight_origin", 4, PosC1, SkillBranchSide.CenterLight, SkillIconType.Shield));
-                    nodes.Add(Make("knight_c2", "Earthshaker Slam", "Warlord · [R+]", "Supercharge your [R] Shockwave.\n+22% [R] Damage  ·  +1.2m Shockwave Radius.", "knight_c1", 10, PosC2, SkillBranchSide.CenterLight, SkillIconType.Shockwave));
+                    nodes.Add(Make("knight_c2", "Skybreaker Leap [R+]", "Warlord · [R+]", "Empower your Two-Handed Overhead Leap Slam [R].\n+22% [R] Single-Target Slam Dmg  ·  +1.2m Leap Target Range.", "knight_c1", 10, PosC2, SkillBranchSide.CenterLight, SkillIconType.Axe));
                     nodes.Add(Make("knight_c3", "Vanguard Banner", "Warlord · Momentum", "Build steady frontline battle fervor.\nEvery 3rd melee hit grants +3% Damage (up to 4 stacks for 5s).", "knight_c2", 13, PosC3, SkillBranchSide.CenterLight, SkillIconType.Axe, cost: 2));
-                    nodes.Add(Make("knight_c4", "Colossus Crown", "Warlord Capstone", "Ascend to supreme vanguard mastery.\n+22 Max HP  ·  +10% All Damage  ·  +15% [R] Cooldown Reduction.", "knight_c3", 18, PosC4, SkillBranchSide.CenterLight, SkillIconType.Crown, isCapstone: true, cost: 3));
+                    nodes.Add(Make("knight_c4", "Colossus Crown", "Warlord Capstone", "Ascend to supreme vanguard mastery.\n+22 Max HP  ·  +10% All Damage  ·  +15% [R] Leap Slam CDR.", "knight_c3", 18, PosC4, SkillBranchSide.CenterLight, SkillIconType.Crown, isCapstone: true, cost: 3));
 
                     // Knight Dark Roots (9)
                     nodes.Add(MakeRoot("knight_root_l1", "Bloodforged Edge", "Blood Pact (West)", "War Axe hits leech 2.5% of damage dealt (50% vs Bosses).\nPact: -60% out-of-combat HP regeneration.", "knight_origin", 1, 4, PosRootL1, SkillIconType.Blood));
@@ -917,7 +917,7 @@ namespace SoloLeveling.Core
                     nodes.Add(Make("archer_r3a", "Fluid Aim", "Windstride Branch", "Maintain footwork while drawing your bow.\n+22% Move Speed while Aiming.", "archer_r2", 7, PosR3a, SkillBranchSide.RightLight, SkillIconType.Feather));
                     nodes.Add(Make("archer_r3b", "Windborne Spirit", "Windstride Branch", "Channel ambient wind into mana recovery.\n+25% MP Regen  ·  +10 Max MP  ·  +4% Move Speed.", "archer_r2", 7, PosR3b, SkillBranchSide.RightLight, SkillIconType.Wind));
                     nodes.Add(Make("archer_r4a", "Tempest Stride", "Windstride Branch", "Roll Dash sharpens your reflexes.\nAfter Roll: +10% Move Speed & +6% Crit for 2.2s.", "archer_r2", 10, PosR4a, SkillBranchSide.RightLight, SkillIconType.Agility));
-                    nodes.Add(Make("archer_r4b", "Snap-Draw Reflex", "Windstride · Tempo", "Flow from an evasive roll into a quickened shot.\nAfter Rolling, your next Bow shot charges 38% faster (+1.5 Dash MP Cost).", "archer_r3b", 10, PosR4b, SkillBranchSide.RightLight, SkillIconType.Bow));
+                    nodes.Add(Make("archer_r4b", "Snap-Draw Reflex", "Windstride · Tempo", "Flow from an evasive roll into a quickened shot.\nAfter Rolling, your next Bow shot charges 38% faster.", "archer_r3b", 10, PosR4b, SkillBranchSide.RightLight, SkillIconType.Bow));
                     nodes.Add(Make("archer_r5a", "Gale Decoy", "Windstride · Peel", "Punish beasts that lunge into melee.\nRolling blasts nearby enemies (35% Bow Dmg).", "archer_r3a", 13, PosR5a, SkillBranchSide.RightLight, SkillIconType.Wind, cost: 2));
                     nodes.Add(Make("archer_r5b", "Phantom Wind", "Windstride Capstone", "Elusive grace across the battlefield.\n+8% Move Speed  ·  +16 Max HP  ·  +5% Crit  ·  8% Evasive Mitigation.\nTrade-off: -4% Attack Damage.", "archer_r4a", 16, PosR5b, SkillBranchSide.RightLight, SkillIconType.Crown, isCapstone: true, cost: 2));
 

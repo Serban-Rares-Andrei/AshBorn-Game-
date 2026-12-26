@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SoloLeveling.Visuals
@@ -56,8 +57,11 @@ namespace SoloLeveling.Visuals
     public static class CombatVFX
     {
         private static Texture2D _softRadialTex;
+        private static Texture2D _smokeCloudTex;
         private static Material _sparkParticleMat;
         private static Material _dustParticleMat;
+        private static Material _smokeCloudMat;
+        private static Material _smokeGlowCloudMat;
 
         private static Texture2D GetSoftRadialTexture()
         {
@@ -81,18 +85,58 @@ namespace SoloLeveling.Visuals
             return _softRadialTex;
         }
 
-        private static Material GetParticleMat(bool additiveGlow)
+        /// <summary>
+        /// Procedural 128x128 billowy FBM cloud puff texture so smoke particles look like
+        /// organic swirling mist & smoke clouds rather than smooth radial circles or polygons.
+        /// </summary>
+        private static Texture2D GetSmokeCloudTexture()
         {
-            if (additiveGlow && _sparkParticleMat != null) return _sparkParticleMat;
-            if (!additiveGlow && _dustParticleMat != null) return _dustParticleMat;
+            if (_smokeCloudTex != null) return _smokeCloudTex;
+            const int size = 128;
+            _smokeCloudTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            _smokeCloudTex.wrapMode = TextureWrapMode.Clamp;
+            _smokeCloudTex.filterMode = FilterMode.Bilinear;
 
+            Color[] cols = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (float)y / (size - 1);
+                float dy = ny * 2f - 1f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (float)x / (size - 1);
+                    float dx = nx * 2f - 1f;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                    // 4-octave Perlin FBM turbulence for realistic wispy smoke edges
+                    float n1 = Mathf.PerlinNoise(nx * 3.4f + 1.7f, ny * 3.4f + 4.3f);
+                    float n2 = Mathf.PerlinNoise(nx * 6.8f + 9.1f, ny * 6.8f + 2.6f) * 0.50f;
+                    float n3 = Mathf.PerlinNoise(nx * 13.6f + 3.2f, ny * 13.6f + 7.9f) * 0.25f;
+                    float n4 = Mathf.PerlinNoise(nx * 24.0f + 5.5f, ny * 24.0f + 1.1f) * 0.12f;
+                    float fbm = (n1 + n2 + n3 + n4) / 1.87f;
+
+                    float distortedDist = dist + (0.48f - fbm) * 0.36f;
+                    float radial = Mathf.SmoothStep(0.95f, 0.14f, distortedDist);
+                    float puffDensity = Mathf.Lerp(0.58f, 1.0f, fbm);
+                    float alpha = Mathf.Clamp01(radial * puffDensity);
+                    float shade = Mathf.Lerp(0.76f, 1.0f, fbm);
+                    cols[y * size + x] = new Color(shade, shade, shade, alpha * alpha);
+                }
+            }
+            _smokeCloudTex.SetPixels(cols);
+            _smokeCloudTex.Apply();
+            return _smokeCloudTex;
+        }
+
+        private static Material CreateParticleMaterial(Texture2D tex, bool additiveGlow)
+        {
             Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (sh == null) sh = Shader.Find("Particles/Standard Unlit");
             if (sh == null) sh = Shader.Find("Sprites/Default");
 
             var mat = new Material(sh);
-            mat.SetTexture("_BaseMap", GetSoftRadialTexture());
-            mat.mainTexture = GetSoftRadialTexture();
+            mat.SetTexture("_BaseMap", tex);
+            mat.mainTexture = tex;
             mat.SetFloat("_Surface", 1f);
             mat.SetFloat("_Blend", additiveGlow ? 2f : 0f);
             mat.SetFloat("_SrcBlend", 5f);
@@ -100,11 +144,46 @@ namespace SoloLeveling.Visuals
             mat.SetFloat("_ZWrite", 0f);
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.SetOverrideTag("RenderType", "Transparent");
-            mat.renderQueue = 3000;
+            mat.renderQueue = additiveGlow ? 3010 : 3000;
+            return mat;
+        }
 
+        private static Material GetParticleMat(bool additiveGlow)
+        {
+            if (additiveGlow && _sparkParticleMat != null) return _sparkParticleMat;
+            if (!additiveGlow && _dustParticleMat != null) return _dustParticleMat;
+
+            var mat = CreateParticleMaterial(GetSoftRadialTexture(), additiveGlow);
             if (additiveGlow) _sparkParticleMat = mat;
             else _dustParticleMat = mat;
             return mat;
+        }
+
+        private static Material GetSmokeCloudMat(bool additiveGlow)
+        {
+            if (additiveGlow && _smokeGlowCloudMat != null) return _smokeGlowCloudMat;
+            if (!additiveGlow && _smokeCloudMat != null) return _smokeCloudMat;
+
+            var mat = CreateParticleMaterial(GetSmokeCloudTexture(), additiveGlow);
+            if (additiveGlow) _smokeGlowCloudMat = mat;
+            else _smokeCloudMat = mat;
+            return mat;
+        }
+
+        /// <summary>
+        /// Spawns a multi-layered atmospheric dark-fantasy smoke column & ground mist vortex
+        /// for Morwenna's cabin ambush apparition (replacing rigid polygon strips).
+        /// </summary>
+        public static WitchApparitionSmokeVFX SpawnWitchApparitionSmoke(Vector3 pos, Vector3 forwardDir)
+        {
+            Vector3 fwd = Vector3.ProjectOnPlane(forwardDir, Vector3.up);
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+
+            var go = new GameObject("Witch_Mysterious_Smoke_VFX");
+            go.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd.normalized, Vector3.up));
+            var ctrl = go.AddComponent<WitchApparitionSmokeVFX>();
+            ctrl.Initialize(GetSmokeCloudMat(false), GetSmokeCloudMat(true), GetParticleMat(true));
+            return ctrl;
         }
 
         /// <summary>
@@ -563,6 +642,668 @@ namespace SoloLeveling.Visuals
             trail.sharedMaterial = GetParticleMat(additiveGlow: true);
             trail.startColor = new Color(color.r, color.g, color.b, Mathf.Max(color.a, 0.65f));
             trail.endColor = new Color(color.r, color.g, color.b, 0f);
+        }
+
+        /// <summary>
+        /// Takeoff burst when the Knight launches vertically into the Two-Handed Overhead Leap Slam [R].
+        /// </summary>
+        public static void SpawnKnightLeapTakeoffBurst(Vector3 groundPos, Vector3 forwardDir)
+        {
+            SpawnSandDustCloud(groundPos, 0.88f);
+
+            var draftGo = new GameObject("KnightLeapTakeoffDraftVFX");
+            draftGo.transform.SetPositionAndRotation(groundPos + Vector3.up * 0.18f, Quaternion.Euler(-90f, 0f, 0f));
+            var ps = draftGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 0.32f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.28f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(6.5f, 12.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.10f);
+            main.startColor = new Color(0.96f, 0.92f, 0.80f, 0.48f);
+
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, 16) });
+
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Cone;
+            sh.angle = 18f;
+            sh.radius = 0.42f;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(1.0f, 0.94f, 0.78f), 0f), new GradientColorKey(new Color(0.84f, 0.76f, 0.62f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.48f, 0.2f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            var psr = draftGo.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Stretch;
+            psr.velocityScale = 0.045f;
+            psr.lengthScale = 3.2f;
+            psr.sharedMaterial = GetParticleMat(additiveGlow: true);
+            ps.Play();
+            Object.Destroy(draftGo, 0.7f);
+        }
+
+        /// <summary>
+        /// Concentrated Single-Target Two-Handed Overhead Axe Slam Impact VFX:
+        ///   1) Vertical downward steel/amber guillotine cleave streak,
+        ///   2) Focused directional ground fissure scar + tight sub-blade compression pulse (not a wide AoE ring),
+        ///   3) High-velocity anvil sparks, rock/earth grit, and concentrated dust cloud.
+        /// </summary>
+        public static void SpawnKnightLeapSlamImpact(Vector3 bladeGroundPos, Vector3 forwardDir, bool hitTarget, bool isCrit)
+        {
+            Vector3 fwd = Vector3.ProjectOnPlane(forwardDir, Vector3.up);
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            fwd.Normalize();
+            Quaternion fwdRot = Quaternion.LookRotation(fwd, Vector3.up);
+
+            Color coreAmber = isCrit
+                ? new Color(1.0f, 0.86f, 0.32f, 1f)
+                : new Color(1.0f, 0.64f, 0.22f, 1f);
+
+            // 1. Vertical Guillotine Cleave Slash Pillar dropping onto the impact point
+            var slashGo = new GameObject("KnightLeapVerticalCleaveVFX");
+            slashGo.transform.SetPositionAndRotation(bladeGroundPos + Vector3.up * 2.15f, Quaternion.Euler(90f, 0f, 0f));
+            var psSlash = slashGo.AddComponent<ParticleSystem>();
+            psSlash.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var sm = psSlash.main;
+            sm.playOnAwake = false;
+            sm.loop = false;
+            sm.duration = 0.22f;
+            sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.10f, 0.18f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(14f, 22f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.16f);
+            sm.startColor = coreAmber;
+
+            var se = psSlash.emission;
+            se.rateOverTime = 0f;
+            se.SetBursts(new[] { new ParticleSystem.Burst(0f, 14) });
+
+            var ssh = psSlash.shape;
+            ssh.shapeType = ParticleSystemShapeType.Box;
+            ssh.scale = new Vector3(0.10f, 0.55f, 0.18f);
+
+            var scol = psSlash.colorOverLifetime;
+            scol.enabled = true;
+            var sgrad = new Gradient();
+            sgrad.SetKeys(
+                new[] { new GradientColorKey(new Color(1f, 0.96f, 0.82f), 0f), new GradientColorKey(coreAmber, 0.45f), new GradientColorKey(new Color(0.92f, 0.34f, 0.08f), 1f) },
+                new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.75f, 0.4f), new GradientAlphaKey(0f, 1f) });
+            scol.color = sgrad;
+
+            var spsr = slashGo.GetComponent<ParticleSystemRenderer>();
+            spsr.renderMode = ParticleSystemRenderMode.Stretch;
+            spsr.velocityScale = 0.055f;
+            spsr.lengthScale = 4.6f;
+            spsr.sharedMaterial = GetParticleMat(additiveGlow: true);
+            psSlash.Play();
+            Object.Destroy(slashGo, 0.48f);
+
+            // 2. Focused Ground Fissure Crack directly along the axe blade line + tight concentrated pulse
+            var fissureRoot = new GameObject("KnightLeapGroundFissureVFX");
+            fissureRoot.transform.SetPositionAndRotation(bladeGroundPos + Vector3.up * 0.045f, fwdRot);
+
+            var mainCrack = ModelBuilder.CreateArmorMeshPart(
+                ArmorShape.FlatCircularDisc,
+                fissureRoot.transform,
+                "BladeFissureCore",
+                Vector3.zero,
+                new Vector3(0.22f, 1f, 1.95f),
+                GetParticleMat(additiveGlow: true));
+            var crackAnim = mainCrack.AddComponent<TransientVFX>();
+            crackAnim.duration = 0.42f;
+            crackAnim.startScale = new Vector3(0.14f, 1f, 0.75f);
+            crackAnim.endScale = new Vector3(0.32f, 1f, 2.35f);
+
+            // Two tight splinter cracks branching slightly off the main axe cleave line
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var branch = ModelBuilder.CreateArmorMeshPart(
+                    ArmorShape.FlatCircularDisc,
+                    fissureRoot.transform,
+                    $"BladeFissureSplinter_{side}",
+                    new Vector3(side * 0.18f, 0.005f, 0.22f),
+                    new Vector3(0.09f, 1f, 0.95f),
+                    GetParticleMat(additiveGlow: true));
+                branch.transform.localRotation = Quaternion.Euler(0f, side * 24f, 0f);
+                var bAnim = branch.AddComponent<TransientVFX>();
+                bAnim.duration = 0.36f;
+                bAnim.startScale = new Vector3(0.05f, 1f, 0.35f);
+                bAnim.endScale = new Vector3(0.12f, 1f, 1.15f);
+            }
+
+            // Tight concentrated sub-blade compression ring (~2.3m max diameter — strictly single-target footprint!)
+            var tightPulse = ModelBuilder.CreateArmorMeshPart(
+                ArmorShape.FlatCircularDisc,
+                null,
+                "LeapSlamConcentratedPulse",
+                bladeGroundPos + Vector3.up * 0.055f,
+                Vector3.one * 0.4f,
+                GetParticleMat(additiveGlow: true));
+            var pulseVfx = tightPulse.AddComponent<TransientVFX>();
+            pulseVfx.duration = 0.24f;
+            pulseVfx.startScale = new Vector3(0.45f, 1f, 0.45f);
+            pulseVfx.endScale = new Vector3(hitTarget ? 2.45f : 2.05f, 1f, hitTarget ? 2.45f : 2.05f);
+
+            Object.Destroy(fissureRoot, 0.46f);
+
+            // 3. Heavy V-Spray Anvil Sparks + Concentrated Dust Plume
+            SpawnSandDustCloud(bladeGroundPos, hitTarget ? 1.18f : 0.96f);
+            SpawnHitSparks(bladeGroundPos + Vector3.up * 0.35f, coreAmber, isCrit ? 18 : (hitTarget ? 14 : 10));
+
+            var emberGo = new GameObject("KnightLeapImpactEmbersVFX");
+            emberGo.transform.SetPositionAndRotation(bladeGroundPos + Vector3.up * 0.14f, Quaternion.Euler(-90f, 0f, 0f));
+            var psEmber = emberGo.AddComponent<ParticleSystem>();
+            psEmber.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var emMain = psEmber.main;
+            emMain.playOnAwake = false;
+            emMain.loop = false;
+            emMain.duration = 0.55f;
+            emMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            emMain.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.52f);
+            emMain.startSpeed = new ParticleSystem.MinMaxCurve(4.8f, 11.5f);
+            emMain.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+            emMain.gravityModifier = 1.95f;
+            emMain.startColor = coreAmber;
+
+            var emBurst = psEmber.emission;
+            emBurst.rateOverTime = 0f;
+            emBurst.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(hitTarget ? 26 : 18)) });
+
+            var emShape = psEmber.shape;
+            emShape.shapeType = ParticleSystemShapeType.Cone;
+            emShape.angle = 34f;
+            emShape.radius = 0.20f;
+
+            var emCol = psEmber.colorOverLifetime;
+            emCol.enabled = true;
+            emCol.color = sgrad;
+
+            var emPsr = emberGo.GetComponent<ParticleSystemRenderer>();
+            emPsr.renderMode = ParticleSystemRenderMode.Stretch;
+            emPsr.velocityScale = 0.04f;
+            emPsr.lengthScale = 2.4f;
+            emPsr.sharedMaterial = GetParticleMat(additiveGlow: true);
+            psEmber.Play();
+            Object.Destroy(emberGo, 0.80f);
+
+            // Brief warm impact flash light at blade strike point
+            var flashGo = new GameObject("KnightLeapImpactFlashLight");
+            flashGo.transform.position = bladeGroundPos + Vector3.up * 0.55f;
+            var light = flashGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = coreAmber;
+            light.range = 4.2f;
+            light.intensity = hitTarget ? 4.2f : 2.8f;
+            light.shadows = LightShadows.None;
+            Object.Destroy(flashGo, 0.14f);
+        }
+    }
+
+    /// <summary>
+    /// Multi-layered procedural billowing smoke & eerie mist controller for Morwenna's apparition.
+    /// Phases:
+    ///   1) Buildup: thick creeping ground fog + swirling dark-violet rising smoke column + occult embers.
+    ///   2) TriggerRevealBurst(): parts the smoke outward around Morwenna as she emerges and dims the center haze.
+    ///   3) StopAndDissipate(): gracefully stops new emission and fades out the occult light before cleanup.
+    /// </summary>
+    public class WitchApparitionSmokeVFX : MonoBehaviour
+    {
+        private readonly List<ParticleSystem> _allSystems = new List<ParticleSystem>();
+        private ParticleSystem _coreColumn;
+        private ParticleSystem _groundMist;
+        private ParticleSystem _innerOccultMist;
+        private ParticleSystem _partingBurst;
+        private Light _occultLight;
+
+        private bool _fadingOut;
+        private float _fadeTimer;
+        private float _fadeDuration = 1.4f;
+        private float _lightPeakIntensity = 3.2f;
+        private float _lightPulseTimer;
+
+        public void Initialize(Material smokeMat, Material glowSmokeMat, Material sparkMat)
+        {
+            BuildCoreColumn(smokeMat);
+            BuildGroundMist(smokeMat);
+            BuildInnerOccultMist(glowSmokeMat);
+            BuildOccultEmbers(sparkMat);
+            BuildPartingRevealBurst(smokeMat);
+            BuildOccultLight();
+        }
+
+        public void TriggerRevealBurst()
+        {
+            if (_partingBurst != null)
+            {
+                _partingBurst.Play();
+            }
+
+            // Thin out the dense center column slightly once Morwenna appears so she's framed clearly in the mist
+            if (_coreColumn != null)
+            {
+                var em = _coreColumn.emission;
+                em.rateOverTime = 16f;
+            }
+            if (_innerOccultMist != null)
+            {
+                var em = _innerOccultMist.emission;
+                em.rateOverTime = 8f;
+            }
+
+            _lightPulseTimer = 0.75f;
+        }
+
+        public void StopAndDissipate(float lightFadeSeconds = 1.4f, float destroyDelay = 3.2f)
+        {
+            _fadingOut = true;
+            _fadeDuration = Mathf.Max(0.2f, lightFadeSeconds);
+            _fadeTimer = _fadeDuration;
+
+            for (int i = 0; i < _allSystems.Count; i++)
+            {
+                if (_allSystems[i] != null)
+                {
+                    _allSystems[i].Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                }
+            }
+
+            Destroy(gameObject, destroyDelay);
+        }
+
+        private void Update()
+        {
+            if (_occultLight == null) return;
+
+            if (_fadingOut)
+            {
+                _fadeTimer = Mathf.Max(0f, _fadeTimer - Time.deltaTime);
+                _occultLight.intensity = _lightPeakIntensity * (_fadeTimer / _fadeDuration);
+                return;
+            }
+
+            float flicker = Mathf.Sin(Time.time * 7.5f) * 0.35f + Mathf.Sin(Time.time * 13.2f) * 0.18f;
+            float pulse = 0f;
+            if (_lightPulseTimer > 0f)
+            {
+                _lightPulseTimer = Mathf.Max(0f, _lightPulseTimer - Time.deltaTime);
+                pulse = (_lightPulseTimer / 0.75f) * 2.2f;
+            }
+            _occultLight.intensity = Mathf.Max(0.5f, _lightPeakIntensity + flicker + pulse);
+        }
+
+        private void BuildOccultLight()
+        {
+            var lightGo = new GameObject("SmokeOccultLight");
+            lightGo.transform.SetParent(transform, false);
+            lightGo.transform.localPosition = new Vector3(0f, 1.15f, 0.25f);
+            _occultLight = lightGo.AddComponent<Light>();
+            _occultLight.type = LightType.Point;
+            _occultLight.color = new Color(0.26f, 0.96f, 0.56f);
+            _occultLight.range = 7.2f;
+            _occultLight.intensity = _lightPeakIntensity;
+            _occultLight.shadows = LightShadows.None;
+        }
+
+        private void BuildCoreColumn(Material smokeMat)
+        {
+            var go = new GameObject("SmokeCoreColumn");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            _coreColumn = go.AddComponent<ParticleSystem>();
+            _coreColumn.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _allSystems.Add(_coreColumn);
+
+            var main = _coreColumn.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.duration = 2.0f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.45f, 2.20f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.85f, 1.55f);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.10f, 1.95f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = -0.08f;
+            main.maxParticles = 140;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.08f, 0.06f, 0.12f, 0.72f),
+                new Color(0.20f, 0.10f, 0.26f, 0.64f));
+
+            var em = _coreColumn.emission;
+            em.enabled = true;
+            em.rateOverTime = 36f;
+            em.SetBursts(new[]
+            {
+                new ParticleSystem.Burst(0.00f, 22),
+                new ParticleSystem.Burst(0.20f, 14),
+            });
+
+            var shape = _coreColumn.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 18f;
+            shape.radius = 0.72f;
+            shape.radiusThickness = 0.65f;
+
+            var vel = _coreColumn.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            vel.orbitalZ = 1.65f;
+            vel.radial = -0.18f;
+
+            var rot = _coreColumn.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-0.9f, 0.9f);
+
+            var sz = _coreColumn.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.45f),
+                new Keyframe(0.25f, 1.05f),
+                new Keyframe(1f, 1.70f)));
+
+            var col = _coreColumn.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(0.14f, 0.09f, 0.20f), 0f),
+                    new GradientColorKey(new Color(0.22f, 0.11f, 0.30f), 0.45f),
+                    new GradientColorKey(new Color(0.08f, 0.07f, 0.12f), 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.0f, 0f),
+                    new GradientAlphaKey(0.76f, 0.18f),
+                    new GradientAlphaKey(0.55f, 0.62f),
+                    new GradientAlphaKey(0.0f, 1f)
+                });
+            col.color = grad;
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sortMode = ParticleSystemSortMode.Distance;
+            psr.sharedMaterial = smokeMat;
+
+            _coreColumn.Play();
+        }
+
+        private void BuildGroundMist(Material smokeMat)
+        {
+            var go = new GameObject("GroundFogVortex");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.18f, 0f);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            _groundMist = go.AddComponent<ParticleSystem>();
+            _groundMist.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _allSystems.Add(_groundMist);
+
+            var main = _groundMist.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.duration = 2.0f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.65f);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.35f, 2.25f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.maxParticles = 90;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.11f, 0.12f, 0.16f, 0.56f),
+                new Color(0.16f, 0.10f, 0.22f, 0.52f));
+
+            var em = _groundMist.emission;
+            em.enabled = true;
+            em.rateOverTime = 24f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, 18) });
+
+            var shape = _groundMist.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 1.05f;
+            shape.radiusThickness = 0.75f;
+
+            var vel = _groundMist.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            vel.orbitalZ = -1.35f;
+            vel.radial = 0.75f;
+
+            var rot = _groundMist.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-0.55f, 0.55f);
+
+            var sz = _groundMist.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.65f, 1f, 1.85f));
+
+            var col = _groundMist.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(0.14f, 0.15f, 0.20f), 0f),
+                    new GradientColorKey(new Color(0.10f, 0.16f, 0.18f), 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.0f, 0f),
+                    new GradientAlphaKey(0.58f, 0.20f),
+                    new GradientAlphaKey(0.0f, 1f)
+                });
+            col.color = grad;
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sortMode = ParticleSystemSortMode.Distance;
+            psr.sharedMaterial = smokeMat;
+
+            _groundMist.Play();
+        }
+
+        private void BuildInnerOccultMist(Material glowSmokeMat)
+        {
+            var go = new GameObject("OccultInnerMist");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            _innerOccultMist = go.AddComponent<ParticleSystem>();
+            _innerOccultMist.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _allSystems.Add(_innerOccultMist);
+
+            var main = _innerOccultMist.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.duration = 2.0f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.95f, 1.55f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.65f, 1.25f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.85f, 1.45f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.maxParticles = 60;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.14f, 0.88f, 0.42f, 0.26f),
+                new Color(0.52f, 0.18f, 0.92f, 0.24f));
+
+            var em = _innerOccultMist.emission;
+            em.enabled = true;
+            em.rateOverTime = 16f;
+
+            var shape = _innerOccultMist.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 14f;
+            shape.radius = 0.48f;
+
+            var vel = _innerOccultMist.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            vel.orbitalZ = 2.1f;
+
+            var sz = _innerOccultMist.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.55f, 1f, 1.45f));
+
+            var col = _innerOccultMist.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(0.20f, 0.95f, 0.48f), 0f),
+                    new GradientColorKey(new Color(0.56f, 0.22f, 0.96f), 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.0f, 0f),
+                    new GradientAlphaKey(0.28f, 0.25f),
+                    new GradientAlphaKey(0.0f, 1f)
+                });
+            col.color = grad;
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sharedMaterial = glowSmokeMat;
+
+            _innerOccultMist.Play();
+        }
+
+        private void BuildOccultEmbers(Material sparkMat)
+        {
+            var go = new GameObject("OccultAshEmbers");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _allSystems.Add(ps);
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.duration = 2.0f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 2.0f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.0f, 2.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.09f);
+            main.maxParticles = 60;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.22f, 1.00f, 0.48f, 0.95f),
+                new Color(0.68f, 0.30f, 1.00f, 0.95f));
+
+            var em = ps.emission;
+            em.enabled = true;
+            em.rateOverTime = 20f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 22f;
+            shape.radius = 0.78f;
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            vel.orbitalZ = 2.4f;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.32f, 1f, 0.56f), 0f), new GradientColorKey(new Color(0.66f, 0.28f, 1f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.95f, 0.2f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sharedMaterial = sparkMat;
+
+            ps.Play();
+        }
+
+        private void BuildPartingRevealBurst(Material smokeMat)
+        {
+            var go = new GameObject("PartingRevealSmokeBurst");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            _partingBurst = go.AddComponent<ParticleSystem>();
+            _partingBurst.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _allSystems.Add(_partingBurst);
+
+            var main = _partingBurst.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 1.4f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.85f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 4.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.25f, 2.15f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = -0.06f;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.10f, 0.08f, 0.16f, 0.78f),
+                new Color(0.24f, 0.12f, 0.30f, 0.70f));
+
+            var em = _partingBurst.emission;
+            em.enabled = true;
+            em.rateOverTime = 0f;
+            em.SetBursts(new[]
+            {
+                new ParticleSystem.Burst(0.00f, 26),
+                new ParticleSystem.Burst(0.14f, 14),
+            });
+
+            var shape = _partingBurst.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.55f;
+
+            var limit = _partingBurst.limitVelocityOverLifetime;
+            limit.enabled = true;
+            limit.dampen = 0.22f;
+            limit.limit = 0.9f;
+
+            var rot = _partingBurst.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-1.1f, 1.1f);
+
+            var sz = _partingBurst.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.65f, 1f, 1.95f));
+
+            var col = _partingBurst.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(0.18f, 0.11f, 0.26f), 0f),
+                    new GradientColorKey(new Color(0.10f, 0.09f, 0.15f), 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.80f, 0f),
+                    new GradientAlphaKey(0.55f, 0.40f),
+                    new GradientAlphaKey(0.0f, 1f)
+                });
+            col.color = grad;
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sortMode = ParticleSystemSortMode.Distance;
+            psr.sharedMaterial = smokeMat;
         }
     }
 }

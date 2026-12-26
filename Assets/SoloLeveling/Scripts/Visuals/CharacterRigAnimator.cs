@@ -92,6 +92,10 @@ namespace SoloLeveling.Visuals
         private float _whirlwindDuration = 1.40f;
         private int _whirlwindWhipCount;
 
+        private float _leapSlamTimer;
+        private float _leapSlamDuration = 1.26f;
+        private int _leapSlamWhipStage;
+
         [System.Serializable]
         private struct JsonVec3 { public float x; public float y; public float z; }
         [System.Serializable]
@@ -111,6 +115,8 @@ namespace SoloLeveling.Visuals
 
         private static WhirlwindClipJson _cachedWhirlwindClip;
         private static bool _whirlwindLoadAttempted;
+        private static WhirlwindClipJson _cachedLeapSlamClip;
+        private static bool _leapSlamLoadAttempted;
         private Dictionary<string, (Transform pivot, Quaternion rest)> _whirlwindBoneMap;
 
         private Vector2 _smoothedHeadLook;
@@ -321,10 +327,23 @@ namespace SoloLeveling.Visuals
         {
             EnsureWhirlwindClipLoaded();
             _attackTimer = 0f;
+            _leapSlamTimer = 0f;
             _whirlwindDuration = Mathf.Max(0.6f, duration);
             _whirlwindTimer = _whirlwindDuration;
             _whirlwindWhipCount = 0;
             if (clothPhysics != null) clothPhysics.AddAttackWhipImpulse(22f, 48f);
+        }
+
+        public void TriggerLeapSlamR(float duration = 1.26f)
+        {
+            EnsureLeapSlamClipLoaded();
+            _attackTimer = 0f;
+            _whirlwindTimer = 0f;
+            _staggerTimer = 0f;
+            _leapSlamDuration = Mathf.Max(0.75f, duration);
+            _leapSlamTimer = _leapSlamDuration;
+            _leapSlamWhipStage = 0;
+            if (clothPhysics != null) clothPhysics.AddAttackWhipImpulse(-14f, 0f);
         }
 
         private void LateUpdate()
@@ -433,6 +452,32 @@ namespace SoloLeveling.Visuals
             else
             {
                 AnimateGroundedHipsAndLegs(moveFactor, breath, idleSway, idleSway2, bankRoll, accelPitch, attacking, attackT, attackEnv, dt);
+            }
+
+            // 1b. Blender-authored R Two-Handed Overhead Leap Slam Clip Override (uninterruptible by minor hit-recoil)
+            if (_leapSlamTimer > 0f)
+            {
+                _leapSlamTimer -= dt;
+                float u = 1f - Mathf.Clamp01(_leapSlamTimer / _leapSlamDuration);
+                float envIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.08f));
+                float envOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((u - 0.90f) / 0.10f));
+                float blendW = envIn * envOut;
+
+                if (u >= 0.21f && _leapSlamWhipStage == 0)
+                {
+                    _leapSlamWhipStage = 1;
+                    if (clothPhysics != null) clothPhysics.AddDashWindGust(24f);
+                }
+                else if (u >= 0.58f && _leapSlamWhipStage == 1)
+                {
+                    _leapSlamWhipStage = 2;
+                    if (clothPhysics != null) clothPhysics.AddAttackWhipImpulse(36f, 0f);
+                }
+
+                if (weaponSwingTrail != null) weaponSwingTrail.emitting = (u >= 0.52f && u <= 0.78f);
+                ApplyLeapSlamClipPose(u, blendW);
+                ApplyTwoHandedLeftArmIK(dt, wantIk: false);
+                return;
             }
 
             // 2. Stagger Hit-Recoil Override
@@ -1204,18 +1249,8 @@ namespace SoloLeveling.Visuals
             SetRest(capeOrTailPivot, _restCapeRot, Quaternion.Euler(22f + Mathf.Sin(_walkCycle * 2f) * 12f, Mathf.Cos(_walkCycle) * 14f, 0f));
         }
 
-        private void EnsureWhirlwindClipLoaded()
+        private void EnsureBoneMapInitialized()
         {
-            if (!_whirlwindLoadAttempted)
-            {
-                _whirlwindLoadAttempted = true;
-                TextAsset ta = Resources.Load<TextAsset>("KnightWhirlwindClip");
-                if (ta != null)
-                {
-                    _cachedWhirlwindClip = JsonUtility.FromJson<WhirlwindClipJson>(ta.text);
-                }
-            }
-
             if (_whirlwindBoneMap == null)
             {
                 _whirlwindBoneMap = new Dictionary<string, (Transform pivot, Quaternion rest)>
@@ -1243,44 +1278,97 @@ namespace SoloLeveling.Visuals
             }
         }
 
-        private void ApplyWhirlwindClipPose(float normalizedT, float blendWeight)
+        private void EnsureWhirlwindClipLoaded()
         {
-            EnsureWhirlwindClipLoaded();
-            if (_cachedWhirlwindClip == null || _cachedWhirlwindClip.frameCount < 2)
+            if (!_whirlwindLoadAttempted)
             {
-                // Procedural fallback if clip asset is missing
-                SlerpRest(bodyRoot, _restBodyRot, Quaternion.Euler(10f, normalizedT * 720f, 0f), blendWeight);
-                return;
+                _whirlwindLoadAttempted = true;
+                TextAsset ta = Resources.Load<TextAsset>("KnightWhirlwindClip");
+                if (ta != null)
+                {
+                    _cachedWhirlwindClip = JsonUtility.FromJson<WhirlwindClipJson>(ta.text);
+                }
             }
+            EnsureBoneMapInitialized();
+        }
 
-            float fIdx = Mathf.Clamp(normalizedT * (_cachedWhirlwindClip.frameCount - 1), 0f, _cachedWhirlwindClip.frameCount - 1);
+        private void EnsureLeapSlamClipLoaded()
+        {
+            if (!_leapSlamLoadAttempted)
+            {
+                _leapSlamLoadAttempted = true;
+                TextAsset ta = Resources.Load<TextAsset>("KnightLeapSlamClip");
+                if (ta != null)
+                {
+                    _cachedLeapSlamClip = JsonUtility.FromJson<WhirlwindClipJson>(ta.text);
+                }
+            }
+            EnsureBoneMapInitialized();
+        }
+
+        private static Quaternion ShortestPathQuat(Quaternion reference, Quaternion candidate)
+        {
+            return Quaternion.Dot(reference, candidate) < 0f
+                ? new Quaternion(-candidate.x, -candidate.y, -candidate.z, -candidate.w)
+                : candidate;
+        }
+
+        private void ApplySampledBlenderClipPose(WhirlwindClipJson clip, float normalizedT, float blendWeight)
+        {
+            if (clip == null || clip.frameCount < 2) return;
+
+            float fIdx = Mathf.Clamp(normalizedT * (clip.frameCount - 1), 0f, clip.frameCount - 1);
             int i0 = Mathf.FloorToInt(fIdx);
-            int i1 = Mathf.Min(i0 + 1, _cachedWhirlwindClip.frameCount - 1);
+            int i1 = Mathf.Min(i0 + 1, clip.frameCount - 1);
             float frac = fIdx - i0;
 
-            if (bodyRoot != null && _cachedWhirlwindClip.hipsOffsets != null && _cachedWhirlwindClip.hipsOffsets.Length > i1)
+            if (bodyRoot != null && clip.hipsOffsets != null && clip.hipsOffsets.Length > i1)
             {
-                JsonVec3 o0 = _cachedWhirlwindClip.hipsOffsets[i0];
-                JsonVec3 o1 = _cachedWhirlwindClip.hipsOffsets[i1];
+                JsonVec3 o0 = clip.hipsOffsets[i0];
+                JsonVec3 o1 = clip.hipsOffsets[i1];
                 Vector3 off = Vector3.Lerp(new Vector3(o0.x, o0.y, o0.z), new Vector3(o1.x, o1.y, o1.z), frac);
                 Vector3 localOff = bodyRoot.parent != null ? bodyRoot.parent.InverseTransformDirection(transform.TransformDirection(off)) : off;
                 bodyRoot.localPosition = Vector3.Lerp(bodyRoot.localPosition, _baseBodyLocalPos + localOff, blendWeight);
             }
 
-            if (_cachedWhirlwindClip.tracks == null) return;
-            for (int t = 0; t < _cachedWhirlwindClip.tracks.Length; t++)
+            if (clip.tracks == null) return;
+            for (int t = 0; t < clip.tracks.Length; t++)
             {
-                WhirlwindTrackJson tr = _cachedWhirlwindClip.tracks[t];
+                WhirlwindTrackJson tr = clip.tracks[t];
                 if (tr == null || tr.rotations == null || tr.rotations.Length <= i1) continue;
                 if (!_whirlwindBoneMap.TryGetValue(tr.bone, out var entry) || entry.pivot == null) continue;
 
                 JsonQuat r0 = tr.rotations[i0];
                 JsonQuat r1 = tr.rotations[i1];
                 Quaternion q0 = new Quaternion(r0.x, r0.y, r0.z, r0.w);
-                Quaternion q1 = new Quaternion(r1.x, r1.y, r1.z, r1.w);
+                Quaternion q1 = ShortestPathQuat(q0, new Quaternion(r1.x, r1.y, r1.z, r1.w));
                 Quaternion delta = Quaternion.Slerp(q0, q1, frac);
-                entry.pivot.localRotation = Quaternion.Slerp(entry.pivot.localRotation, entry.rest * delta, blendWeight);
+                Quaternion targetLocal = ShortestPathQuat(entry.pivot.localRotation, entry.rest * delta);
+                entry.pivot.localRotation = Quaternion.Slerp(entry.pivot.localRotation, targetLocal, blendWeight);
             }
+        }
+
+        private void ApplyWhirlwindClipPose(float normalizedT, float blendWeight)
+        {
+            EnsureWhirlwindClipLoaded();
+            if (_cachedWhirlwindClip == null || _cachedWhirlwindClip.frameCount < 2)
+            {
+                SlerpRest(bodyRoot, _restBodyRot, Quaternion.Euler(10f, normalizedT * 720f, 0f), blendWeight);
+                return;
+            }
+            ApplySampledBlenderClipPose(_cachedWhirlwindClip, normalizedT, blendWeight);
+        }
+
+        private void ApplyLeapSlamClipPose(float normalizedT, float blendWeight)
+        {
+            EnsureLeapSlamClipLoaded();
+            if (_cachedLeapSlamClip == null || _cachedLeapSlamClip.frameCount < 2)
+            {
+                float slamPitch = normalizedT < 0.56f ? Mathf.Lerp(12f, -18f, normalizedT / 0.56f) : Mathf.Lerp(-18f, 22f, (normalizedT - 0.56f) / 0.44f);
+                SlerpRest(bodyRoot, _restBodyRot, Quaternion.Euler(slamPitch, 0f, 0f), blendWeight);
+                return;
+            }
+            ApplySampledBlenderClipPose(_cachedLeapSlamClip, normalizedT, blendWeight);
         }
     }
 }

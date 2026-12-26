@@ -469,12 +469,15 @@ namespace SoloLeveling.UI
                         || (HunterStats.Instance.activeWeapon == WeaponType.Bow && !HunterStats.Instance.SkillBonuses.unlocksArcherArrowRainQ));
                 float qReady = qLocked ? 0f : 1f - Mathf.Clamp01(hc.SkillQReadyRemaining / Mathf.Max(0.1f, hc.ActiveSkillQCooldown));
                 float rReady = 1f - Mathf.Clamp01(hc.SkillRReadyRemaining / Mathf.Max(0.1f, hc.ActiveSkillRCooldown));
+                bool hasRMp = HunterStats.Instance == null || HunterStats.Instance.currentMP >= hc.ActiveSkillRMpCost;
                 _qCooldownFill.fillAmount = qReady;
                 _rCooldownFill.fillAmount = rReady;
                 _qKeyLabel.color = qLocked
                     ? new Color(0.55f, 0.38f, 0.35f, 0.45f)
                     : (qReady >= 0.99f ? new Color(0.92f, 0.86f, 0.72f, 0.95f) : new Color(0.55f, 0.55f, 0.55f, 0.55f));
-                _rKeyLabel.color = rReady >= 0.99f ? new Color(0.92f, 0.86f, 0.72f, 0.95f) : new Color(0.55f, 0.55f, 0.55f, 0.55f);
+                _rKeyLabel.color = rReady >= 0.99f
+                    ? (hasRMp ? new Color(0.92f, 0.86f, 0.72f, 0.95f) : new Color(0.46f, 0.62f, 0.78f, 0.70f))
+                    : new Color(0.55f, 0.55f, 0.55f, 0.55f);
             }
 
             // Target Enemy Upper Bar (supports both MonsterEnemy knights & BoarHealthAndXP boars!)
@@ -1050,9 +1053,9 @@ namespace SoloLeveling.UI
             CreateCrispText(panel, "Title", "CHOOSE YOUR HUNTER", 20, TextAnchor.MiddleCenter, new Vector2(30, -24), new Vector2(800, 32), gold, FontStyle.Bold);
             CreateCrispText(panel, "Sub", "Each hunter wields a unique weapon and distinct dash technique", 13, TextAnchor.MiddleCenter, new Vector2(30, -58), new Vector2(800, 22), silver);
 
-            BuildClassCard(panel, 0, "VANGUARD KNIGHT", "Weapon: War Axe (Melee)", "Dash: Armored Charge", "Portraits/knight_portrait", new Vector2(32, -104), gold, ivory, () => ChooseClass(HeroClassType.Knight));
-            BuildClassCard(panel, 1, "FOREST ARCHER", "Weapon: Recurve Bow", "Dash: Acrobatic Roll", "Portraits/archer_portrait", new Vector2(304, -104), gold, ivory, () => ChooseClass(HeroClassType.Archer));
-            BuildClassCard(panel, 2, "SHADOW NINJA", "Weapon: Crimson Shuriken", "Dash: Smoke Teleport", "Portraits/ninja_portrait", new Vector2(576, -104), gold, ivory, () => ChooseClass(HeroClassType.Ninja));
+            BuildClassCard(panel, 0, "VANGUARD KNIGHT", "Weapon: War Axe (Melee)", "Dash: Armored Charge · [R] Leap Slam", "Portraits/knight_portrait", new Vector2(32, -104), gold, ivory, () => ChooseClass(HeroClassType.Knight));
+            BuildClassCard(panel, 1, "FOREST ARCHER", "Weapon: Recurve Bow", "Dash: Acrobatic Roll · [R] Shockwave", "Portraits/archer_portrait", new Vector2(304, -104), gold, ivory, () => ChooseClass(HeroClassType.Archer));
+            BuildClassCard(panel, 2, "SHADOW NINJA", "Weapon: Crimson Shuriken", "Dash: Smoke Teleport · [R] Shockwave", "Portraits/ninja_portrait", new Vector2(576, -104), gold, ivory, () => ChooseClass(HeroClassType.Ninja));
 
             _charSelectOverlay.SetActive(false);
         }

@@ -13,6 +13,7 @@ Material:
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
   - _ALPHAPREMULTIPLY_ON
+  - _EMISSION
   - _SURFACE_TYPE_TRANSPARENT
   m_InvalidKeywords: []
   m_LightmapFlags: 1
@@ -116,7 +117,7 @@ Material:
     - _Smoothness: 0.78
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
-    - _SrcBlend: 1
+    - _SrcBlend: 5
     - _SrcBlendAlpha: 1
     - _Surface: 1
     - _WorkflowMode: 1
@@ -124,7 +125,7 @@ Material:
     - _ZWrite: 0
     m_Colors:
     - _BaseColor: {r: 0.56, g: 0.2, b: 0.98, a: 0.72}
-    - _Color: {r: 0.56, g: 0.19999996, b: 0.97999996, a: 0.72}
+    - _Color: {r: 0.56, g: 0.2, b: 0.98, a: 0.72}
     - _EmissionColor: {r: 2.432, g: 0.91199994, b: 3.8, a: 3.8}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

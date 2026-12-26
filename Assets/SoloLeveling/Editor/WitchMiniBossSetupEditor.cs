@@ -157,7 +157,7 @@ namespace SoloLeveling.Editor
             new MatSpec { name = "Witch_SlateLeather_Mat", baseColor = new Color(0.095f, 0.090f, 0.135f, 1f), metallic = 0.16f, smoothness = 0.46f },
             new MatSpec { name = "Witch_AgedBronze_Mat",   baseColor = new Color(0.680f, 0.470f, 0.180f, 1f), metallic = 0.88f, smoothness = 0.72f },
             new MatSpec { name = "Witch_PaleSkin_Mat",     baseColor = new Color(0.600f, 0.640f, 0.580f, 1f), metallic = 0.00f, smoothness = 0.44f },
-            new MatSpec { name = "Witch_SilverHair_Mat",   baseColor = new Color(0.660f, 0.690f, 0.750f, 1f), metallic = 0.10f, smoothness = 0.40f },
+            new MatSpec { name = "Witch_SilverHair_Mat",   baseColor = new Color(0.380f, 0.405f, 0.465f, 1f), metallic = 0.00f, smoothness = 0.28f },
             new MatSpec { name = "Witch_CharredWand_Mat",  baseColor = new Color(0.110f, 0.072f, 0.054f, 1f), metallic = 0.04f, smoothness = 0.26f },
             new MatSpec { name = "Witch_SkullBone_Mat",    baseColor = new Color(0.760f, 0.710f, 0.580f, 1f), metallic = 0.04f, smoothness = 0.54f },
             new MatSpec

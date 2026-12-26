@@ -91,6 +91,9 @@ namespace SoloLeveling.Player
         private float _ninjaAmbushTimer;
         private float _archerRollBuffTimer;
         private float _archerSkillQLockTimer;
+        private bool _isKnightLeapingR;
+        private bool _isKnightWhirlwindingQ;
+        private Coroutine _knightLeapSlamRoutine;
         private int _bowShotCounter;
         private int _meleeHitCounter;
         private bool _cutsceneLocked;
@@ -125,13 +128,31 @@ namespace SoloLeveling.Player
             get
             {
                 var stats = HunterStats.Instance;
-                float baseCd = stats != null ? stats.Balance.skillRBaseCooldown : skillRCooldown;
+                bool isKnightMelee = stats != null
+                    ? stats.activeWeapon == WeaponType.Melee
+                    : _activeClass == HeroClassType.Knight;
+                float baseCd = stats != null
+                    ? (isKnightMelee ? stats.Balance.knightLeapSlamRCooldown : stats.Balance.skillRBaseCooldown)
+                    : skillRCooldown;
                 float cdr = stats != null ? stats.GetEffectiveCooldownReduction(stats.SkillBonuses.skillRCooldownReductionPct) : 0f;
-                return Mathf.Max(8.0f, baseCd * (1f - cdr));
+                float minCd = isKnightMelee ? 5.5f : 8.0f;
+                return Mathf.Max(minCd, baseCd * (1f - cdr));
+            }
+        }
+        public float ActiveSkillRMpCost
+        {
+            get
+            {
+                var stats = HunterStats.Instance;
+                if (stats == null) return 14f;
+                bool isKnightMelee = stats.activeWeapon == WeaponType.Melee;
+                float baseMp = isKnightMelee ? stats.Balance.knightLeapSlamRMpCost : stats.Balance.skillRBaseMpCost;
+                return stats.GetEffectiveMpCost(baseMp);
             }
         }
         public float DashReadyRemaining => Mathf.Max(0f, _dashCdTimer);
         public bool IsDashing => _dashTimer > 0f;
+        public bool IsKnightLeapingR => _isKnightLeapingR;
         public bool IsGuarding => _isGuarding;
         public bool IsInCutscene => _cutsceneLocked;
 
@@ -143,6 +164,7 @@ namespace SoloLeveling.Player
 
             if (locked)
             {
+                CancelKnightLeapSlamIfActive();
                 _isGuarding = false;
                 _isNinjaAiming = false;
                 _dashTimer = 0f;
@@ -161,6 +183,7 @@ namespace SoloLeveling.Player
 
         public void LaunchWindKnockback(Vector3 horizontalVelocity, float upwardPop = 4.6f, float duration = 0.72f, Vector3? faceWorldTarget = null)
         {
+            CancelKnightLeapSlamIfActive();
             _dashTimer = 0f;
             _attackLungeTimer = 0f;
             _isGuarding = false;
@@ -313,6 +336,8 @@ namespace SoloLeveling.Player
 
         public void ApplyHeroClassVisual(HeroClassType heroClass)
         {
+            CancelKnightLeapSlamIfActive();
+            _isKnightWhirlwindingQ = false;
             _activeClass = heroClass;
             _ninjaTeleportPending = false;
             _isNinjaAiming = false;
@@ -375,6 +400,8 @@ namespace SoloLeveling.Player
 
         private void TeleportToRespawn()
         {
+            CancelKnightLeapSlamIfActive();
+            _isKnightWhirlwindingQ = false;
             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.ClearLockOn();
             _cc.enabled = false;
             transform.position = respawnPoint;
@@ -567,6 +594,14 @@ namespace SoloLeveling.Player
 
         private void HandleGuardInput()
         {
+            if (_isKnightLeapingR || _isKnightWhirlwindingQ)
+            {
+                _isGuarding = false;
+                _isNinjaAiming = false;
+                if (rigAnimator != null) rigAnimator.isGuarding = false;
+                return;
+            }
+
             var mouse = Mouse.current;
             bool wantRmb = mouse != null && mouse.rightButton.isPressed;
             bool usingShuriken = HunterStats.Instance != null
@@ -601,6 +636,13 @@ namespace SoloLeveling.Player
 
         private void HandleMovement()
         {
+            if (_isKnightLeapingR)
+            {
+                if (_dashCdTimer > 0f) _dashCdTimer -= Time.deltaTime;
+                _smoothedPlanarVel = Vector3.zero;
+                return;
+            }
+
             var kb = Keyboard.current;
             if (kb == null) return;
 
@@ -632,10 +674,11 @@ namespace SoloLeveling.Player
             {
                 var stats = HunterStats.Instance;
                 var cfg = stats != null ? stats.Balance : GameBalanceConfig.Instance;
-                float extraSnapCost = (_activeClass == HeroClassType.Archer && bonuses.archerRollInstantDraw) ? 1.5f : 0f;
-                float dashMpNeeded = stats != null ? stats.GetEffectiveMpCost(cfg.dashMpCost + extraSnapCost) : cfg.dashMpCost;
+                float dashMpNeeded = (cfg != null && cfg.dashMpCost > 0f && stats != null)
+                    ? stats.GetEffectiveMpCost(cfg.dashMpCost)
+                    : 0f;
 
-                if (stats != null && !stats.TrySpendMP(dashMpNeeded))
+                if (dashMpNeeded > 0f && stats != null && !stats.TrySpendMP(dashMpNeeded))
                 {
                     FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.1f, "LOW MP", new Color(0.65f, 0.82f, 0.92f), 20);
                     if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
@@ -938,7 +981,7 @@ namespace SoloLeveling.Player
             if (blightedShot)
             {
                 dmgMult *= (1f + bonuses.blightedFullChargeBonus);
-                if (bonuses.blightedFullChargeHpCostPct > 0f && stats.currentHP > stats.maxHP * 0.15f)
+                if (!stats.IsDebugInfiniteHealthActive && bonuses.blightedFullChargeHpCostPct > 0f && stats.currentHP > stats.maxHP * 0.15f)
                 {
                     float drain = Mathf.Max(1f, stats.maxHP * bonuses.blightedFullChargeHpCostPct);
                     stats.currentHP = Mathf.Max(1f, stats.currentHP - drain);
@@ -968,6 +1011,8 @@ namespace SoloLeveling.Player
         private void HandleCombatAndSkills()
         {
             if (_attackCdTimer > 0f) _attackCdTimer -= Time.deltaTime;
+            if (_isKnightLeapingR) return;
+
             var mouse = Mouse.current;
             var kb = Keyboard.current;
             if (HunterStats.Instance == null) return;
@@ -977,6 +1022,10 @@ namespace SoloLeveling.Player
 
             if (kb != null && kb.qKey.wasPressedThisFrame && _skillQCdTimer <= 0f)
             {
+                if (HunterStats.Instance.activeWeapon == WeaponType.Melee && (_isKnightWhirlwindingQ || _dashTimer > 0f || _isGuarding))
+                {
+                    return;
+                }
                 if (HunterStats.Instance.activeWeapon == WeaponType.Melee && !bonuses.unlocksKnightWhirlwindQ)
                 {
                     if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
@@ -1004,6 +1053,28 @@ namespace SoloLeveling.Player
 
             if (kb != null && kb.rKey.wasPressedThisFrame && _skillRCdTimer <= 0f)
             {
+                bool isKnightMelee = HunterStats.Instance.activeWeapon == WeaponType.Melee;
+                if (isKnightMelee)
+                {
+                    // Block during another active skill, dash, guard, or external knockback without consuming MP/CD
+                    if (_isKnightLeapingR || _isKnightWhirlwindingQ || _dashTimer > 0f || _isGuarding || _externalKnockbackTimer > 0f)
+                    {
+                        return;
+                    }
+
+                    float knightRMpCost = ActiveSkillRMpCost;
+                    if (HunterStats.Instance.TrySpendMP(knightRMpCost))
+                    {
+                        CancelBowAim();
+                        _skillRCdTimer = ActiveSkillRCooldown;
+                        PerformKnightLeapSlamR();
+                        return;
+                    }
+                    FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.1f, "LOW MP", new Color(0.65f, 0.82f, 0.92f), 20);
+                    if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
+                    return;
+                }
+
                 float rMpCost = HunterStats.Instance.GetEffectiveMpCost(HunterStats.Instance.Balance.skillRBaseMpCost);
                 if (HunterStats.Instance.TrySpendMP(rMpCost))
                 {
@@ -1119,10 +1190,13 @@ namespace SoloLeveling.Player
                         if (_shurikenAmmo <= 0)
                         {
                             _ninjaSacrificeClipBuff = false;
-                            if (bonuses.ninjaCrimsonSacrificeClip && HunterStats.Instance.currentHP > HunterStats.Instance.maxHP * 0.20f)
+                            if (bonuses.ninjaCrimsonSacrificeClip && (HunterStats.Instance.IsDebugInfiniteHealthActive || HunterStats.Instance.currentHP > HunterStats.Instance.maxHP * 0.20f))
                             {
-                                float drain = Mathf.Max(1f, HunterStats.Instance.maxHP * 0.05f);
-                                HunterStats.Instance.currentHP = Mathf.Max(1f, HunterStats.Instance.currentHP - drain);
+                                if (!HunterStats.Instance.IsDebugInfiniteHealthActive)
+                                {
+                                    float drain = Mathf.Max(1f, HunterStats.Instance.maxHP * 0.05f);
+                                    HunterStats.Instance.currentHP = Mathf.Max(1f, HunterStats.Instance.currentHP - drain);
+                                }
                                 _ninjaSacrificeClipBuff = true;
                                 FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.0f, "BLOOD CLIP", new Color(0.95f, 0.28f, 0.40f), 19);
                             }
@@ -1188,7 +1262,7 @@ namespace SoloLeveling.Player
 
             if (abyssalFinisher)
             {
-                if (bonuses.abyssalFinisherHpCostPct > 0f && stats.currentHP > stats.maxHP * 0.15f)
+                if (!stats.IsDebugInfiniteHealthActive && bonuses.abyssalFinisherHpCostPct > 0f && stats.currentHP > stats.maxHP * 0.15f)
                 {
                     float drain = Mathf.Max(1f, stats.maxHP * bonuses.abyssalFinisherHpCostPct);
                     stats.currentHP = Mathf.Max(1f, stats.currentHP - drain);
@@ -1383,53 +1457,63 @@ namespace SoloLeveling.Player
             var stats = HunterStats.Instance;
             if (stats == null) yield break;
 
-            var bonuses = stats.SkillBonuses;
-            float radius = 4.2f * Mathf.Max(1f, bonuses.meleeReachMult);
-            if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("swing", 0.02f);
-
-            float[] strikeTimes = { 0.36f, 0.84f, 1.32f, 1.80f };
-            float elapsed = 0f;
-            int nextStrike = 0;
-
-            while (elapsed < duration)
+            _isKnightWhirlwindingQ = true;
+            try
             {
-                if (nextStrike < strikeTimes.Length && elapsed >= strikeTimes[nextStrike])
+                var bonuses = stats.SkillBonuses;
+                float radius = 4.2f * Mathf.Max(1f, bonuses.meleeReachMult);
+                if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("swing", 0.02f);
+
+                float[] strikeTimes = { 0.36f, 0.84f, 1.32f, 1.80f };
+                float elapsed = 0f;
+                int nextStrike = 0;
+
+                while (elapsed < duration)
                 {
-                    nextStrike++;
-                    if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play(nextStrike == strikeTimes.Length ? "crit" : "swing", 0.04f);
+                    if (_isKnightLeapingR) yield break;
 
-                    Collider[] hits = Physics.OverlapSphere(transform.position + Vector3.up * 1.0f, radius);
-                    var hitTargets = new System.Collections.Generic.HashSet<IDamageable>();
-                    foreach (var col in hits)
+                    if (nextStrike < strikeTimes.Length && elapsed >= strikeTimes[nextStrike])
                     {
-                        if (col.CompareTag("Player")) continue;
-                        var dmgTarget = col.GetComponentInParent<IDamageable>();
-                        if (dmgTarget == null || !hitTargets.Add(dmgTarget)) continue;
+                        nextStrike++;
+                        if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play(nextStrike == strikeTimes.Length ? "crit" : "swing", 0.04f);
 
-                        if (bonuses.knightWhirlwindPullStrength > 0f && dmgTarget is Component comp && comp != null)
+                        Collider[] hits = Physics.OverlapSphere(transform.position + Vector3.up * 1.0f, radius);
+                        var hitTargets = new System.Collections.Generic.HashSet<IDamageable>();
+                        foreach (var col in hits)
                         {
-                            Vector3 toKnight = transform.position - comp.transform.position;
-                            toKnight.y = 0f;
-                            if (toKnight.magnitude > 2.2f)
+                            if (col.CompareTag("Player")) continue;
+                            var dmgTarget = col.GetComponentInParent<IDamageable>();
+                            if (dmgTarget == null || !hitTargets.Add(dmgTarget)) continue;
+
+                            if (bonuses.knightWhirlwindPullStrength > 0f && dmgTarget is Component comp && comp != null)
                             {
-                                comp.transform.position += toKnight.normalized * 0.55f;
+                                Vector3 toKnight = transform.position - comp.transform.position;
+                                toKnight.y = 0f;
+                                if (toKnight.magnitude > 2.2f)
+                                {
+                                    comp.transform.position += toKnight.normalized * 0.55f;
+                                }
                             }
+
+                            bool crit = Random.value < stats.GetCritChance();
+                            float dmg = stats.GetMeleeDamage() * 0.62f * (1f + bonuses.skillQDamageBonus) * (crit ? stats.GetCritMultiplier() : 1f);
+                            var debuff = EnemyStatusDebuff.Find(dmgTarget);
+                            if (debuff != null) dmg *= debuff.GetIncomingDamageMultiplier(WeaponType.Melee);
+                            Vector3 pt = col.ClosestPoint(transform.position + Vector3.up * 1.0f);
+                            dmgTarget.TakeHit(dmg, crit, pt, WeaponType.Melee);
+                            if (bonuses.knightSunderArmor) EnemyStatusDebuff.GetOrAdd(dmgTarget)?.ApplySunder();
+                            stats.OnSkillTreeHitFeedback(WeaponType.Melee, crit);
+                            CombatVFX.SpawnHitSparks(pt, crit ? new Color(1f, 0.85f, 0.32f) : new Color(0.75f, 0.94f, 1.0f), 8);
                         }
-
-                        bool crit = Random.value < stats.GetCritChance();
-                        float dmg = stats.GetMeleeDamage() * 0.62f * (1f + bonuses.skillQDamageBonus) * (crit ? stats.GetCritMultiplier() : 1f);
-                        var debuff = EnemyStatusDebuff.Find(dmgTarget);
-                        if (debuff != null) dmg *= debuff.GetIncomingDamageMultiplier(WeaponType.Melee);
-                        Vector3 pt = col.ClosestPoint(transform.position + Vector3.up * 1.0f);
-                        dmgTarget.TakeHit(dmg, crit, pt, WeaponType.Melee);
-                        if (bonuses.knightSunderArmor) EnemyStatusDebuff.GetOrAdd(dmgTarget)?.ApplySunder();
-                        stats.OnSkillTreeHitFeedback(WeaponType.Melee, crit);
-                        CombatVFX.SpawnHitSparks(pt, crit ? new Color(1f, 0.85f, 0.32f) : new Color(0.75f, 0.94f, 1.0f), 8);
                     }
-                }
 
-                elapsed += Time.deltaTime;
-                yield return null;
+                    elapsed += Time.deltaTime;
+                    yield return null;
+                }
+            }
+            finally
+            {
+                _isKnightWhirlwindingQ = false;
             }
         }
 
@@ -1587,6 +1671,525 @@ namespace SoloLeveling.Player
             if (hitAny && ProceduralSFX.Instance != null)
             {
                 ProceduralSFX.Instance.Play("hit", 0.08f);
+            }
+        }
+
+        private void CancelKnightLeapSlamIfActive()
+        {
+            if (_knightLeapSlamRoutine != null)
+            {
+                StopCoroutine(_knightLeapSlamRoutine);
+                _knightLeapSlamRoutine = null;
+            }
+            _isKnightLeapingR = false;
+        }
+
+        private void PerformKnightLeapSlamR()
+        {
+            CancelKnightLeapSlamIfActive();
+            _attackLungeTimer = 0f;
+            _bufferedClickTimer = 0f;
+            _smoothedPlanarVel = Vector3.zero;
+            _knightLeapSlamRoutine = StartCoroutine(KnightLeapSlamRRoutine());
+        }
+
+        private static bool IsValidAliveKnightLeapTarget(IDamageable target, out Transform targetTransform, out bool isRealCombatEnemy)
+        {
+            targetTransform = null;
+            isRealCombatEnemy = false;
+            if (target == null) return false;
+            if (!(target is Component comp) || comp == null || !comp.gameObject.activeInHierarchy) return false;
+            if (comp.CompareTag("Player")) return false;
+
+            if (target is SoloLeveling.World.MonsterEnemy monster)
+            {
+                if (monster.currentHP <= 0f) return false;
+                targetTransform = monster.transform;
+                isRealCombatEnemy = true;
+                return true;
+            }
+
+            if (target is BoarHealthAndXP boar)
+            {
+                if (boar.IsDead || boar.currentHealth <= 0f) return false;
+                targetTransform = boar.transform;
+                isRealCombatEnemy = true;
+                return true;
+            }
+
+            if (target is SoloLeveling.World.WitchFlyingHatMinion hat)
+            {
+                if (hat.IsDead) return false;
+                targetTransform = hat.transform;
+                isRealCombatEnemy = true;
+                return true;
+            }
+
+            if (target is SoloLeveling.Training.TrainingDummy || target is SoloLeveling.Training.SpikedParryDummy)
+            {
+                targetTransform = comp.transform;
+                isRealCombatEnemy = false;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryGetDamageableHpRatio(IDamageable target, out float hpRatio)
+        {
+            hpRatio = 1f;
+            if (target is SoloLeveling.World.MonsterEnemy me)
+            {
+                hpRatio = me.maxHP > 0f ? Mathf.Clamp01(me.currentHP / me.maxHP) : 1f;
+                return true;
+            }
+            if (target is BoarHealthAndXP bh)
+            {
+                hpRatio = bh.maxHealth > 0f ? Mathf.Clamp01(bh.currentHealth / bh.maxHealth) : 1f;
+                return true;
+            }
+            if (target is SoloLeveling.World.WitchFlyingHatMinion hat && hat.SharedHealth != null)
+            {
+                var sh = hat.SharedHealth;
+                hpRatio = sh.maxHealth > 0f ? Mathf.Clamp01(sh.currentHealth / sh.maxHealth) : 1f;
+                return true;
+            }
+            return false;
+        }
+
+        private static float EstimateTargetPlanarBodyRadius(Transform targetTransform)
+        {
+            if (targetTransform == null) return 0.55f;
+            float maxR = 0.45f;
+            Collider[] cols = targetTransform.GetComponentsInChildren<Collider>();
+            for (int i = 0; i < cols.Length; i++)
+            {
+                if (cols[i] == null || cols[i].isTrigger || !cols[i].enabled) continue;
+                Vector3 ext = cols[i].bounds.extents;
+                float r = Mathf.Max(ext.x, ext.z);
+                if (r > maxR && r < 4.5f) maxR = r;
+            }
+            return maxR;
+        }
+
+        private IDamageable AcquireKnightLeapSlamTarget(float maxLeapRange, out Transform targetTransform)
+        {
+            targetTransform = null;
+            Vector3 origin = transform.position;
+
+            // 1. Strict priority to active camera lock-on target (LockedBoar / LockedMonster / LockedTarget) if alive & within leap range
+            var tpCam = ThirdPersonCamera.Instance;
+            if (tpCam != null)
+            {
+                IDamageable lockedCandidate = null;
+                if (tpCam.LockedMonster != null)
+                    lockedCandidate = tpCam.LockedMonster;
+                else if (tpCam.LockedBoar != null)
+                    lockedCandidate = tpCam.LockedBoar;
+                else if (tpCam.LockedTarget != null)
+                    lockedCandidate = tpCam.LockedTarget.GetComponentInParent<IDamageable>();
+
+                if (IsValidAliveKnightLeapTarget(lockedCandidate, out Transform lockTf, out _))
+                {
+                    float planarDist = Vector3.ProjectOnPlane(lockTf.position - origin, Vector3.up).magnitude;
+                    if (planarDist <= maxLeapRange)
+                    {
+                        targetTransform = lockTf;
+                        return lockedCandidate;
+                    }
+                }
+            }
+
+            // 2. Otherwise select the single best IDamageable inside the frontal cone of camera/knight
+            Vector3 camFwd = playerCamera != null
+                ? Vector3.ProjectOnPlane(playerCamera.transform.forward, Vector3.up).normalized
+                : Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            if (camFwd.sqrMagnitude < 0.001f) camFwd = transform.forward;
+            Vector3 knightFwd = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            if (knightFwd.sqrMagnitude < 0.001f) knightFwd = camFwd;
+
+            Collider[] cols = Physics.OverlapSphere(origin + Vector3.up * 0.9f, maxLeapRange + 1.25f);
+            var seen = new System.Collections.Generic.HashSet<IDamageable>();
+            IDamageable bestTarget = null;
+            Transform bestTf = null;
+            float bestScore = float.NegativeInfinity;
+
+            for (int i = 0; i < cols.Length; i++)
+            {
+                if (cols[i].CompareTag("Player")) continue;
+                var candidate = cols[i].GetComponentInParent<IDamageable>();
+                if (candidate == null || !seen.Add(candidate)) continue;
+                if (!IsValidAliveKnightLeapTarget(candidate, out Transform candTf, out bool isRealEnemy)) continue;
+
+                Vector3 planarVec = Vector3.ProjectOnPlane(candTf.position - origin, Vector3.up);
+                float dist = planarVec.magnitude;
+                if (dist > maxLeapRange) continue;
+
+                float alignDot = 1f;
+                if (dist > 0.25f)
+                {
+                    Vector3 dir = planarVec / dist;
+                    float dotCam = Vector3.Dot(dir, camFwd);
+                    float dotKnight = Vector3.Dot(dir, knightFwd);
+                    alignDot = Mathf.Max(dotCam, dotKnight * 0.95f);
+
+                    float minConeDot = dist <= 1.6f ? 0.05f : 0.38f;
+                    if (alignDot < minConeDot) continue;
+                }
+
+                float score = alignDot * 2.4f - (dist / Mathf.Max(1f, maxLeapRange)) * 0.85f + (isRealEnemy ? 2.0f : 0f);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestTarget = candidate;
+                    bestTf = candTf;
+                }
+            }
+
+            targetTransform = bestTf;
+            return bestTarget;
+        }
+
+        private float SampleSafeLeapGroundY(float x, float z, float referenceY)
+        {
+            float terrainY = SoloLeveling.World.WorldHeightField.GetHeight(x, z);
+            float bestSurfaceY = terrainY;
+            RaycastHit[] hits = Physics.RaycastAll(new Vector3(x, referenceY + 8.5f, z), Vector3.down, 24f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider c = hits[i].collider;
+                if (c == null || c.isTrigger) continue;
+                if (c.CompareTag("Player") || c.transform.IsChildOf(transform)) continue;
+                if (c.GetComponentInParent<IDamageable>() != null) continue;
+                if (hits[i].point.y <= referenceY + 3.5f && hits[i].point.y > bestSurfaceY)
+                {
+                    bestSurfaceY = hits[i].point.y;
+                }
+            }
+            return bestSurfaceY;
+        }
+
+        private static float EvalLeapSlamArc01(float flightT)
+        {
+            // Explosive upward launch (0 -> 0.54) with brief overhead hang-time plateau, then violent accelerated slam (0.54 -> 1.0)
+            if (flightT <= 0f) return 0f;
+            if (flightT >= 1f) return 0f;
+            if (flightT <= 0.54f)
+            {
+                float upT = flightT / 0.54f;
+                return 1f - Mathf.Pow(1f - upT, 2.25f);
+            }
+            float downT = (flightT - 0.54f) / 0.46f;
+            return 1f - Mathf.Pow(downT, 2.40f);
+        }
+
+        private IDamageable ResolveSingleLeapSlamImpactTarget(IDamageable lockedLeapTarget, Vector3 bladeStrikeCenter, out Vector3 impactHitPoint)
+        {
+            impactHitPoint = bladeStrikeCenter + Vector3.up * 0.85f;
+            Vector3 knightPos = transform.position;
+            Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+
+            // 1. If our acquired single target is still alive and within overhead axe reach at touchdown, hit ONLY this target!
+            if (IsValidAliveKnightLeapTarget(lockedLeapTarget, out Transform lockedTf, out _))
+            {
+                float bodyRadius = EstimateTargetPlanarBodyRadius(lockedTf);
+                float distToKnight = Vector3.ProjectOnPlane(lockedTf.position - knightPos, Vector3.up).magnitude;
+                float distToBlade = Vector3.ProjectOnPlane(lockedTf.position - bladeStrikeCenter, Vector3.up).magnitude;
+                if (distToBlade <= (2.15f + bodyRadius) || distToKnight <= (2.85f + bodyRadius))
+                {
+                    Collider targetCol = lockedTf.GetComponentInChildren<Collider>();
+                    impactHitPoint = targetCol != null
+                        ? targetCol.ClosestPoint(bladeStrikeCenter + Vector3.up * 1.0f)
+                        : (lockedTf.position + Vector3.up * 0.95f);
+                    return lockedLeapTarget;
+                }
+            }
+
+            // 2. Free leap fallback (or target moved far out of reach): hit AT MOST 1 single enemy in the narrow point under the axe blade (<= 2.0m ahead)
+            Collider[] cols = Physics.OverlapSphere(bladeStrikeCenter + Vector3.up * 0.8f, 1.45f);
+            var seen = new System.Collections.Generic.HashSet<IDamageable>();
+            IDamageable bestFallback = null;
+            Collider bestCol = null;
+            float bestDist = float.MaxValue;
+
+            for (int i = 0; i < cols.Length; i++)
+            {
+                if (cols[i].CompareTag("Player")) continue;
+                var candidate = cols[i].GetComponentInParent<IDamageable>();
+                if (candidate == null || !seen.Add(candidate)) continue;
+                if (!IsValidAliveKnightLeapTarget(candidate, out Transform candTf, out _)) continue;
+
+                Vector3 closestPt = cols[i].ClosestPoint(knightPos + Vector3.up * 0.8f);
+                Vector3 toPtPlanar = Vector3.ProjectOnPlane(closestPt - knightPos, Vector3.up);
+                float frontDist = toPtPlanar.magnitude;
+                if (frontDist > 2.05f) continue;
+                if (frontDist > 0.25f && Vector3.Dot(toPtPlanar / frontDist, fwd) < 0.28f) continue;
+
+                float bladeDist = Vector3.Distance(closestPt, bladeStrikeCenter + Vector3.up * 0.65f);
+                if (bladeDist < bestDist)
+                {
+                    bestDist = bladeDist;
+                    bestFallback = candidate;
+                    bestCol = cols[i];
+                }
+            }
+
+            if (bestFallback != null && bestCol != null)
+            {
+                impactHitPoint = bestCol.ClosestPoint(bladeStrikeCenter + Vector3.up * 1.0f);
+            }
+            return bestFallback;
+        }
+
+        private IEnumerator KnightLeapSlamRRoutine()
+        {
+            var stats = HunterStats.Instance;
+            if (stats == null) yield break;
+
+            var cfg = stats.Balance;
+            var bonuses = stats.SkillBonuses;
+            const float totalDuration = 1.26f;
+            const float launchNormU = 0.21f;  // Frame 8 / 38 (~21.1%): end of two-handed crouch -> explosive vertical launch
+            const float impactNormU = 0.71f;  // Frame 27 / 38 (~71.1%): violent overhead two-handed axe slam touchdown
+
+            _isKnightLeapingR = true;
+            _attackCdTimer = Mathf.Max(_attackCdTimer, totalDuration * 0.94f);
+
+            float maxLeapRange = cfg.knightLeapSlamRMaxRange + bonuses.skillRRadiusBonus;
+            float freeLeapDist = cfg.knightLeapSlamRFreeLeapDistance + bonuses.skillRRadiusBonus * 0.45f;
+            float arcHeight = cfg.knightLeapSlamRArcHeight;
+
+            IDamageable target = AcquireKnightLeapSlamTarget(maxLeapRange, out Transform targetTf);
+
+            Vector3 startPos = transform.position;
+            float startGroundY = SampleSafeLeapGroundY(startPos.x, startPos.z, startPos.y);
+
+            Vector3 leapForward;
+            if (targetTf != null)
+            {
+                Vector3 toTarget = Vector3.ProjectOnPlane(targetTf.position - startPos, Vector3.up);
+                leapForward = toTarget.sqrMagnitude > 0.01f ? toTarget.normalized : transform.forward;
+            }
+            else if (playerCamera != null)
+            {
+                Vector3 camFwd = Vector3.ProjectOnPlane(playerCamera.transform.forward, Vector3.up);
+                leapForward = camFwd.sqrMagnitude > 0.01f ? camFwd.normalized : transform.forward;
+            }
+            else
+            {
+                leapForward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+                if (leapForward.sqrMagnitude < 0.01f) leapForward = Vector3.forward;
+            }
+
+            transform.rotation = Quaternion.LookRotation(leapForward, Vector3.up);
+
+            Vector3 ComputeLandingXZ()
+            {
+                if (target != null && IsValidAliveKnightLeapTarget(target, out Transform liveTf, out _))
+                {
+                    targetTf = liveTf;
+                    Vector3 toEnemy = Vector3.ProjectOnPlane(liveTf.position - startPos, Vector3.up);
+                    float dist = toEnemy.magnitude;
+                    float bodyRad = EstimateTargetPlanarBodyRadius(liveTf);
+                    float ccRad = _cc != null ? _cc.radius : 0.38f;
+                    float standoff = Mathf.Max(1.60f, bodyRad + ccRad + 0.58f);
+
+                    if (dist > 0.05f)
+                    {
+                        leapForward = toEnemy / dist;
+                    }
+
+                    // If already within optimal melee standoff, jump vertically right in front without pushing into collider
+                    float travel = dist > standoff ? Mathf.Min(dist - standoff, maxLeapRange + 1.2f) : 0f;
+                    return new Vector3(startPos.x, 0f, startPos.z) + leapForward * travel;
+                }
+
+                return new Vector3(startPos.x, 0f, startPos.z) + leapForward * freeLeapDist;
+            }
+
+            Vector3 plannedLandingXZ = ComputeLandingXZ();
+
+            if (rigAnimator != null && rigAnimator.enabled)
+            {
+                rigAnimator.TriggerLeapSlamR(totalDuration);
+            }
+
+            bool takeoffFired = false;
+            bool impactFired = false;
+            float elapsed = 0f;
+
+            try
+            {
+                while (elapsed < totalDuration)
+                {
+                    elapsed += Time.deltaTime;
+                    float u = Mathf.Clamp01(elapsed / totalDuration);
+
+                    // Track target facing smoothly during crouch & ascent before committing the downward axe drop
+                    if (u < 0.58f)
+                    {
+                        plannedLandingXZ = ComputeLandingXZ();
+                        if (leapForward.sqrMagnitude > 0.001f)
+                        {
+                            transform.rotation = Quaternion.Slerp(
+                                transform.rotation,
+                                Quaternion.LookRotation(leapForward, Vector3.up),
+                                1f - Mathf.Exp(-20f * Time.deltaTime));
+                        }
+                    }
+
+                    if (u < launchNormU)
+                    {
+                        // Phase 1 (0%..21%): Grounded anticipation crouch & two-handed grip lock
+                        if (_cc != null && _cc.enabled)
+                        {
+                            _velocity.y = -2.5f;
+                            _cc.Move(Vector3.down * (3.0f * Time.deltaTime));
+                        }
+                    }
+                    else if (u < impactNormU)
+                    {
+                        // Phase 2 & 3 (21%..71%): Explosive vertical launch, apex hang-time, and violent overhead slam arc
+                        if (!takeoffFired)
+                        {
+                            takeoffFired = true;
+                            CombatVFX.SpawnKnightLeapTakeoffBurst(transform.position, leapForward);
+                            if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("swing", 0.06f);
+                            if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.045f, 0.09f);
+                        }
+
+                        float flightT = Mathf.Clamp01((u - launchNormU) / (impactNormU - launchNormU));
+                        float horizU = Mathf.SmoothStep(0f, 1f, Mathf.Pow(flightT, 0.86f));
+                        Vector3 desiredXZ = Vector3.Lerp(new Vector3(startPos.x, 0f, startPos.z), plannedLandingXZ, horizU);
+
+                        // Dynamic safe standoff check against live target collider so we never enter enemy bounds mid-flight
+                        if (targetTf != null)
+                        {
+                            Vector3 toTargetNow = Vector3.ProjectOnPlane(desiredXZ - new Vector3(targetTf.position.x, 0f, targetTf.position.z), Vector3.up);
+                            float minSep = Mathf.Max(1.52f, EstimateTargetPlanarBodyRadius(targetTf) + (_cc != null ? _cc.radius : 0.38f) + 0.50f);
+                            float curSep = toTargetNow.magnitude;
+                            if (curSep < minSep)
+                            {
+                                Vector3 pushDir = curSep > 0.02f ? (toTargetNow / curSep) : -leapForward;
+                                desiredXZ = new Vector3(targetTf.position.x, 0f, targetTf.position.z) + pushDir * minSep;
+                            }
+                        }
+
+                        float landGroundY = SampleSafeLeapGroundY(plannedLandingXZ.x, plannedLandingXZ.z, transform.position.y);
+                        float baseGroundY = Mathf.Lerp(startGroundY, landGroundY, horizU);
+                        float desiredY = baseGroundY + EvalLeapSlamArc01(flightT) * arcHeight;
+                        float floorAtDesired = SoloLeveling.World.WorldHeightField.GetHeight(desiredXZ.x, desiredXZ.z);
+                        if (desiredY < floorAtDesired + 0.02f) desiredY = floorAtDesired + 0.02f;
+
+                        Vector3 desiredWorld = new Vector3(desiredXZ.x, desiredY, desiredXZ.z);
+                        if (_cc != null && _cc.enabled)
+                        {
+                            _cc.Move(desiredWorld - transform.position);
+                        }
+                    }
+                    else
+                    {
+                        // Phase 4 (71%..100%): Single-Target Touchdown Impact, Heavy Knee Compression & Recovery
+                        if (!impactFired)
+                        {
+                            impactFired = true;
+                            _velocity = new Vector3(0f, -2.5f, 0f);
+
+                            // Snap safely onto ground surface on touchdown without sinking below terrain
+                            float touchdownGroundY = SampleSafeLeapGroundY(transform.position.x, transform.position.z, transform.position.y);
+                            if (_cc != null && _cc.enabled && transform.position.y > touchdownGroundY + 0.04f)
+                            {
+                                _cc.Move(new Vector3(0f, touchdownGroundY - transform.position.y, 0f));
+                            }
+
+                            Vector3 bladeCenter = transform.position + transform.forward * 1.48f;
+                            bladeCenter.y = SampleSafeLeapGroundY(bladeCenter.x, bladeCenter.z, transform.position.y);
+
+                            IDamageable singleVictim = ResolveSingleLeapSlamImpactTarget(target, bladeCenter, out Vector3 victimHitPt);
+                            bool didCrit = false;
+
+                            if (singleVictim != null && stats != null)
+                            {
+                                didCrit = Random.value < stats.GetCritChance();
+                                float rawDmg = stats.GetMeleeDamage()
+                                             * cfg.knightLeapSlamRDamageMult
+                                             * (1f + bonuses.skillRDamageBonus);
+                                float hitDmg = rawDmg * (didCrit ? stats.GetCritMultiplier() : 1f);
+
+                                // Controlled additive situational bonus (Sunder / <=35% HP Execute) capped via maxSituationalDamageMultiplier (zero chain-multiplication!)
+                                var debuff = EnemyStatusDebuff.Find(singleVictim);
+                                bool isSundered = debuff != null && debuff.HasActiveSunder;
+                                bool isExecuteHp = TryGetDamageableHpRatio(singleVictim, out float hpRatio)
+                                                   && hpRatio <= cfg.knightLeapSlamRExecuteHpThreshold;
+
+                                float extraSituational = (isSundered ? debuff.SunderDamageBonus : 0f)
+                                                       + ((isSundered || isExecuteHp) ? cfg.knightLeapSlamRExecuteOrSunderBonus : 0f);
+
+                                stats.ExtraSituationalHitBonus = extraSituational;
+                                try
+                                {
+                                    singleVictim.TakeHit(hitDmg, didCrit, victimHitPt, WeaponType.Melee);
+                                }
+                                finally
+                                {
+                                    stats.ExtraSituationalHitBonus = 0f;
+                                }
+
+                                if (bonuses.knightSunderArmor)
+                                {
+                                    EnemyStatusDebuff.GetOrAdd(singleVictim)?.ApplySunder();
+                                }
+                                stats.OnSkillTreeHitFeedback(WeaponType.Melee, didCrit);
+
+                                _meleeHitCounter++;
+                                if (bonuses.hasShadowMeleePulse && _meleeHitCounter % 4 == 0)
+                                {
+                                    StartCoroutine(KnightShadowPulseSingleRoutine(stats.GetMeleeDamage() * 0.35f, 3.6f));
+                                }
+
+                                if (!_inHitstop)
+                                {
+                                    StartCoroutine(HitstopRoutine(didCrit ? 0.058f : 0.046f));
+                                }
+                            }
+
+                            CombatVFX.SpawnKnightLeapSlamImpact(bladeCenter, transform.forward, singleVictim != null, didCrit);
+                            if (ProceduralSFX.Instance != null)
+                            {
+                                ProceduralSFX.Instance.Play("leap_slam", 0.04f);
+                                if (didCrit) ProceduralSFX.Instance.Play("crit", 0.03f);
+                            }
+                            if (ThirdPersonCamera.Instance != null)
+                            {
+                                ThirdPersonCamera.Instance.TriggerShake(singleVictim != null ? 0.17f : 0.13f, 0.22f);
+                            }
+                        }
+
+                        if (_cc != null && _cc.enabled)
+                        {
+                            _velocity.y = -2.5f;
+                            _cc.Move(Vector3.down * (4.0f * Time.deltaTime));
+                        }
+                    }
+
+                    // Strict terrain floor safety guard throughout entire Leap Slam
+                    float minTerrainY = SoloLeveling.World.WorldHeightField.GetHeight(transform.position.x, transform.position.z);
+                    if (transform.position.y < minTerrainY)
+                    {
+                        if (_cc != null) _cc.enabled = false;
+                        transform.position = new Vector3(transform.position.x, minTerrainY + 0.02f, transform.position.z);
+                        if (_cc != null) _cc.enabled = true;
+                    }
+
+                    yield return null;
+                }
+            }
+            finally
+            {
+                _isKnightLeapingR = false;
+                _knightLeapSlamRoutine = null;
+                if (_velocity.y < -2.5f || _velocity.y > 0f) _velocity.y = -2.5f;
             }
         }
 

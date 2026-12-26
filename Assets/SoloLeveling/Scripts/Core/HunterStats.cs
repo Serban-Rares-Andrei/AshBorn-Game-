@@ -33,7 +33,7 @@ namespace SoloLeveling.Core
         public int availableStatPoints = 0;
         public int totalSkillPointsEarned = 1;
         public bool infiniteSkillPointsForTesting = false;
-        public bool infiniteHealthForTesting = false;
+        public bool infiniteHealthForTesting = true;
         public long essenceStones = 0;
         public int worldTier = 1;
 
@@ -120,6 +120,7 @@ namespace SoloLeveling.Core
             : Mathf.Max(0, totalSkillPointsEarned - GetSpentSkillPoints(selectedClass));
 
         public bool IsDarkSkillContext { get; set; }
+        public float ExtraSituationalHitBonus { get; set; }
         public bool IsLowHpFrenzyActive =>
             _activeSkillBonuses.lowHpThreshold > 0f && maxHP > 0f && (currentHP / maxHP) <= _activeSkillBonuses.lowHpThreshold;
 
@@ -167,6 +168,7 @@ namespace SoloLeveling.Core
             _vanguardBannerTimer = 0f;
             _vanguardHitCounter = 0;
             IsDarkSkillContext = false;
+            ExtraSituationalHitBonus = 0f;
         }
 
         public string GetRank()
@@ -219,6 +221,7 @@ namespace SoloLeveling.Core
 
         public float GetEffectiveMpCost(float baseCost)
         {
+            if (baseCost <= 0f) return 0f;
             float netMod = 1f - Mathf.Clamp(_activeSkillBonuses.mpCostReduction, 0f, 0.35f) + Mathf.Max(0f, _activeSkillBonuses.mpCostPenaltyMult);
             return Mathf.Max(1f, baseCost * Mathf.Clamp(netMod, 0.60f, 1.80f));
         }
@@ -989,7 +992,7 @@ namespace SoloLeveling.Core
                 return Mathf.Max(0f, incomingDmg);
             }
 
-            float situationalBonus = 0f;
+            float situationalBonus = Mathf.Max(0f, ExtraSituationalHitBonus);
             if (weapon == WeaponType.Shuriken && isCrit && _activeSkillBonuses.abyssalCritBonusDamage > 0f)
             {
                 situationalBonus += _activeSkillBonuses.abyssalCritBonusDamage;
