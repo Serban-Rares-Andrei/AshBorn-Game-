@@ -84,18 +84,20 @@ Shader "SoloLeveling/AnimeTerrainURP"
                 // Perturb world normal with tangent normal map in XZ plane for grounded stone/soil micro-detail
                 half3 nTex = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv * 1.8));
                 float3 N = normalize(IN.normalWS + float3(nTex.x * 0.35, 0.0, nTex.y * 0.35));
-                float3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
+                float3 rawV = GetWorldSpaceViewDir(IN.positionWS);
+                float3 V = dot(rawV, rawV) > 1e-5 ? normalize(rawV) : float3(0, 0, 1);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
-                float3 L = normalize(mainLight.direction);
+                float3 L = dot(mainLight.direction, mainLight.direction) > 1e-5 ? normalize(mainLight.direction) : float3(0, 1, 0);
 
                 float NdotL = saturate(dot(N, L)) * mainLight.shadowAttenuation;
                 half3 direct = lerp(_ShadowColor.rgb * albedo * 0.65, albedo, NdotL) * mainLight.color;
 
                 // Subtle warm stone sun sheen
-                float3 H = normalize(L + V);
-                float spec = pow(saturate(dot(N, H)), 24.0) * NdotL * (0.08 + 0.14 * weights.g);
+                float3 rawH = L + V;
+                float3 H = dot(rawH, rawH) > 1e-5 ? normalize(rawH) : N;
+                float spec = pow(max(saturate(dot(N, H)), 1e-4), 24.0) * NdotL * (0.08 + 0.14 * weights.g);
                 direct += mainLight.color * spec;
 
                 #ifdef _ADDITIONAL_LIGHTS

@@ -24,8 +24,8 @@ namespace SoloLeveling.World
         [Header("Movement & Combat")]
         public float walkSpeed = 2.6f;
         public float chargeSpeed = 7.4f;
-        public float aggroRange = 18f;
-        public float leashRange = 32f;
+        public float aggroRange = 11.5f;
+        public float leashRange = 22f;
         public float chargeStartMinDist = 5.0f;
         public float chargeStartMaxDist = 14.0f;
         public float meleeAttackRange = 2.45f;
@@ -66,6 +66,7 @@ namespace SoloLeveling.World
 
         private void OnDisable()
         {
+            ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
             if (_activeAttackRoutine != null)
             {
                 StopCoroutine(_activeAttackRoutine);
@@ -74,6 +75,11 @@ namespace SoloLeveling.World
             _isExecutingAttack = false;
             _isReturningToSpawn = false;
             SetLocomotionAnim(false, false);
+        }
+
+        private void OnDestroy()
+        {
+            ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
         }
 
         private void Start()
@@ -154,7 +160,8 @@ namespace SoloLeveling.World
             long scaledEssence = cfg.GetEnemyEssenceReward(monsterLevel, cat);
 
             chargeDamageMultiplier = scaledDmg > 0.1f ? (heavyDmg / scaledDmg) : 1.35f;
-            aggroRange = isElite ? 21f : 18f;
+            aggroRange = isElite ? 13.0f : 11.5f;
+            leashRange = isElite ? 26f : 22f;
 
             string title = !string.IsNullOrEmpty(customTitle)
                 ? customTitle
@@ -205,6 +212,7 @@ namespace SoloLeveling.World
 
             if (_health.IsDead)
             {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
                 if (_hudRoot != null && _hudRoot.activeSelf)
                     _hudRoot.SetActive(false);
                 return;
@@ -225,7 +233,7 @@ namespace SoloLeveling.World
             if (_chargeCooldown > 0f) _chargeCooldown -= Time.deltaTime;
 
             bool isProvoked = _health.IsProvoked(14f);
-            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 26f, 62f) : leashRange;
+            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 14f, 36f) : leashRange;
 
             bool playerInSafeZone = !_spawnedInSafeZone && WorldHeightField.IsInSpawnSafeZoneOrBridge(_player.position);
             float homeDist = Vector2.Distance(
@@ -243,8 +251,9 @@ namespace SoloLeveling.World
 
             if (_isReturningToSpawn)
             {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
                 float dToPlayer = Vector3.Distance(transform.position, _player.position);
-                if (!playerInSafeZone && (dToPlayer <= aggroRange || isProvoked) && homeDist <= effectiveLeash - 2.0f)
+                if (!playerInSafeZone && (isProvoked || (dToPlayer <= aggroRange && ZoneEnemySpawner.CanPassiveAggroEngage(this))) && homeDist <= effectiveLeash - 2.0f)
                 {
                     _isReturningToSpawn = false;
                 }
@@ -255,12 +264,18 @@ namespace SoloLeveling.World
                 }
             }
 
-            if (_isExecutingAttack) return;
+            if (_isExecutingAttack)
+            {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, true);
+                return;
+            }
 
             float dist = Vector3.Distance(transform.position, _player.position);
+            bool canEngage = !playerInSafeZone && (isProvoked || (dist <= aggroRange && ZoneEnemySpawner.CanPassiveAggroEngage(this)));
 
-            if (!playerInSafeZone && (dist <= aggroRange || isProvoked))
+            if (canEngage)
             {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, true);
                 Vector3 toPlayer = _player.position - transform.position;
                 toPlayer.y = 0f;
                 if (toPlayer.sqrMagnitude > 0.001f)
@@ -303,6 +318,7 @@ namespace SoloLeveling.World
             }
             else
             {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
                 // Peaceful territorial prowl around spawn point
                 Vector3 patrolTarget = _spawnPos + new Vector3(
                     Mathf.Sin(Time.time * 0.52f + _wanderPhase) * 3.4f,
@@ -331,6 +347,7 @@ namespace SoloLeveling.World
 
         private void StartLeashReset()
         {
+            ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
             if (_activeAttackRoutine != null)
             {
                 StopCoroutine(_activeAttackRoutine);

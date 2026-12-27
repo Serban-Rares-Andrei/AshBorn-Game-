@@ -262,6 +262,7 @@ namespace SoloLeveling.Editor
                 if (camData == null) camData = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
                 camData.renderPostProcessing = true;
                 camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                camData.stopNaN = true;
 
                 controller.playerCamera = cam;
                 var tpCam = cam.gameObject.AddComponent<ThirdPersonCamera>();
@@ -477,6 +478,7 @@ namespace SoloLeveling.Editor
                 if (camData == null) camData = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
                 camData.renderPostProcessing = true;
                 camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                camData.stopNaN = true;
 
                 controller.playerCamera = cam;
                 var tpCam = cam.gameObject.AddComponent<ThirdPersonCamera>();
@@ -1035,11 +1037,12 @@ namespace SoloLeveling.Editor
             var tonemap = profile.Add<Tonemapping>(overrides: true);
             tonemap.mode.Override(TonemappingMode.ACES);
 
-            // 2. Subtle Golden Bloom (intensity 0.35, threshold 1.0)
+            // 2. Subtle Golden Bloom (clamped so HDR spikes or speculars never blow out the screen)
             var bloom = profile.Add<Bloom>(overrides: true);
             bloom.threshold.Override(1.0f);
-            bloom.intensity.Override(0.35f);
-            bloom.scatter.Override(0.68f);
+            bloom.intensity.Override(0.28f);
+            bloom.scatter.Override(0.56f);
+            bloom.clamp.Override(3.5f);
             bloom.tint.Override(new Color(1.0f, 0.95f, 0.86f));
             bloom.highQualityFiltering.Override(true);
 

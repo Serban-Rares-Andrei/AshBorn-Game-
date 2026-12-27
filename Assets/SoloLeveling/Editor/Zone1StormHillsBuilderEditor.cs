@@ -1341,7 +1341,7 @@ namespace SoloLeveling.Editor
                     GameObject brazier = PlacePrefabOnGround(
                         lanternPref, sanctuaryRoot.transform, $"BossPortal_FlankLantern_{(side < 0 ? "L" : "R")}",
                         portalArchXZ.x + side * 4.8f, portalArchXZ.y + 2.4f, 1.12f, side < 0 ? 35f : -35f, yOffset: -0.08f);
-                    AttachLanternPointLight(brazier, new Color(0.24f, 1.0f, 0.56f), 2.8f, 12f);
+                    AttachLanternPointLight(brazier, new Color(0.88f, 0.76f, 0.56f), 0.80f, 7.0f);
                 }
             }
 
@@ -1389,6 +1389,10 @@ namespace SoloLeveling.Editor
             portalGate.boarBossPrefab = bossPrefab;
             portalGate.brokenPillarPrefab = brokenPillar;
             portalGate.archStoneMaterial = assets.basaltRockMat;
+            portalGate.wizardNpcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/SoloLeveling/Prefabs/Blender/Wizard_NPC.prefab");
+            portalGate.knightBossWeaponPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/SoloLeveling/Prefabs/Blender/Weapon_WarAxe.prefab");
+            portalGate.archerBossWeaponPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/SoloLeveling/Prefabs/Blender/Medieval_Bow.prefab");
+            portalGate.ninjaBossWeaponPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/SoloLeveling/Prefabs/Blender/Ninja_Shuriken.prefab");
             if (bossPortalArch != null)
                 portalGate.archTransform = bossPortalArch.transform;
 
@@ -1765,9 +1769,9 @@ namespace SoloLeveling.Editor
         private static void PopulateProgressiveBoarSlots(ZoneEnemySpawner spawner)
         {
             spawner.enableRespawn = true;
-            spawner.respawnDelaySeconds = 14.0f;
-            spawner.minRespawnDistanceFromPlayer = 26.0f;
-            spawner.maxRespawnDistanceFromPlayer = 46.0f;
+            spawner.respawnDelaySeconds = 36.0f;
+            spawner.minRespawnDistanceFromPlayer = 34.0f;
+            spawner.maxRespawnDistanceFromPlayer = 56.0f;
             spawner.level1Scale = 0.95f;
             spawner.level5Scale = 1.22f;
 
@@ -1781,33 +1785,28 @@ namespace SoloLeveling.Editor
 
             (string slotName, int level, string customTitle, Vector2 xz, float yaw)[] progressiveBoars =
             {
-                // Level 1 (4 boars — entrance & lower storm meadow)
-                ("Spawn_01_PassClearing_Lv1",       1, "Young Dreadfang Boar", new Vector2(96.0f,  -156.5f), 145f),
-                ("Spawn_02_EntranceWest_Lv1",       1, "Young Dreadfang Boar", new Vector2(109.0f, -163.0f), 160f),
-                ("Spawn_03_EntranceEast_Lv1",       1, "Young Dreadfang Boar", new Vector2(85.0f,  -167.0f), 40f),
-                ("Spawn_04_LowerMeadowNorth_Lv1",   1, "Young Dreadfang Boar", new Vector2(118.0f, -172.0f), 195f),
+                // Level 1 (2 boars — set past the gate landing so entering Zone 1 is clean and calm)
+                ("Spawn_01_PassClearing_Lv1",       1, "Young Dreadfang Boar", new Vector2(104.0f, -167.0f), 145f),
+                ("Spawn_02_EntranceEast_Lv1",       1, "Young Dreadfang Boar", new Vector2(96.0f,  -173.5f), 40f),
 
-                // Level 2 (4 boars — lower/mid transition plains)
-                ("Spawn_05_LowerMeadow_Lv2",        2, "Dreadfang Prowler",    new Vector2(97.0f,  -183.0f), 12f),
-                ("Spawn_06_EastKnollApproach_Lv2",  2, "Dreadfang Prowler",    new Vector2(74.0f,  -180.0f), 55f),
-                ("Spawn_07_MidSpineTrail_Lv2",      2, "Dreadfang Prowler",    new Vector2(113.0f, -187.5f), -20f),
-                ("Spawn_08_WestBasinEdge_Lv2",      2, "Dreadfang Prowler",    new Vector2(134.0f, -177.0f), -135f),
+                // Level 2 (3 boars — separated across East & Center-West lower meadows)
+                ("Spawn_03_EastKnollApproach_Lv2",  2, "Dreadfang Prowler",    new Vector2(75.0f,  -183.0f), 55f),
+                ("Spawn_04_LowerMeadow_Lv2",        2, "Dreadfang Prowler",    new Vector2(126.0f, -182.0f), -20f),
+                ("Spawn_05_WestBasinEdge_Lv2",      2, "Dreadfang Prowler",    new Vector2(134.5f, -177.5f), -135f),
 
-                // Level 3 (4 boars — central plains & East Lookout Knoll)
-                ("Spawn_09_EastLookoutKnoll_Lv3",   3, "Stormhide Boar",       new Vector2(60.5f,  -191.5f), 82f),
-                ("Spawn_10_CentralPlain_Lv3",       3, "Stormhide Boar",       new Vector2(121.0f, -198.0f), -25f),
-                ("Spawn_11_CentralMeadowWest_Lv3",  3, "Stormhide Boar",       new Vector2(102.0f, -206.0f), 35f),
-                ("Spawn_12_WestRidgeApproach_Lv3",  3, "Stormhide Boar",       new Vector2(146.0f, -196.0f), -85f),
+                // Level 3 (3 boars — pushed deeper onto East Lookout Knoll & deep central plain)
+                ("Spawn_06_EastLookoutKnoll_Lv3",   3, "Stormhide Boar",       new Vector2(58.5f,  -193.5f), 82f),
+                ("Spawn_07_CentralPlain_Lv3",       3, "Stormhide Boar",       new Vector2(114.0f, -210.0f), -25f),
+                ("Spawn_08_CentralMeadowWest_Lv3",  3, "Stormhide Boar",       new Vector2(123.5f, -214.0f), 35f),
 
-                // Level 4 (4 boars — West Thunder Ridge & upper valley)
-                ("Spawn_13_WestThunderRidge_Lv4",   4, "Craghorn Razorback",   new Vector2(149.0f, -196.0f), -105f),
-                ("Spawn_14_WestRidgeFlank_Lv4",     4, "Craghorn Razorback",   new Vector2(176.0f, -214.0f), -150f),
-                ("Spawn_15_UpperValleyWest_Lv4",    4, "Craghorn Razorback",   new Vector2(113.0f, -225.0f), 18f),
-                ("Spawn_16_UpperValleyEast_Lv4",    4, "Craghorn Razorback",   new Vector2(148.0f, -226.0f), -42f),
+                // Level 4 (3 boars — far West Thunder Ridge & upper valley, well away from the gate)
+                ("Spawn_09_WestThunderRidge_Lv4",   4, "Craghorn Razorback",   new Vector2(167.0f, -198.0f), -105f),
+                ("Spawn_10_WestRidgeFlank_Lv4",     4, "Craghorn Razorback",   new Vector2(176.5f, -206.0f), -150f),
+                ("Spawn_11_UpperValleyEast_Lv4",    4, "Craghorn Razorback",   new Vector2(144.0f, -231.0f), -42f),
 
-                // Level 5 (2 Alphas — guarding the lower front ramp of Apex Storm Barrow, leaving the rear Boss Portal plateau open!)
-                ("Spawn_17_ApexBarrowAlpha_Lv5",    5, "Thundertusk Alpha",    new Vector2(129.0f, -247.5f), 170f),
-                ("Spawn_18_ApexBarrowGuard_Lv5",    5, "Thundertusk Alpha",    new Vector2(143.0f, -250.5f), 205f),
+                // Level 5 (2 Alphas — guarding the lower front ramp of Apex Storm Barrow)
+                ("Spawn_12_ApexBarrowAlpha_Lv5",    5, "Thundertusk Alpha",    new Vector2(129.0f, -250.0f), 170f),
+                ("Spawn_13_ApexBarrowGuard_Lv5",    5, "Thundertusk Alpha",    new Vector2(143.0f, -252.0f), 205f),
             };
 
             spawner.spawnSlots.Clear();
@@ -1829,20 +1828,15 @@ namespace SoloLeveling.Editor
                 });
             }
 
-            // Populate hidden Wild Rabbit ambush slots alongside Zone 1 Boar territories
+            // Populate spaced Wild Rabbit ambush slots (max 2-3 total enemies per pack)
             (string slotName, int level, Vector2 xz, float yaw)[] ambushRabbits =
             {
-                ("RabbitSpawn_01_PassGrass_Lv1",       1, new Vector2(101.5f, -159.0f), 25f),
-                ("RabbitSpawn_02_EntranceWest_Lv1",    1, new Vector2(114.0f, -166.5f), 140f),
-                ("RabbitSpawn_03_EntranceEast_Lv1",    1, new Vector2(89.5f,  -171.0f), 65f),
-                ("RabbitSpawn_04_LowerMeadow_Lv2",     2, new Vector2(103.5f, -181.0f), -40f),
-                ("RabbitSpawn_05_EastKnoll_Lv2",       2, new Vector2(79.5f,  -184.5f), 90f),
-                ("RabbitSpawn_06_MidSpine_Lv2",        2, new Vector2(126.0f, -182.0f), -110f),
-                ("RabbitSpawn_07_CentralPlain_Lv3",    3, new Vector2(114.0f, -201.0f), 15f),
-                ("RabbitSpawn_08_WestRidge_Lv3",       3, new Vector2(141.0f, -193.0f), -70f),
-                ("RabbitSpawn_09_WestRidge_Lv4",       4, new Vector2(153.5f, -206.5f), -125f),
-                ("RabbitSpawn_10_UpperValley_Lv4",     4, new Vector2(130.0f, -222.0f), 45f),
-                ("RabbitSpawn_11_ApexApproach_Lv5",    5, new Vector2(137.0f, -244.0f), 185f),
+                ("RabbitSpawn_01_PassGrass_Lv1",       1, new Vector2(111.5f, -169.5f), 25f),
+                ("RabbitSpawn_02_EastKnoll_Lv2",       2, new Vector2(81.5f,  -189.0f), 90f),
+                ("RabbitSpawn_03_EastLookout_Lv3",     3, new Vector2(64.5f,  -199.5f), 65f),
+                ("RabbitSpawn_04_CentralPlain_Lv3",    3, new Vector2(107.0f, -216.0f), 15f),
+                ("RabbitSpawn_05_WestRidge_Lv4",       4, new Vector2(172.0f, -213.0f), -125f),
+                ("RabbitSpawn_06_ApexApproach_Lv5",    5, new Vector2(136.0f, -243.5f), 185f),
             };
 
             spawner.rabbitSpawnSlots.Clear();

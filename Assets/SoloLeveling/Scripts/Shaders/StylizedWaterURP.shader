@@ -151,8 +151,9 @@ Shader "SoloLeveling/StylizedWaterURP"
                 half3 puddleBase = half3(0.07, 0.11, 0.14);
                 baseWater = lerp(puddleBase, baseWater, isOpenWater);
 
-                float3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
-                float fresnel = pow(1.0 - saturate(dot(N, V)), 3.2);
+                float3 rawV = GetWorldSpaceViewDir(IN.positionWS);
+                float3 V = dot(rawV, rawV) > 1e-5 ? normalize(rawV) : float3(0, 0, 1);
+                float fresnel = pow(max(1.0 - saturate(dot(N, V)), 1e-4), 3.2);
                 half3 waterCol = lerp(baseWater, _HorizonColor.rgb, saturate(fresnel * lerp(0.82, 0.66, isOpenWater)));
 
                 // Subtle, broken, natural lacy water-wash along sandy/rocky shores ONLY (never a solid white contour line!)
@@ -167,12 +168,13 @@ Shader "SoloLeveling/StylizedWaterURP"
                 // Main Golden-Hour Sun lighting & sparkling water glints
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
-                float3 L = normalize(mainLight.direction);
+                float3 L = dot(mainLight.direction, mainLight.direction) > 1e-5 ? normalize(mainLight.direction) : float3(0, 1, 0);
                 float NdotL = saturate(dot(N, L) * 0.60 + 0.40);
                 float shadow = lerp(0.62, 1.0, mainLight.shadowAttenuation);
 
-                float3 H = normalize(L + V);
-                float spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecIntensity * mainLight.shadowAttenuation * (1.0 - softFoam);
+                float3 rawH = L + V;
+                float3 H = dot(rawH, rawH) > 1e-5 ? normalize(rawH) : N;
+                float spec = pow(max(saturate(dot(N, H)), 1e-4), max(_SpecPower, 1.0)) * _SpecIntensity * mainLight.shadowAttenuation * (1.0 - softFoam);
 
                 half3 ambientSH = SampleSH(N);
                 half3 litWater = waterCol * (mainLight.color * NdotL * shadow + ambientSH * 0.88) + mainLight.color * spec;
@@ -182,8 +184,9 @@ Shader "SoloLeveling/StylizedWaterURP"
                 for (uint li = 0u; li < addCount; ++li)
                 {
                     Light addL = GetAdditionalLight(li, IN.positionWS);
-                    float3 addH = normalize(addL.direction + V);
-                    float addSpec = pow(saturate(dot(N, addH)), 64.0) * 0.85;
+                    float3 rawAddH = addL.direction + V;
+                    float3 addH = dot(rawAddH, rawAddH) > 1e-5 ? normalize(rawAddH) : N;
+                    float addSpec = pow(max(saturate(dot(N, addH)), 1e-4), 64.0) * 0.85;
                     litWater += (waterCol * 0.5 + addSpec) * addL.color * addL.distanceAttenuation;
                 }
                 #endif

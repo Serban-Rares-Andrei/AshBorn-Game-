@@ -173,7 +173,7 @@ namespace SoloLeveling.Editor
             if (msTex != null)
             {
                 mat.SetTexture("_MetallicGlossMap", msTex);
-                mat.SetFloat("_Smoothness", 1.0f);
+                mat.SetFloat("_Smoothness", matName == "WarmAmberGlow" ? 0.45f : 0.82f);
                 mat.EnableKeyword("_METALLICSPECGLOSSMAP");
             }
             else
@@ -192,8 +192,8 @@ namespace SoloLeveling.Editor
             {
                 mat.SetTexture("_EmissionMap", albTex);
                 Color emCol = matName == "ArcaneCrystalGlow"
-                    ? new Color(0.28f, 1.85f, 1.75f)
-                    : new Color(2.8f, 1.85f, 0.75f);
+                    ? new Color(0.28f, 1.55f, 1.48f)
+                    : new Color(1.15f, 0.78f, 0.32f);
                 mat.SetColor("_EmissionColor", emCol);
                 mat.EnableKeyword("_EMISSION");
                 mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;

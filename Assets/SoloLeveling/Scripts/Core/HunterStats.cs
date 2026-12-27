@@ -97,6 +97,7 @@ namespace SoloLeveling.Core
         private readonly Dictionary<HeroClassType, HashSet<string>> _unlockedSkillsPerClass =
             new Dictionary<HeroClassType, HashSet<string>>();
         private readonly HashSet<string> _slainBossKeysThisTier = new HashSet<string>();
+        private readonly HashSet<string> _claimedFirstKillBossKeys = new HashSet<string>();
 
         private SkillBonusSummary _activeSkillBonuses = SkillTreeCatalog.ComputeBonuses(HeroClassType.Knight, null);
         private EquipmentBonusSummary _equipBonuses = EquipmentBonusSummary.Identity;
@@ -495,6 +496,17 @@ namespace SoloLeveling.Core
         {
             if (string.IsNullOrEmpty(bossUniqueKey)) return;
             _slainBossKeysThisTier.Add($"{worldTier}:{bossUniqueKey}");
+        }
+
+        public bool HasClaimedFirstBossReward(string bossUniqueKey)
+        {
+            return !string.IsNullOrEmpty(bossUniqueKey) && _claimedFirstKillBossKeys.Contains(bossUniqueKey);
+        }
+
+        public void MarkFirstBossRewardClaimed(string bossUniqueKey)
+        {
+            if (string.IsNullOrEmpty(bossUniqueKey)) return;
+            _claimedFirstKillBossKeys.Add(bossUniqueKey);
         }
 
         public void AdvanceWorldTier(string defeatedBossName)

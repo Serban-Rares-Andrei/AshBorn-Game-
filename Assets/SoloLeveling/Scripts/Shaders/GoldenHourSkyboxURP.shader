@@ -68,10 +68,10 @@ Shader "SoloLeveling/GoldenHourSkyboxURP"
                 }
 
                 Light mainLight = GetMainLight();
-                float3 sunDir = normalize(mainLight.direction);
-                float sunDot = saturate(dot(dir, sunDir));
-                float sunHalo = pow(sunDot, 10.0) * 0.30;
-                float sunCore = pow(sunDot, _SunSize) * 1.85;
+                float3 sunDir = dot(mainLight.direction, mainLight.direction) > 1e-5 ? normalize(mainLight.direction) : float3(0, 1, 0);
+                float sunDot = max(saturate(dot(dir, sunDir)), 1e-4);
+                float sunHalo = pow(sunDot, 10.0) * 0.24;
+                float sunCore = pow(sunDot, max(_SunSize, 1.0)) * 1.15;
                 sky += _SunColor.rgb * (sunHalo + sunCore);
 
                 return half4(sky, 1.0);

@@ -9,6 +9,7 @@ using SoloLeveling.Visuals;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using UnityEngine.UI;
 
 namespace SoloLeveling.World
 {
@@ -40,6 +41,12 @@ namespace SoloLeveling.World
         public GameObject brokenPillarPrefab;
         public Material archStoneMaterial;
 
+        [Header("Victory Cutscene — Magician & Class Weapon Drops")]
+        public GameObject wizardNpcPrefab;
+        public GameObject knightBossWeaponPrefab;
+        public GameObject archerBossWeaponPrefab;
+        public GameObject ninjaBossWeaponPrefab;
+
         [Header("Arena Tuning")]
         public float interactRadius = 3.8f;
         public float clearNearbyMonstersRadius = 36.0f;
@@ -48,6 +55,7 @@ namespace SoloLeveling.World
         private static void ResetStaticMaterials()
         {
             _cachedEmeraldMat = null;
+            _cachedPedestalRuneMat = null;
             _cachedObsidianPedestalMat = null;
             _cachedVortexOuterMat = null;
             _cachedVortexCoreMat = null;
@@ -55,9 +63,15 @@ namespace SoloLeveling.World
             _cachedPortalDiscMesh = null;
             _cachedPortalRingMesh = null;
             _cachedRubbleMeshes = null;
+            _cachedCutsceneBeamMats.Clear();
+            _cachedArcaneStrikeClip = null;
         }
 
+        private static readonly Dictionary<int, Material> _cachedCutsceneBeamMats = new Dictionary<int, Material>();
+        private static AudioClip _cachedArcaneStrikeClip;
+
         private static Material _cachedEmeraldMat;
+        private static Material _cachedPedestalRuneMat;
         private static Material _cachedObsidianPedestalMat;
         private static Material _cachedVortexOuterMat;
         private static Material _cachedVortexCoreMat;
@@ -103,11 +117,18 @@ namespace SoloLeveling.World
         private bool _emeraldSocketed;
         private bool _portalShattered;
         private bool _bossDefeated;
+        private bool _specialBossRewardsClaimed;
         private bool _isCutscenePlaying;
+        private bool _isDuelIsolated;
         private bool _showingPrompt;
         private bool _hookedPlayerRespawn;
 
+        private Coroutine _restoreMonstersRoutine;
         private readonly List<GameObject> _clearedSummitMonsters = new List<GameObject>();
+
+        private GameObject _activeCutsceneWizard;
+        private GameObject _activeCutsceneFxRoot;
+        private GameObject _activeDialogueCanvasGo;
 
         private void Awake()
         {
@@ -125,7 +146,7 @@ namespace SoloLeveling.World
             EnsurePortalHierarchyBuilt();
             EnsureAudioClips();
             SetVortexActiveImmediate(false);
-            if (_socketedGemVisual != null) _socketedGemVisual.gameObject.SetActive(false);
+            UpdatePedestalSocketVisualState(socketed: false);
             if (_destroyedRuinsRoot != null) _destroyedRuinsRoot.SetActive(false);
         }
 
@@ -137,6 +158,13 @@ namespace SoloLeveling.World
         private void OnDestroy()
         {
             UnhookBossEvents();
+            CleanupDeathCutsceneProps();
+            if (_isDuelIsolated)
+            {
+                _isDuelIsolated = false;
+                ZoneEnemySpawner.SuppressSpawnsForBossDuel = false;
+                WorldMonsterSpawner.SuppressSpawnsForBossDuel = false;
+            }
             if (_hookedPlayerRespawn && HunterStats.Instance != null)
             {
                 HunterStats.Instance.OnPlayerRespawned -= HandlePlayerRespawned;
@@ -288,9 +316,9 @@ namespace SoloLeveling.World
             // =====================================================================================
             // SHOT 1 (0.0s -> 1.85s): Emerald Sockets / Pulses -> Restores Ruined Arch -> Vortex Opens!
             // =====================================================================================
+            UpdatePedestalSocketVisualState(socketed: true, lightIntensityOverride: 0.9f);
             if (_socketedGemVisual != null)
             {
-                _socketedGemVisual.gameObject.SetActive(true);
                 if (firstTimeInsert)
                 {
                     _socketedGemVisual.position = socketWorld + Vector3.up * 0.85f;
@@ -301,11 +329,6 @@ namespace SoloLeveling.World
                     _socketedGemVisual.position = socketWorld + Vector3.up * 0.24f;
                     _socketedGemVisual.localScale = Vector3.one * 0.34f;
                 }
-            }
-            if (_pedestalGlowLight != null)
-            {
-                _pedestalGlowLight.enabled = true;
-                _pedestalGlowLight.intensity = 1.5f;
             }
 
             Vector3 shot1Focus = Vector3.Lerp(socketWorld, apertureWorld, 0.52f);
@@ -338,7 +361,7 @@ namespace SoloLeveling.World
                     }
                 }
                 if (_pedestalGlowLight != null)
-                    _pedestalGlowLight.intensity = Mathf.Lerp(1.2f, 5.2f, u);
+                    _pedestalGlowLight.intensity = Mathf.Lerp(0.9f, 2.4f, u);
                 yield return null;
             }
 
@@ -378,7 +401,7 @@ namespace SoloLeveling.World
                 if (_vortexRoot != null)
                     _vortexRoot.localScale = Vector3.one * scaleCurve;
                 if (_portalVortexLight != null)
-                    _portalVortexLight.intensity = Mathf.Lerp(0.5f, 11.5f, u);
+                    _portalVortexLight.intensity = Mathf.Lerp(0.5f, 8.5f, u);
                 yield return null;
             }
 
@@ -568,8 +591,7 @@ namespace SoloLeveling.World
             }
 
             SetVortexActiveImmediate(false);
-            if (_pedestalGlowLight != null)
-                _pedestalGlowLight.intensity = 0.7f;
+            UpdatePedestalSocketVisualState(socketed: _emeraldSocketed, lightIntensityOverride: 0.65f);
 
             // Hold camera clearly on the lightning crackling & stone chunks crashing onto the ground (~1.45s)!
             yield return new WaitForSeconds(1.45f);
@@ -797,7 +819,10 @@ namespace SoloLeveling.World
             }
 
             if (_spawnedBossHealth != null)
+            {
+                _spawnedBossHealth.deferDeathDissolveForCutscene = true;
                 _spawnedBossHealth.OnBoarDied += HandleBossDefeated;
+            }
         }
 
         private void UnhookBossEvents()
@@ -812,8 +837,1241 @@ namespace SoloLeveling.World
             _bossDefeated = true;
             _spawnedBoss = null;
             _spawnedBossHealth = null;
+
+            if (_cutsceneRoutine != null)
+            {
+                StopCoroutine(_cutsceneRoutine);
+                _cutsceneRoutine = null;
+            }
+            CleanupDeathCutsceneProps();
+            _cutsceneRoutine = StartCoroutine(PlayBossDeathAndMagicianCutsceneRoutine(deadBoss));
+        }
+
+        private void CleanupDeathCutsceneProps()
+        {
+            if (_activeCutsceneWizard != null)
+            {
+                Destroy(_activeCutsceneWizard);
+                _activeCutsceneWizard = null;
+            }
+            if (_activeCutsceneFxRoot != null)
+            {
+                Destroy(_activeCutsceneFxRoot);
+                _activeCutsceneFxRoot = null;
+            }
+            if (_activeDialogueCanvasGo != null)
+            {
+                Destroy(_activeDialogueCanvasGo);
+                _activeDialogueCanvasGo = null;
+            }
+        }
+
+        // =========================================================================================
+        // BOSS DEATH FINALE CUTSCENE:
+        //   1. Seamless zoom-in from live gameplay camera onto UPRIGHT wounded Gorgoroth (character exits frame)
+        //   2. Upright boss transforms clearly into a crackling Cyan-Blue lightning beam & coils toward YOU
+        //   3. Boss lightning beam rockets straight at YOUR character's chest (with last-second slow-mo tension
+        //      so it looks like you have no escape and are about to die!)
+        //   4. Right at the last split-second, Grand Magician intercepts & crushes it with blazing CRIMSON-GOLD
+        //      arcane power (non-blue!), dropping your class Boar Weapon (with special ground animation!) + Boar-Fur Armor
+        //   5. Magician walks up and says: "Încă mai am nevoie de tine."
+        //   6. Seamless curved zoom-out back behind character + Boss XP awarded AFTER cutscene ends!
+        // =========================================================================================
+        private IEnumerator PlayBossDeathAndMagicianCutsceneRoutine(BoarHealthAndXP deadBoss)
+        {
+            _isCutscenePlaying = true;
+            ClearPromptIfNeeded();
+
+            var hc = HunterController.Instance;
+            var camCtrl = ThirdPersonCamera.Instance;
+            Camera mainCam = Camera.main;
+
+            // Capture exact live gameplay camera pose at the moment of the killing blow (0 cut!)
+            Vector3 startCamPos = mainCam != null ? mainCam.transform.position : transform.position + Vector3.up * 4f;
+            Quaternion startCamRot = mainCam != null ? mainCam.transform.rotation : Quaternion.identity;
+            float startCamFov = mainCam != null ? mainCam.fieldOfView : 60f;
+
+            if (camCtrl != null)
+            {
+                camCtrl.ClearLockOn();
+                camCtrl.SetCutsceneCameraImmediate(startCamPos, startCamRot, startCamFov);
+            }
+
+            Vector3 arenaCenter = new Vector3(
+                StormHillsHeightField.BossArenaCenterXZ.x,
+                WorldHeightField.GetHeight(StormHillsHeightField.BossArenaCenterXZ.x, StormHillsHeightField.BossArenaCenterXZ.y),
+                StormHillsHeightField.BossArenaCenterXZ.y);
+
+            Vector3 bossOrigin = deadBoss != null ? deadBoss.transform.position : arenaCenter;
+            bossOrigin.y = WorldHeightField.GetHeight(bossOrigin.x, bossOrigin.z);
+            Vector3 bossInitialScale = deadBoss != null ? deadBoss.transform.localScale : Vector3.one;
+            int bossLvl = deadBoss != null ? Mathf.Max(1, deadBoss.enemyLevel) : 6;
+
+            Vector3 playerInitialPos = hc != null ? hc.transform.position : (bossOrigin - transform.forward * 6.5f);
+            Vector3 dirToBoss = bossOrigin - playerInitialPos;
+            dirToBoss.y = 0f;
+            if (dirToBoss.sqrMagnitude < 0.04f)
+            {
+                dirToBoss = mainCam != null ? Vector3.ProjectOnPlane(mainCam.transform.forward, Vector3.up) : transform.forward;
+            }
+            if (dirToBoss.sqrMagnitude < 0.01f) dirToBoss = Vector3.forward;
+            dirToBoss.Normalize();
+            Vector3 rightAxis = Vector3.Cross(Vector3.up, dirToBoss).normalized;
+
+            // Position player at ~7.2m across the arena so they smoothly exit frame on zoom-in AND give a clear runway for the boss beam charge!
+            Vector3 playerFinalPos = bossOrigin - dirToBoss * 7.2f - rightAxis * 0.85f;
+            playerFinalPos = WorldHeightField.ClampEnemyPosition(playerFinalPos, playerInitialPos, out _);
+            playerFinalPos.y = WorldHeightField.GetHeight(playerFinalPos.x, playerFinalPos.z);
+
+            if (hc != null)
+                hc.SetCutsceneLock(true, bossOrigin + Vector3.up * 1.45f);
+
+            // Cold Cyan-Blue Boss Storm Lightning vs Warm Blazing Crimson-Gold Magician Power (100% distinct!)
+            Color stormLightningCol = new Color(0.24f, 0.86f, 1.00f);
+            Color stormCoreCol = new Color(0.88f, 0.98f, 1.00f);
+            Color mageCrimsonCol = new Color(0.98f, 0.16f, 0.20f);
+            Color mageGoldCoreCol = new Color(1.00f, 0.84f, 0.24f);
+            Color mageAmberHelixCol = new Color(1.00f, 0.50f, 0.10f);
+
+            // -------------------------------------------------------------------------------------
+            // PHASE 1 (0.00s -> 1.65s): Seamless Zoom-In onto UPRIGHT Wounded Boss
+            //                           (No falling-on-side animation; character smoothly exits frame!)
+            // -------------------------------------------------------------------------------------
+            Vector3 bossCloseupFocus = bossOrigin + Vector3.up * 1.75f;
+            Vector3 bossCloseupPos = bossOrigin - dirToBoss * 4.35f + rightAxis * 1.75f + Vector3.up * 1.62f;
+            ClampCameraAboveTerrain(ref bossCloseupPos, 0.58f);
+            Quaternion bossCloseupRot = Quaternion.LookRotation((bossCloseupFocus - bossCloseupPos).normalized, Vector3.up);
+            const float bossCloseupFov = 39f;
+
+            const float zoomInDur = 1.65f;
+            float tPhase1 = 0f;
+            float sparkTick = 0f;
+            CharacterController playerCc = hc != null ? hc.GetComponent<CharacterController>() : null;
+
+            while (tPhase1 < zoomInDur)
+            {
+                float dt = Time.deltaTime;
+                tPhase1 += dt;
+                sparkTick += dt;
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tPhase1 / zoomInDur));
+
+                if (hc != null)
+                {
+                    float pu = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tPhase1 / 0.95f));
+                    Vector3 pCur = Vector3.Lerp(playerInitialPos, playerFinalPos, pu);
+                    pCur.y = WorldHeightField.GetHeight(pCur.x, pCur.z) + 0.04f;
+                    if (playerCc != null) playerCc.enabled = false;
+                    hc.transform.position = pCur;
+                    Vector3 lookBoss = bossOrigin - pCur;
+                    lookBoss.y = 0f;
+                    if (lookBoss.sqrMagnitude > 0.01f)
+                        hc.transform.rotation = Quaternion.Slerp(hc.transform.rotation, Quaternion.LookRotation(lookBoss.normalized, Vector3.up), dt * 8f);
+                    if (playerCc != null) playerCc.enabled = true;
+                }
+
+                // Upright wounded boss trembles violently with unstable storm lightning
+                if (deadBoss != null)
+                {
+                    Vector3 jitter = new Vector3(
+                        Mathf.Sin(tPhase1 * 48f) * 0.055f,
+                        0f,
+                        Mathf.Cos(tPhase1 * 55f) * 0.055f) * u;
+                    deadBoss.transform.position = bossOrigin + jitter;
+                }
+
+                if (sparkTick >= 0.12f)
+                {
+                    sparkTick = 0f;
+                    Vector3 woundSpot = bossOrigin + Vector3.up * Random.Range(0.95f, 2.35f) + Random.insideUnitSphere * 0.95f;
+                    CombatVFX.SpawnHitSparks(woundSpot, stormLightningCol, 12);
+                }
+
+                Vector3 camPos = Vector3.Lerp(startCamPos, bossCloseupPos, u);
+                ClampCameraAboveTerrain(ref camPos, 0.48f);
+                Quaternion camRot = Quaternion.Slerp(startCamRot, bossCloseupRot, u);
+                float camFov = Mathf.Lerp(startCamFov, bossCloseupFov, u);
+                camCtrl?.SetCutsceneCameraImmediate(camPos, camRot, camFov);
+
+                yield return null;
+            }
+
+            // -------------------------------------------------------------------------------------
+            // PHASE 2 (1.65s -> 3.95s, 2.30s): Upright Boss Dissolves Clearly into a Hovering
+            //                                  Lightning Beam & Locks Aim Directly Onto YOU!
+            // -------------------------------------------------------------------------------------
+            _activeCutsceneFxRoot = new GameObject("BossDeathCutscene_FXRoot");
+
+            LineRenderer bossBoltOuter = CreateCutsceneBeamLine(_activeCutsceneFxRoot.transform, "BossLightning_Outer", 20, 0.62f, 0.28f, stormLightningCol, 2.3f, 101);
+            LineRenderer bossBoltCore = CreateCutsceneBeamLine(_activeCutsceneFxRoot.transform, "BossLightning_Core", 20, 0.24f, 0.11f, stormCoreCol, 2.9f, 102);
+
+            GameObject bossEnergyHead = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            bossEnergyHead.name = "BossLightningSpearHead";
+            Destroy(bossEnergyHead.GetComponent<Collider>());
+            bossEnergyHead.transform.SetParent(_activeCutsceneFxRoot.transform, false);
+            bossEnergyHead.transform.localScale = Vector3.one * 0.35f;
+            var headMr = bossEnergyHead.GetComponent<MeshRenderer>();
+            if (headMr != null)
+            {
+                headMr.sharedMaterial = GetCutsceneUnlitBeamMaterial(103, stormCoreCol, 2.6f);
+                headMr.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            var bossBoltLightGo = new GameObject("BossLightningLight");
+            bossBoltLightGo.transform.SetParent(bossEnergyHead.transform, false);
+            var bossBoltLight = bossBoltLightGo.AddComponent<Light>();
+            bossBoltLight.type = LightType.Point;
+            bossBoltLight.color = stormLightningCol;
+            bossBoltLight.range = 9.5f;
+            bossBoltLight.intensity = 2.6f;
+            bossBoltLight.shadows = LightShadows.None;
+
+            CombatVFX.SpawnShockwaveRing(bossOrigin + Vector3.up * 1.35f, stormLightningCol, 6.8f, 0.44f);
+            CombatVFX.SpawnHitSparks(bossOrigin + Vector3.up * 1.65f, stormCoreCol, 38);
+            PlayCutsceneArcaneClip(pitch: 1.24f, volume: 0.78f);
+            camCtrl?.TriggerShake(0.15f, 0.38f);
+
+            Vector3 playerChestPos = playerFinalPos + Vector3.up * 1.32f;
+            Vector3 bossHoverAnchor = bossOrigin + Vector3.up * 3.15f;
+            Vector3 aimDirToPlayer = (playerChestPos - bossHoverAnchor).normalized;
+
+            Vector3 coilCamPos = bossOrigin - dirToBoss * 5.65f + rightAxis * 2.45f + Vector3.up * 1.75f;
+            ClampCameraAboveTerrain(ref coilCamPos, 0.62f);
+
+            bool bossBodyHidden = false;
+            bool coilPulsePlayed = false;
+            const float morphAndCoilDur = 2.30f;
+            float tPhase2 = 0f;
+            float coilSparkTick = 0f;
+
+            while (tPhase2 < morphAndCoilDur)
+            {
+                float dt = Time.deltaTime;
+                tPhase2 += dt;
+                coilSparkTick += dt;
+                float u = Mathf.Clamp01(tPhase2 / morphAndCoilDur);
+
+                // Gradually stretch & dissolve upright boss body into pure lightning over a full 1.05s (clearly readable!)
+                if (!bossBodyHidden)
+                {
+                    float morphU = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tPhase2 / 1.05f));
+                    if (deadBoss != null)
+                    {
+                        deadBoss.transform.position = bossOrigin + Vector3.up * (morphU * 1.15f);
+                        deadBoss.transform.localScale = new Vector3(
+                            bossInitialScale.x * Mathf.Lerp(1f, 0.06f, morphU),
+                            bossInitialScale.y * Mathf.Lerp(1f, 1.95f, morphU),
+                            bossInitialScale.z * Mathf.Lerp(1f, 0.06f, morphU));
+
+                        if (morphU >= 0.995f)
+                        {
+                            deadBoss.HideRenderersForCutsceneBeamTransform();
+                            bossBodyHidden = true;
+                        }
+                    }
+                    else
+                    {
+                        bossBodyHidden = true;
+                    }
+                }
+
+                // Rise from boss heart up to hover height, then point jagged lightning spear menacingly toward player!
+                float riseU = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tPhase2 / 1.15f));
+                float aimU = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((tPhase2 - 0.95f) / 1.20f));
+
+                Vector3 tailPos = Vector3.Lerp(bossOrigin + Vector3.up * 0.45f, bossHoverAnchor - aimDirToPlayer * 1.35f, aimU);
+                Vector3 headPos = Vector3.Lerp(bossOrigin + Vector3.up * 1.45f, bossHoverAnchor, riseU)
+                                + aimDirToPlayer * (aimU * 1.15f);
+
+                if (!coilPulsePlayed && tPhase2 >= 1.25f)
+                {
+                    coilPulsePlayed = true;
+                    CombatVFX.SpawnShockwaveRing(headPos, stormLightningCol, 4.8f, 0.36f);
+                    PlayCutsceneArcaneClip(pitch: 1.42f, volume: 0.72f);
+                    camCtrl?.TriggerShake(0.10f, 0.25f);
+                }
+
+                bossEnergyHead.transform.position = headPos;
+                float headScale = Mathf.Lerp(0.45f, 0.92f, riseU) + Mathf.Sin(tPhase2 * 34f) * 0.14f;
+                bossEnergyHead.transform.localScale = Vector3.one * headScale;
+
+                UpdateJaggedLightningLine(bossBoltOuter, tailPos, headPos, amplitude: Mathf.Lerp(0.35f, 0.52f, aimU), seedOffset: Time.time * 42f);
+                UpdateJaggedLightningLine(bossBoltCore, tailPos, headPos, amplitude: Mathf.Lerp(0.18f, 0.26f, aimU), seedOffset: Time.time * 58f + 9.4f);
+
+                if (coilSparkTick >= 0.10f)
+                {
+                    coilSparkTick = 0f;
+                    CombatVFX.SpawnHitSparks(headPos, stormLightningCol, 10);
+                }
+
+                float camU = Mathf.SmoothStep(0f, 1f, u);
+                Vector3 cPos = Vector3.Lerp(bossCloseupPos, coilCamPos, camU);
+                ClampCameraAboveTerrain(ref cPos, 0.55f);
+                Quaternion targetRot = Quaternion.LookRotation((headPos - cPos).normalized, Vector3.up);
+                Quaternion cRot = Quaternion.Slerp(bossCloseupRot, targetRot, Mathf.Clamp01(camU * 1.15f));
+                float cFov = Mathf.Lerp(bossCloseupFov, 47f, camU);
+                camCtrl?.SetCutsceneCameraImmediate(cPos, cRot, cFov);
+
+                yield return null;
+            }
+
+            // -------------------------------------------------------------------------------------
+            // PHASE 3 (3.95s -> 6.80s, 2.85s): Boss Lightning Beam Rockets Straight at YOUR Chest!
+            //                                  Last-Second Slow-Crawl Tension — Looks Inescapable & Fatal!
+            // -------------------------------------------------------------------------------------
+            Vector3 chargeStartHead = bossHoverAnchor + aimDirToPlayer * 1.15f;
+            Vector3 criticalPointBeforeChest = playerChestPos + (bossOrigin - playerFinalPos).normalized * 0.58f;
+            Vector3 midSlowdownHead = Vector3.Lerp(chargeStartHead, criticalPointBeforeChest, 0.74f);
+
+            // Over-the-shoulder / side-back danger angle framing YOUR cornered character AND the incoming lightning!
+            Vector3 dangerCamStart = playerFinalPos - dirToBoss * 2.85f + rightAxis * 1.65f + Vector3.up * 1.68f;
+            Vector3 dangerCamTight = playerFinalPos - dirToBoss * 2.10f + rightAxis * 1.38f + Vector3.up * 1.46f;
+            ClampCameraAboveTerrain(ref dangerCamStart, 0.52f);
+            ClampCameraAboveTerrain(ref dangerCamTight, 0.48f);
+
+            CombatVFX.SpawnShockwaveRing(chargeStartHead, stormCoreCol, 6.2f, 0.34f);
+            CombatVFX.SpawnHitSparks(chargeStartHead, stormCoreCol, 32);
+            PlayCutsceneArcaneClip(pitch: 1.08f, volume: 0.90f);
+            camCtrl?.TriggerShake(0.16f, 0.35f);
+
+            if (hc != null)
+                hc.SetCutsceneLock(true, chargeStartHead);
+
+            const float fastRushEnd = 1.45f;
+            const float phase3Dur = 2.85f;
+            float tPhase3 = 0f;
+            float rushSparkTick = 0f;
+            bool slowTensionCuePlayed = false;
+
+            Vector3 p2EndCamPos = mainCam != null ? mainCam.transform.position : coilCamPos;
+            Quaternion p2EndCamRot = mainCam != null ? mainCam.transform.rotation : Quaternion.identity;
+            float p2EndCamFov = mainCam != null ? mainCam.fieldOfView : 47f;
+
+            while (tPhase3 < phase3Dur)
+            {
+                float dt = Time.deltaTime;
+                tPhase3 += dt;
+                rushSparkTick += dt;
+
+                Vector3 curBoltHead;
+                Vector3 curBoltTail;
+
+                if (tPhase3 <= fastRushEnd)
+                {
+                    // Ferocious high-speed lunge across the arena straight toward the character!
+                    float fastU = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tPhase3 / fastRushEnd));
+                    curBoltHead = Vector3.Lerp(chargeStartHead, midSlowdownHead, fastU);
+                    curBoltTail = Vector3.Lerp(bossHoverAnchor - aimDirToPlayer * 0.8f, Vector3.Lerp(chargeStartHead, midSlowdownHead, 0.25f), fastU);
+                }
+                else
+                {
+                    // Gripping final-second slow-motion crawl from 2.1m -> 0.58m right in front of your chest!
+                    if (!slowTensionCuePlayed)
+                    {
+                        slowTensionCuePlayed = true;
+                        PlayCutsceneArcaneClip(pitch: 0.68f, volume: 0.82f);
+                    }
+                    float slowRaw = Mathf.Clamp01((tPhase3 - fastRushEnd) / (phase3Dur - fastRushEnd));
+                    // Decelerating ease-out so it inches closer and closer to piercing your heart!
+                    float slowU = 1f - Mathf.Pow(1f - slowRaw, 2.3f);
+                    curBoltHead = Vector3.Lerp(midSlowdownHead, criticalPointBeforeChest, slowU);
+                    curBoltTail = Vector3.Lerp(Vector3.Lerp(chargeStartHead, midSlowdownHead, 0.25f), Vector3.Lerp(chargeStartHead, midSlowdownHead, 0.62f), slowU);
+
+                    camCtrl?.TriggerShake(0.055f + slowU * 0.075f, 0.12f);
+                }
+
+                bossEnergyHead.transform.position = curBoltHead;
+                float menacePulse = 0.88f + Mathf.Sin(tPhase3 * 46f) * 0.16f;
+                bossEnergyHead.transform.localScale = Vector3.one * menacePulse;
+                bossBoltLight.intensity = Mathf.Lerp(2.8f, 5.2f, Mathf.Clamp01(tPhase3 / phase3Dur));
+
+                UpdateJaggedLightningLine(bossBoltOuter, curBoltTail, curBoltHead, amplitude: 0.44f, seedOffset: Time.time * 48f);
+                UpdateJaggedLightningLine(bossBoltCore, curBoltTail, curBoltHead, amplitude: 0.22f, seedOffset: Time.time * 64f + 4.1f);
+
+                if (rushSparkTick >= 0.085f)
+                {
+                    rushSparkTick = 0f;
+                    CombatVFX.SpawnHitSparks(curBoltHead, stormLightningCol, 10);
+                    float groundUnderBolt = WorldHeightField.GetHeight(curBoltHead.x, curBoltHead.z);
+                    if (curBoltHead.y - groundUnderBolt < 2.8f)
+                        CombatVFX.SpawnSandDustCloud(new Vector3(curBoltHead.x, groundUnderBolt, curBoltHead.z), 0.55f);
+                }
+
+                // Smoothly swing into the danger shoulder shot over first 0.50s, then tighten FOV as death closes in!
+                float cutBlend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tPhase3 / 0.52f));
+                float tightenU = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((tPhase3 - 0.52f) / (phase3Dur - 0.52f)));
+                Vector3 dangerPos = Vector3.Lerp(dangerCamStart, dangerCamTight, tightenU);
+                Vector3 cPos = Vector3.Lerp(p2EndCamPos, dangerPos, cutBlend);
+                ClampCameraAboveTerrain(ref cPos, 0.45f);
+
+                // Keep both player chest (lower-left foreground) and incoming lightning head clearly framed!
+                Vector3 dangerFocus = Vector3.Lerp(curBoltHead, playerChestPos, Mathf.Lerp(0.32f, 0.48f, tightenU));
+                Quaternion targetDangerRot = Quaternion.LookRotation((dangerFocus - cPos).normalized, Vector3.up);
+                Quaternion cRot = Quaternion.Slerp(p2EndCamRot, targetDangerRot, cutBlend);
+                float cFov = Mathf.Lerp(p2EndCamFov, Mathf.Lerp(49f, 38f, tightenU), cutBlend);
+                camCtrl?.SetCutsceneCameraImmediate(cPos, cRot, cFov);
+
+                yield return null;
+            }
+
+            // -------------------------------------------------------------------------------------
+            // PHASE 4 (6.80s -> 9.95s, 3.15s): LAST-SECOND INTERCEPTION!
+            //   Grand Magician Appears & Strikes with Blazing CRIMSON-GOLD Arcane Power (NON-BLUE!),
+            //   Deflecting & Evaporating the Boss -> Dropping Boar Class Weapon (Animated!) + Boar-Fur Armor!
+            // -------------------------------------------------------------------------------------
+            Vector3 wizardAppearPos = playerFinalPos + dirToBoss * 2.95f + rightAxis * 4.35f;
+            wizardAppearPos = WorldHeightField.ClampEnemyPosition(wizardAppearPos, playerFinalPos, out _);
+            wizardAppearPos.y = WorldHeightField.GetHeight(wizardAppearPos.x, wizardAppearPos.z);
+
+            Animator wizardAnim;
+            Transform wizardStaffOrb;
+            _activeCutsceneWizard = SpawnCutsceneMagician(wizardAppearPos, criticalPointBeforeChest, out wizardAnim, out wizardStaffOrb);
+            if (wizardAnim != null)
+            {
+                wizardAnim.SetBool("IsTalking", false);
+                wizardAnim.SetTrigger("RevealVillain");
+            }
+
+            // Warm Blazing Crimson-Ruby Outer Beam + Incandescent Solar-Gold Core + Amber Helix (0% Blue!)
+            LineRenderer mageBeamOuter = CreateCutsceneBeamLine(_activeCutsceneFxRoot.transform, "MagicianCrimsonBeam_Outer", 16, 0.50f, 0.62f, mageCrimsonCol, 2.3f, 301);
+            LineRenderer mageBeamCore = CreateCutsceneBeamLine(_activeCutsceneFxRoot.transform, "MagicianGoldBeam_Core", 16, 0.19f, 0.25f, mageGoldCoreCol, 2.9f, 302);
+            LineRenderer mageBeamHelix = CreateCutsceneBeamLine(_activeCutsceneFxRoot.transform, "MagicianAmberBeam_Helix", 28, 0.11f, 0.09f, mageAmberHelixCol, 2.5f, 303);
+
+            GameObject staffChargeOrb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            staffChargeOrb.name = "MagicianCrimsonGoldStaffOrb";
+            Destroy(staffChargeOrb.GetComponent<Collider>());
+            staffChargeOrb.transform.SetParent(_activeCutsceneFxRoot.transform, false);
+            staffChargeOrb.transform.localScale = Vector3.one * 0.46f;
+            var orbMr = staffChargeOrb.GetComponent<MeshRenderer>();
+            if (orbMr != null)
+            {
+                orbMr.sharedMaterial = GetCutsceneUnlitBeamMaterial(304, mageGoldCoreCol, 2.8f);
+                orbMr.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            // Instant last-second save impact right at criticalPointBeforeChest!
+            CombatVFX.SpawnShockwaveRing(wizardAppearPos + Vector3.up * 0.15f, mageGoldCoreCol, 4.4f, 0.34f);
+            CombatVFX.SpawnShockwaveRing(criticalPointBeforeChest, mageCrimsonCol, 5.2f, 0.36f);
+            CombatVFX.SpawnShockwaveRing(criticalPointBeforeChest, mageGoldCoreCol, 3.2f, 0.26f);
+            CombatVFX.SpawnHitSparks(criticalPointBeforeChest, mageGoldCoreCol, 38);
+            CombatVFX.SpawnHitSparks(criticalPointBeforeChest, mageCrimsonCol, 28);
+            PlayCutsceneArcaneClip(pitch: 0.94f, volume: 0.95f);
+            if (ProceduralSFX.Instance != null)
+                ProceduralSFX.Instance.Play("parry", 0.04f);
+            camCtrl?.TriggerShake(0.22f, 0.42f);
+
+            // Magician's Crimson-Gold beam forces the Boss's Cyan lightning BACK away from you and slams it down!
+            Vector3 evaporatePos = playerFinalPos + dirToBoss * 4.25f - rightAxis * 0.35f + Vector3.up * 1.95f;
+            evaporatePos.y = Mathf.Max(evaporatePos.y, WorldHeightField.GetHeight(evaporatePos.x, evaporatePos.z) + 1.85f);
+
+            string bossKey = deadBoss != null && !string.IsNullOrEmpty(deadBoss.bossUniqueKey)
+                ? deadBoss.bossUniqueKey
+                : "boar_monarch_gorgoroth";
+            bool alreadyClaimedSpecial = _specialBossRewardsClaimed
+                || (HunterStats.Instance != null && HunterStats.Instance.HasClaimedFirstBossReward(bossKey));
+            bool grantSpecialFirstKillLoot = !alreadyClaimedSpecial;
+            if (grantSpecialFirstKillLoot)
+            {
+                _specialBossRewardsClaimed = true;
+                HunterStats.Instance?.MarkFirstBossRewardClaimed(bossKey);
+            }
+
+            Vector3 dropCenter = new Vector3(evaporatePos.x, WorldHeightField.GetHeight(evaporatePos.x, evaporatePos.z), evaporatePos.z);
+            Vector3 weaponLandPos = dropCenter - rightAxis * 0.55f - dirToBoss * 0.35f;
+            Vector3 armorLandPos = dropCenter + rightAxis * 0.95f + dirToBoss * 0.25f;
+            Vector3 crystalLandPos = dropCenter - rightAxis * 1.55f + dirToBoss * 0.40f;
+
+            // Wide heroic angle revealing the Magician on the right, your saved character on the left, and the beam clash in front!
+            Vector3 saveShotPos = playerFinalPos - dirToBoss * 3.55f + rightAxis * 3.25f + Vector3.up * 1.95f;
+            ClampCameraAboveTerrain(ref saveShotPos, 0.62f);
+
+            Vector3 p3EndCamPos = mainCam != null ? mainCam.transform.position : dangerCamTight;
+            Quaternion p3EndCamRot = mainCam != null ? mainCam.transform.rotation : Quaternion.identity;
+            float p3EndCamFov = mainCam != null ? mainCam.fieldOfView : 38f;
+
+            const float evaporateMoment = 1.48f;
+            const float phase4Dur = 3.15f;
+            float tPhase4 = 0f;
+            float clashSparkTick = 0f;
+            bool bossEvaporated = false;
+
+            while (tPhase4 < phase4Dur)
+            {
+                float dt = Time.deltaTime;
+                tPhase4 += dt;
+                clashSparkTick += dt;
+
+                Vector3 staffTip = GetWizardStaffOrbPosition(_activeCutsceneWizard, wizardStaffOrb);
+                staffChargeOrb.transform.position = staffTip;
+
+                if (!bossEvaporated)
+                {
+                    float pushBackU = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tPhase4 / evaporateMoment));
+                    Vector3 curBoltHead = Vector3.Lerp(criticalPointBeforeChest, evaporatePos, pushBackU);
+                    Vector3 curBoltTail = Vector3.Lerp(
+                        Vector3.Lerp(chargeStartHead, midSlowdownHead, 0.62f),
+                        evaporatePos + dirToBoss * 1.35f + Vector3.up * 0.85f,
+                        pushBackU);
+
+                    bossEnergyHead.transform.position = curBoltHead;
+                    float crushScale = Mathf.Lerp(0.95f, 0.28f, pushBackU) + Mathf.Sin(tPhase4 * 52f) * 0.12f;
+                    bossEnergyHead.transform.localScale = Vector3.one * Mathf.Max(0.14f, crushScale);
+
+                    UpdateJaggedLightningLine(bossBoltOuter, curBoltTail, curBoltHead, Mathf.Lerp(0.46f, 0.20f, pushBackU), Time.time * 51f);
+                    UpdateJaggedLightningLine(bossBoltCore, curBoltTail, curBoltHead, Mathf.Lerp(0.22f, 0.09f, pushBackU), Time.time * 66f + 6.3f);
+
+                    if (_activeCutsceneWizard != null)
+                        FaceHorizontal(_activeCutsceneWizard.transform, curBoltHead, dt * 14f);
+                    if (hc != null)
+                        hc.SetCutsceneLock(true, curBoltHead);
+
+                    float orbPulse = 0.44f + Mathf.Sin(tPhase4 * 44f) * 0.09f;
+                    staffChargeOrb.transform.localScale = Vector3.one * orbPulse;
+
+                    UpdateStraightArcaneBeam(mageBeamOuter, staffTip, curBoltHead, wobbleAmp: 0.055f, Time.time * 28f);
+                    UpdateStraightArcaneBeam(mageBeamCore, staffTip, curBoltHead, wobbleAmp: 0.022f, Time.time * 36f);
+                    UpdateHelixArcaneBeam(mageBeamHelix, staffTip, curBoltHead, radius: 0.32f, turns: 3.5f, phase: -Time.time * 20f);
+
+                    if (clashSparkTick >= 0.075f)
+                    {
+                        clashSparkTick = 0f;
+                        // Both Crimson-Gold Magician sparks and Cyan Boss sparks clash visibly at the impact point!
+                        CombatVFX.SpawnHitSparks(curBoltHead, mageGoldCoreCol, 10);
+                        CombatVFX.SpawnHitSparks(curBoltHead, mageCrimsonCol, 8);
+                        CombatVFX.SpawnHitSparks(curBoltHead, stormLightningCol, 6);
+                    }
+
+                    if (tPhase4 >= evaporateMoment)
+                    {
+                        bossEvaporated = true;
+                        bossBoltOuter.enabled = false;
+                        bossBoltCore.enabled = false;
+                        bossEnergyHead.SetActive(false);
+
+                        // Evaporate Boss in a blazing Crimson-Gold arcane burst (XP deferred until AFTER cutscene!)
+                        SpawnEvaporationMistBurst(_activeCutsceneFxRoot.transform, evaporatePos, mageCrimsonCol, mageGoldCoreCol);
+                        CombatVFX.SpawnShockwaveRing(evaporatePos, mageCrimsonCol, 7.8f, 0.50f);
+                        CombatVFX.SpawnShockwaveRing(evaporatePos, mageGoldCoreCol, 4.8f, 0.36f);
+                        CombatVFX.SpawnHitSparks(evaporatePos, mageGoldCoreCol, 48);
+                        CombatVFX.SpawnHitSparks(evaporatePos, mageCrimsonCol, 36);
+                        PlayCutsceneArcaneClip(pitch: 0.76f, volume: 0.96f);
+                        if (ProceduralSFX.Instance != null)
+                            ProceduralSFX.Instance.Play("leap_slam", 0.04f);
+                        camCtrl?.TriggerShake(0.24f, 0.48f);
+
+                        if (deadBoss != null)
+                            deadBoss.HideRenderersForCutsceneBeamTransform();
+
+                        // On 1st kill: drop Boar Class Weapon (animated) + Boar-Fur Armor + Monarch Core.
+                        // On respawn kills: drop standard repeat-kill loot instead (never duplicate special items!).
+                        if (grantSpecialFirstKillLoot)
+                            SpawnEvaporatedBossBoarGearDrops(hc, bossLvl, evaporatePos, weaponLandPos, armorLandPos, crystalLandPos);
+                        else
+                            SpawnRepeatBossKillLoot(bossLvl, evaporatePos, weaponLandPos, armorLandPos);
+                    }
+                }
+                else
+                {
+                    float fadeU = Mathf.Clamp01((tPhase4 - evaporateMoment) / 0.38f);
+                    float wScale = 1f - fadeU;
+                    staffChargeOrb.transform.localScale = Vector3.one * (0.42f * wScale);
+                    mageBeamOuter.widthMultiplier = wScale;
+                    mageBeamCore.widthMultiplier = wScale;
+                    mageBeamHelix.widthMultiplier = wScale;
+
+                    UpdateStraightArcaneBeam(mageBeamOuter, staffTip, evaporatePos, 0.03f, Time.time * 22f);
+                    UpdateStraightArcaneBeam(mageBeamCore, staffTip, evaporatePos, 0.01f, Time.time * 30f);
+                    UpdateHelixArcaneBeam(mageBeamHelix, staffTip, evaporatePos, 0.25f * wScale, 3.5f, -Time.time * 16f);
+
+                    if (fadeU >= 1f)
+                    {
+                        mageBeamOuter.enabled = false;
+                        mageBeamCore.enabled = false;
+                        mageBeamHelix.enabled = false;
+                        staffChargeOrb.SetActive(false);
+                    }
+                }
+
+                // Pull camera smoothly into the save angle, then watch the Boar Weapon slam & ignite its ground rune seal!
+                float camMoveU = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tPhase4 / 0.52f));
+                Vector3 cPos = Vector3.Lerp(p3EndCamPos, saveShotPos, camMoveU);
+                ClampCameraAboveTerrain(ref cPos, 0.56f);
+
+                Vector3 lookFocus;
+                if (!bossEvaporated)
+                {
+                    lookFocus = Vector3.Lerp(bossEnergyHead.transform.position, staffTip, 0.28f);
+                }
+                else
+                {
+                    float dropWatchU = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((tPhase4 - evaporateMoment) / (phase4Dur - evaporateMoment)));
+                    lookFocus = Vector3.Lerp(evaporatePos, weaponLandPos + Vector3.up * 0.48f, dropWatchU);
+                }
+
+                Quaternion targetSaveRot = Quaternion.LookRotation((lookFocus - cPos).normalized, Vector3.up);
+                Quaternion cRot = Quaternion.Slerp(p3EndCamRot, targetSaveRot, Mathf.Clamp01(tPhase4 / 0.36f));
+                float cFov = Mathf.Lerp(p3EndCamFov, 49f, camMoveU);
+                camCtrl?.SetCutsceneCameraImmediate(cPos, cRot, cFov);
+
+                yield return null;
+            }
+
+            // -------------------------------------------------------------------------------------
+            // PHASE 5 (9.95s -> 13.45s, 3.50s): Magician Approaches Player & Speaks:
+            //                                   "Încă mai am nevoie de tine."
+            // -------------------------------------------------------------------------------------
+            Vector3 wizardTalkPos = playerFinalPos + dirToBoss * 3.45f + rightAxis * 0.85f;
+            wizardTalkPos = WorldHeightField.ClampEnemyPosition(wizardTalkPos, wizardAppearPos, out _);
+            wizardTalkPos.y = WorldHeightField.GetHeight(wizardTalkPos.x, wizardTalkPos.z);
+
+            Vector3 wizardToPlayer = playerFinalPos - wizardTalkPos;
+            wizardToPlayer.y = 0f;
+            if (wizardToPlayer.sqrMagnitude < 0.01f) wizardToPlayer = -dirToBoss;
+            wizardToPlayer.Normalize();
+            Vector3 wizardRight = Vector3.Cross(Vector3.up, wizardToPlayer).normalized;
+
+            Vector3 talkCamPos = wizardTalkPos + wizardToPlayer * 2.75f - wizardRight * 0.68f + Vector3.up * 1.54f;
+            ClampCameraAboveTerrain(ref talkCamPos, 0.52f);
+            Vector3 talkFocus = wizardTalkPos + Vector3.up * 1.52f;
+            Quaternion talkCamRot = Quaternion.LookRotation((talkFocus - talkCamPos).normalized, Vector3.up);
+            const float talkCamFov = 40f;
+
+            Vector3 phase5StartCamPos = mainCam != null ? mainCam.transform.position : saveShotPos;
+            Quaternion phase5StartCamRot = mainCam != null ? mainCam.transform.rotation : Quaternion.identity;
+            float phase5StartCamFov = mainCam != null ? mainCam.fieldOfView : 49f;
+
+            if (hc != null)
+            {
+                Vector3 pFaceWiz = wizardTalkPos - playerFinalPos;
+                pFaceWiz.y = 0f;
+                if (pFaceWiz.sqrMagnitude > 0.01f)
+                    hc.transform.rotation = Quaternion.LookRotation(pFaceWiz.normalized, Vector3.up);
+                hc.SetCutsceneLock(true, wizardTalkPos + Vector3.up * 1.45f);
+            }
+
+            const float walkApproachDur = 1.05f;
+            float tWalk = 0f;
+            while (tWalk < walkApproachDur)
+            {
+                float dt = Time.deltaTime;
+                tWalk += dt;
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tWalk / walkApproachDur));
+
+                if (_activeCutsceneWizard != null)
+                {
+                    Vector3 wPos = Vector3.Lerp(wizardAppearPos, wizardTalkPos, u);
+                    wPos.y = WorldHeightField.GetHeight(wPos.x, wPos.z) + Mathf.Abs(Mathf.Sin(u * Mathf.PI * 3f)) * 0.045f;
+                    _activeCutsceneWizard.transform.position = wPos;
+
+                    Vector3 faceDir = (u < 0.82f) ? (wizardTalkPos - wizardAppearPos) : (playerFinalPos - wPos);
+                    faceDir.y = 0f;
+                    if (faceDir.sqrMagnitude > 0.01f)
+                    {
+                        _activeCutsceneWizard.transform.rotation = Quaternion.Slerp(
+                            _activeCutsceneWizard.transform.rotation,
+                            Quaternion.LookRotation(faceDir.normalized, Vector3.up),
+                            dt * 9f);
+                    }
+                }
+
+                Vector3 liveWizFocus = (_activeCutsceneWizard != null ? _activeCutsceneWizard.transform.position : wizardTalkPos) + Vector3.up * 1.52f;
+                Vector3 cPos = Vector3.Lerp(phase5StartCamPos, talkCamPos, u);
+                ClampCameraAboveTerrain(ref cPos, 0.50f);
+                Quaternion dynRot = Quaternion.LookRotation((liveWizFocus - cPos).normalized, Vector3.up);
+                Quaternion cRot = Quaternion.Slerp(phase5StartCamRot, dynRot, u);
+                float cFov = Mathf.Lerp(phase5StartCamFov, talkCamFov, u);
+                camCtrl?.SetCutsceneCameraImmediate(cPos, cRot, cFov);
+
+                yield return null;
+            }
+
+            if (_activeCutsceneWizard != null)
+            {
+                _activeCutsceneWizard.transform.position = wizardTalkPos;
+                _activeCutsceneWizard.transform.rotation = Quaternion.LookRotation(wizardToPlayer, Vector3.up);
+            }
+
+            if (wizardAnim != null)
+                wizardAnim.SetBool("IsTalking", true);
+
+            if (ProceduralSFX.Instance != null)
+                ProceduralSFX.Instance.Play("system", 0.05f);
+
+            CanvasGroup dialogueGroup = CreateMagicianDialogueBanner("MARELE MAGICIAN", "Încă mai am nevoie de tine.");
+
+            const float talkHoldDur = 2.45f;
+            float tSpeak = 0f;
+            while (tSpeak < talkHoldDur)
+            {
+                tSpeak += Time.deltaTime;
+                if (dialogueGroup != null)
+                {
+                    float fadeIn = Mathf.Clamp01(tSpeak / 0.24f);
+                    float fadeOut = Mathf.Clamp01((talkHoldDur - tSpeak) / 0.26f);
+                    dialogueGroup.alpha = Mathf.Min(fadeIn, fadeOut);
+                }
+
+                Vector3 subtlePos = talkCamPos + wizardRight * (Mathf.Sin(tSpeak * 0.9f) * 0.06f);
+                ClampCameraAboveTerrain(ref subtlePos, 0.50f);
+                Quaternion subtleRot = Quaternion.LookRotation((talkFocus - subtlePos).normalized, Vector3.up);
+                camCtrl?.SetCutsceneCameraImmediate(subtlePos, subtleRot, talkCamFov);
+
+                yield return null;
+            }
+
+            if (wizardAnim != null)
+                wizardAnim.SetBool("IsTalking", false);
+
+            if (_activeDialogueCanvasGo != null)
+            {
+                Destroy(_activeDialogueCanvasGo);
+                _activeDialogueCanvasGo = null;
+            }
+
+            // -------------------------------------------------------------------------------------
+            // PHASE 6 (13.45s -> 15.30s, 1.85s): Smooth Curved Zoom-Out from Magician Back Behind
+            //                                    Character + Award Boss XP AFTER Cutscene Ends!
+            // -------------------------------------------------------------------------------------
+            Vector3 finalPlayerPos = hc != null ? hc.transform.position : playerFinalPos;
+            Vector3 playerLookDir = (weaponLandPos - finalPlayerPos);
+            playerLookDir.y = 0f;
+            if (playerLookDir.sqrMagnitude < 0.04f) playerLookDir = wizardTalkPos - finalPlayerPos;
+            playerLookDir.y = 0f;
+            if (playerLookDir.sqrMagnitude < 0.01f) playerLookDir = dirToBoss;
+            playerLookDir.Normalize();
+
+            if (hc != null)
+                hc.transform.rotation = Quaternion.LookRotation(playerLookDir, Vector3.up);
+
+            Vector3 gameplayEndPos = finalPlayerPos - playerLookDir * 5.8f + Vector3.up * 2.4f;
+            Quaternion gameplayEndRot = Quaternion.LookRotation(playerLookDir, Vector3.up);
+            float gameplayEndFov = 60f;
+
+            if (camCtrl != null)
+            {
+                camCtrl.AlignAndComputeGameplayPose(playerLookDir, pitchDeg: 18f, out gameplayEndPos, out gameplayEndRot, out gameplayEndFov);
+            }
+
+            Vector3 zoomOutStartPos = mainCam != null ? mainCam.transform.position : talkCamPos;
+            Quaternion zoomOutStartRot = mainCam != null ? mainCam.transform.rotation : talkCamRot;
+            float zoomOutStartFov = mainCam != null ? mainCam.fieldOfView : talkCamFov;
+
+            bool magicianTeleportedOut = false;
+            const float zoomOutDur = 1.85f;
+            float tZoomOut = 0f;
+
+            while (tZoomOut < zoomOutDur)
+            {
+                tZoomOut += Time.deltaTime;
+                float rawU = Mathf.Clamp01(tZoomOut / zoomOutDur);
+                float u = rawU * rawU * rawU * (rawU * (rawU * 6f - 15f) + 10f);
+
+                float arcBell = Mathf.Sin(u * Mathf.PI);
+                Vector3 arcOffset = (-wizardRight * 1.15f + Vector3.up * 0.48f) * arcBell;
+                Vector3 cPos = Vector3.Lerp(zoomOutStartPos, gameplayEndPos, u) + arcOffset;
+                ClampCameraAboveTerrain(ref cPos, 0.24f);
+
+                Vector3 gazePoint = Vector3.Lerp(
+                    talkFocus,
+                    finalPlayerPos + Vector3.up * 1.32f + playerLookDir * 7.5f,
+                    u);
+                Quaternion arcLookRot = Quaternion.LookRotation((gazePoint - cPos).normalized, Vector3.up);
+                Quaternion cRot = Quaternion.Slerp(arcLookRot, gameplayEndRot, u * u);
+                float cFov = Mathf.Lerp(zoomOutStartFov, gameplayEndFov, u);
+
+                camCtrl?.SetCutsceneCameraImmediate(cPos, cRot, cFov);
+
+                if (!magicianTeleportedOut && rawU >= 0.76f)
+                {
+                    magicianTeleportedOut = true;
+                    if (_activeCutsceneWizard != null)
+                    {
+                        Vector3 vanishPos = _activeCutsceneWizard.transform.position;
+                        CombatVFX.SpawnShockwaveRing(vanishPos + Vector3.up * 0.15f, mageCrimsonCol, 3.2f, 0.30f);
+                        CombatVFX.SpawnHitSparks(vanishPos + Vector3.up * 1.25f, mageGoldCoreCol, 26);
+                        Destroy(_activeCutsceneWizard);
+                        _activeCutsceneWizard = null;
+                    }
+                }
+
+                yield return null;
+            }
+
+            // Cutscene complete: unlock player seamlessly, THEN burst and award Boss XP orbs in live gameplay!
+            CleanupDeathCutsceneProps();
+            camCtrl?.ReleaseCutsceneImmediate();
+            if (hc != null)
+                hc.SetCutsceneLock(false);
+
+            _isCutscenePlaying = false;
+            _cutsceneRoutine = null;
+
+            if (deadBoss != null)
+                deadBoss.AwardCutsceneRewardsAfterFinale(weaponLandPos + Vector3.up * 0.85f);
+
             RestoreSummitMonsters(isVictory: true);
-            HunterStats.Instance?.NotifySystem("VICTORIE! Gorgoroth a fost doborât! Poți apăsa [E] pe Emeraldul de pe altar ca să refaci portalul și să-l bați din nou.");
+            if (grantSpecialFirstKillLoot)
+                HunterStats.Instance?.NotifySystem("VICTORIE! Marele Magician te-a salvat în ultima clipă! Culege arma și armura din blana lui Gorgoroth.");
+            else
+                HunterStats.Instance?.NotifySystem("VICTORIE! L-ai învins din nou pe Gorgoroth! (Itemele speciale ale boss-ului se obțin doar la prima înfrângere.)");
+        }
+
+        private GameObject SpawnCutsceneMagician(Vector3 worldPos, Vector3 lookAtWorld, out Animator outAnimator, out Transform outStaffOrb)
+        {
+            outAnimator = null;
+            outStaffOrb = null;
+
+            GameObject source = wizardNpcPrefab;
+            if (source == null)
+            {
+                GameObject sceneNpc = GameObject.Find("NPC_GrandMagician");
+                if (sceneNpc != null) source = sceneNpc;
+            }
+
+            GameObject inst;
+            if (source != null)
+            {
+                inst = Instantiate(source, worldPos, Quaternion.identity);
+                inst.name = "Cutscene_GrandMagician";
+                inst.SetActive(true);
+
+                // Disable any colliders or interactive scripts on the temporary cutscene actor
+                foreach (var col in inst.GetComponentsInChildren<Collider>(true))
+                    col.enabled = false;
+                foreach (var mb in inst.GetComponentsInChildren<MonoBehaviour>(true))
+                {
+                    if (mb != null) mb.enabled = false;
+                }
+
+                // Hide the secret villain dark aura mesh if present so only heroic blue arcane magic shows
+                foreach (var tf in inst.GetComponentsInChildren<Transform>(true))
+                {
+                    if (tf != null && tf.name.Contains("Villain_Aura"))
+                    {
+                        var r = tf.GetComponent<Renderer>();
+                        if (r != null) r.enabled = false;
+                    }
+                    if (tf != null && tf.name == "Staff_Orb")
+                        outStaffOrb = tf;
+                }
+                if (outStaffOrb == null)
+                {
+                    foreach (var tf in inst.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (tf != null && (tf.name == "Staff" || tf.name == "Wizard_Staff" || tf.name == "Hand_R"))
+                        {
+                            outStaffOrb = tf;
+                            break;
+                        }
+                    }
+                }
+
+                outAnimator = inst.GetComponentInChildren<Animator>(true);
+                if (outAnimator != null)
+                    outAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
+            else
+            {
+                inst = new GameObject("Cutscene_GrandMagician_Fallback");
+                inst.transform.position = worldPos;
+            }
+
+            Vector3 dir = lookAtWorld - worldPos;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.01f)
+                inst.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
+
+            return inst;
+        }
+
+        private static Vector3 GetWizardStaffOrbPosition(GameObject wizardGo, Transform staffOrbTf)
+        {
+            if (staffOrbTf != null)
+                return staffOrbTf.position;
+            if (wizardGo != null)
+                return wizardGo.transform.position + wizardGo.transform.forward * 0.65f + Vector3.up * 1.95f;
+            return Vector3.zero;
+        }
+
+        private static void FaceHorizontal(Transform actor, Vector3 targetWorld, float slerpFactor)
+        {
+            if (actor == null) return;
+            Vector3 d = targetWorld - actor.position;
+            d.y = 0f;
+            if (d.sqrMagnitude > 0.005f)
+            {
+                actor.rotation = Quaternion.Slerp(actor.rotation, Quaternion.LookRotation(d.normalized, Vector3.up), Mathf.Clamp01(slerpFactor));
+            }
+        }
+
+        private void SpawnEvaporatedBossBoarGearDrops(
+            HunterController hc,
+            int bossLvl,
+            Vector3 evaporateOrigin,
+            Vector3 weaponLandPos,
+            Vector3 armorLandPos,
+            Vector3 crystalLandPos)
+        {
+            HeroClassType heroClass = HeroClassType.Knight;
+            if (HunterStats.Instance != null)
+            {
+                heroClass = HunterStats.Instance.selectedClass;
+                if (HunterStats.Instance.activeWeapon == WeaponType.Bow)
+                    heroClass = HeroClassType.Archer;
+                else if (HunterStats.Instance.activeWeapon == WeaponType.Shuriken)
+                    heroClass = HeroClassType.Ninja;
+            }
+            else if (hc != null && hc.IsNinjaActive)
+            {
+                heroClass = HeroClassType.Ninja;
+            }
+
+            // 1. Custom Boar-Themed Class Weapon — ONLY item with the special ground showcase animation!
+            ItemInstance weaponItem = ItemDatabase.CreateBossClassWeaponDrop(heroClass, bossLvl);
+            if (weaponItem != null)
+            {
+                WorldLootDrop.SpawnDrop(
+                    weaponItem,
+                    evaporateOrigin,
+                    weaponLandPos,
+                    playSound: true,
+                    useExactTargetY: false,
+                    customVisualPrefab: null,
+                    customVisualScale: 0.92f,
+                    dropDuration: 0.88f,
+                    arcHeight: 1.85f,
+                    enableWeaponGroundShowcase: true);
+            }
+
+            // 2. Custom Boar-Fur Armor (Gorgoroth Stormhide Cuirass) — normal ground drop (no weapon ground animation)
+            ItemInstance boarArmorItem = ItemDatabase.CreateBossBoarFurArmorDrop(bossLvl);
+            if (boarArmorItem != null)
+            {
+                WorldLootDrop.SpawnDrop(
+                    boarArmorItem,
+                    evaporateOrigin,
+                    armorLandPos,
+                    playSound: false,
+                    useExactTargetY: false,
+                    customVisualPrefab: null,
+                    customVisualScale: 0.65f,
+                    dropDuration: 0.72f,
+                    arcHeight: 1.25f,
+                    enableWeaponGroundShowcase: false);
+            }
+
+            // 3. Stormtusk Monarch Core Crystal — normal ground drop
+            ItemInstance crystalItem = ItemDatabase.CreateItem("mat_monarch_core", ItemRarity.Mythic, bossLvl, 1);
+            if (crystalItem != null)
+            {
+                WorldLootDrop.SpawnDrop(
+                    crystalItem,
+                    evaporateOrigin,
+                    crystalLandPos,
+                    playSound: false,
+                    useExactTargetY: false,
+                    customVisualPrefab: null,
+                    customVisualScale: 0.62f,
+                    dropDuration: 0.76f,
+                    arcHeight: 1.30f,
+                    enableWeaponGroundShowcase: false);
+            }
+        }
+
+        private static void SpawnRepeatBossKillLoot(
+            int bossLvl,
+            Vector3 evaporateOrigin,
+            Vector3 gearLandPos,
+            Vector3 matLandPos)
+        {
+            ItemInstance repeatGear = ItemDatabase.CreateRandomEquipment(bossLvl, ItemRarity.Rare);
+            if (repeatGear != null)
+            {
+                WorldLootDrop.SpawnDrop(
+                    repeatGear,
+                    evaporateOrigin,
+                    gearLandPos,
+                    playSound: true,
+                    useExactTargetY: false,
+                    customVisualPrefab: null,
+                    customVisualScale: 0.58f,
+                    dropDuration: 0.72f,
+                    arcHeight: 1.15f,
+                    enableWeaponGroundShowcase: false);
+            }
+
+            ItemInstance repeatTrophy = ItemDatabase.CreateItem("mat_alpha_horn", ItemRarity.Rare, bossLvl, 1);
+            if (repeatTrophy != null)
+            {
+                WorldLootDrop.SpawnDrop(
+                    repeatTrophy,
+                    evaporateOrigin,
+                    matLandPos,
+                    playSound: false,
+                    useExactTargetY: false,
+                    customVisualPrefab: null,
+                    customVisualScale: 0.55f,
+                    dropDuration: 0.76f,
+                    arcHeight: 1.25f,
+                    enableWeaponGroundShowcase: false);
+            }
+        }
+
+        private CanvasGroup CreateMagicianDialogueBanner(string speakerName, string spokenLine)
+        {
+            if (_activeDialogueCanvasGo != null)
+                Destroy(_activeDialogueCanvasGo);
+
+            var canvasGo = new GameObject("MagicianCutsceneDialogueCanvas");
+            _activeDialogueCanvasGo = canvasGo;
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 250;
+
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            var cg = canvasGo.AddComponent<CanvasGroup>();
+            cg.alpha = 0f;
+            cg.interactable = false;
+            cg.blocksRaycasts = false;
+
+            Font uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (uiFont == null) uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+            var panelGo = new GameObject("DialoguePlate");
+            panelGo.transform.SetParent(canvasGo.transform, false);
+            var panelRt = panelGo.AddComponent<RectTransform>();
+            panelRt.anchorMin = new Vector2(0.5f, 0.08f);
+            panelRt.anchorMax = new Vector2(0.5f, 0.08f);
+            panelRt.pivot = new Vector2(0.5f, 0f);
+            panelRt.sizeDelta = new Vector2(820f, 128f);
+            var panelImg = panelGo.AddComponent<Image>();
+            panelImg.color = new Color(0.03f, 0.05f, 0.10f, 0.88f);
+
+            var borderTopGo = new GameObject("TopAccentLine");
+            borderTopGo.transform.SetParent(panelGo.transform, false);
+            var btRt = borderTopGo.AddComponent<RectTransform>();
+            btRt.anchorMin = new Vector2(0.04f, 1f);
+            btRt.anchorMax = new Vector2(0.96f, 1f);
+            btRt.pivot = new Vector2(0.5f, 1f);
+            btRt.sizeDelta = new Vector2(0f, 3f);
+            var btImg = borderTopGo.AddComponent<Image>();
+            btImg.color = new Color(0.98f, 0.64f, 0.18f, 0.94f);
+
+            var speakerGo = new GameObject("SpeakerLabel");
+            speakerGo.transform.SetParent(panelGo.transform, false);
+            var spRt = speakerGo.AddComponent<RectTransform>();
+            spRt.anchorMin = new Vector2(0f, 0.60f);
+            spRt.anchorMax = new Vector2(1f, 0.94f);
+            spRt.offsetMin = new Vector2(28f, 0f);
+            spRt.offsetMax = new Vector2(-28f, 0f);
+            var spTxt = speakerGo.AddComponent<Text>();
+            spTxt.font = uiFont;
+            spTxt.fontSize = 21;
+            spTxt.fontStyle = FontStyle.Bold;
+            spTxt.alignment = TextAnchor.MiddleCenter;
+            spTxt.color = new Color(1.00f, 0.76f, 0.28f, 1f);
+            spTxt.text = speakerName;
+
+            var lineGo = new GameObject("DialogueLine");
+            lineGo.transform.SetParent(panelGo.transform, false);
+            var lnRt = lineGo.AddComponent<RectTransform>();
+            lnRt.anchorMin = new Vector2(0f, 0.10f);
+            lnRt.anchorMax = new Vector2(1f, 0.62f);
+            lnRt.offsetMin = new Vector2(28f, 0f);
+            lnRt.offsetMax = new Vector2(-28f, 0f);
+            var lnTxt = lineGo.AddComponent<Text>();
+            lnTxt.font = uiFont;
+            lnTxt.fontSize = 30;
+            lnTxt.fontStyle = FontStyle.Italic;
+            lnTxt.alignment = TextAnchor.MiddleCenter;
+            lnTxt.color = new Color(0.95f, 0.97f, 1.0f, 1f);
+            lnTxt.text = $"„{spokenLine}”";
+
+            return cg;
+        }
+
+        private static Material GetCutsceneUnlitBeamMaterial(int key, Color baseCol, float hdrBoost)
+        {
+            if (_cachedCutsceneBeamMats.TryGetValue(key, out var mat) && mat != null)
+                return mat;
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            mat = new Material(sh);
+            Color hdr = new Color(baseCol.r * hdrBoost, baseCol.g * hdrBoost, baseCol.b * hdrBoost, 0.95f);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", hdr);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", hdr);
+            _cachedCutsceneBeamMats[key] = mat;
+            return mat;
+        }
+
+        private static LineRenderer CreateCutsceneBeamLine(
+            Transform parent,
+            string name,
+            int pointCount,
+            float startWidth,
+            float endWidth,
+            Color color,
+            float hdrBoost,
+            int matKey)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var lr = go.AddComponent<LineRenderer>();
+            lr.positionCount = Mathf.Max(2, pointCount);
+            lr.startWidth = startWidth;
+            lr.endWidth = endWidth;
+            lr.useWorldSpace = true;
+            lr.numCapVertices = 4;
+            lr.numCornerVertices = 2;
+            lr.shadowCastingMode = ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            lr.sharedMaterial = GetCutsceneUnlitBeamMaterial(matKey, color, hdrBoost);
+            return lr;
+        }
+
+        private static void UpdateJaggedLightningLine(LineRenderer lr, Vector3 from, Vector3 to, float amplitude, float seedOffset)
+        {
+            if (lr == null) return;
+            int n = lr.positionCount;
+            Vector3 seg = to - from;
+            float len = seg.magnitude;
+            Vector3 fwd = len > 0.001f ? seg / len : Vector3.up;
+            Vector3 sideA = Vector3.Cross(fwd, Vector3.up);
+            if (sideA.sqrMagnitude < 0.001f) sideA = Vector3.Cross(fwd, Vector3.right);
+            sideA.Normalize();
+            Vector3 sideB = Vector3.Cross(fwd, sideA).normalized;
+
+            for (int i = 0; i < n; i++)
+            {
+                float u = i / (float)(n - 1);
+                Vector3 p = Vector3.Lerp(from, to, u);
+                if (i > 0 && i < n - 1)
+                {
+                    float envelope = Mathf.Sin(u * Mathf.PI);
+                    float n1 = Mathf.Sin(seedOffset + i * 3.71f) + Mathf.Cos(seedOffset * 1.37f - i * 5.13f) * 0.5f;
+                    float n2 = Mathf.Cos(seedOffset * 0.91f + i * 4.29f) + Mathf.Sin(seedOffset * 1.61f + i * 2.83f) * 0.5f;
+                    p += (sideA * n1 + sideB * n2) * (amplitude * 0.65f * envelope);
+                }
+                lr.SetPosition(i, p);
+            }
+        }
+
+        private static void UpdateStraightArcaneBeam(LineRenderer lr, Vector3 from, Vector3 to, float wobbleAmp, float phase)
+        {
+            if (lr == null) return;
+            int n = lr.positionCount;
+            Vector3 fwd = (to - from).normalized;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            Vector3 side = Vector3.Cross(fwd, Vector3.up);
+            if (side.sqrMagnitude < 0.001f) side = Vector3.right;
+            side.Normalize();
+            Vector3 up = Vector3.Cross(side, fwd).normalized;
+
+            for (int i = 0; i < n; i++)
+            {
+                float u = i / (float)(n - 1);
+                Vector3 p = Vector3.Lerp(from, to, u);
+                float env = Mathf.Sin(u * Mathf.PI);
+                p += (side * Mathf.Sin(phase + u * 14f) + up * Mathf.Cos(phase * 1.2f + u * 11f)) * (wobbleAmp * env);
+                lr.SetPosition(i, p);
+            }
+        }
+
+        private static void UpdateHelixArcaneBeam(LineRenderer lr, Vector3 from, Vector3 to, float radius, float turns, float phase)
+        {
+            if (lr == null) return;
+            int n = lr.positionCount;
+            Vector3 fwd = (to - from).normalized;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            Vector3 side = Vector3.Cross(fwd, Vector3.up);
+            if (side.sqrMagnitude < 0.001f) side = Vector3.right;
+            side.Normalize();
+            Vector3 up = Vector3.Cross(side, fwd).normalized;
+
+            for (int i = 0; i < n; i++)
+            {
+                float u = i / (float)(n - 1);
+                Vector3 p = Vector3.Lerp(from, to, u);
+                float env = Mathf.Sin(u * Mathf.PI);
+                float ang = phase + u * turns * Mathf.PI * 2f;
+                p += (side * Mathf.Cos(ang) + up * Mathf.Sin(ang)) * (radius * env);
+                lr.SetPosition(i, p);
+            }
+        }
+
+        private static void SpawnEvaporationMistBurst(Transform parent, Vector3 origin, Color outerBlue, Color innerCyan)
+        {
+            var mistGo = new GameObject("EvaporatedBossArcaneMist");
+            mistGo.transform.SetParent(parent, false);
+            mistGo.transform.position = origin;
+
+            var ps = mistGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.duration = 1.6f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.85f, 1.65f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 4.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.45f, 1.25f);
+            main.gravityModifier = -0.35f; // Rises upward like evaporating energy vapor!
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(outerBlue.r, outerBlue.g, outerBlue.b, 0.72f),
+                new Color(innerCyan.r, innerCyan.g, innerCyan.b, 0.85f));
+
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, 38) });
+
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Sphere;
+            sh.radius = 0.75f;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(innerCyan, 0f), new GradientColorKey(outerBlue, 0.55f), new GradientColorKey(outerBlue, 1f) },
+                new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0.45f, 0.55f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            var psr = mistGo.GetComponent<ParticleSystemRenderer>();
+            psr.sharedMaterial = CombatVFX.GetSmokeCloudMat(additiveGlow: true);
+            ps.Play();
+        }
+
+        private void PlayCutsceneArcaneClip(float pitch, float volume)
+        {
+            if (_portalAudio == null) return;
+            if (_cachedArcaneStrikeClip == null)
+            {
+                const int sr = 22050;
+                const float dur = 0.95f;
+                int len = Mathf.CeilToInt(sr * dur);
+                float[] data = new float[len];
+                uint rng = 0xA4C29E17u;
+                float lp = 0f;
+                for (int i = 0; i < len; i++)
+                {
+                    float t = (float)i / sr;
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    float noise = ((rng & 0xFFFFu) / 32767.5f) - 1f;
+                    lp += (noise - lp) * 0.22f;
+                    float env = Mathf.Clamp01(t / 0.03f) * Mathf.Exp(-t * 3.4f);
+                    float sweep = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(640f, 128f, Mathf.Clamp01(t / 0.65f)) * t) * 0.48f;
+                    float chime = Mathf.Sin(2f * Mathf.PI * 880f * t) * Mathf.Exp(-t * 6.5f) * 0.28f;
+                    float crackle = lp * 0.42f;
+                    data[i] = Mathf.Clamp((sweep + chime + crackle) * env, -1f, 1f);
+                }
+                _cachedArcaneStrikeClip = AudioClip.Create("MagicianArcaneBeamStrike", len, 1, sr, false);
+                _cachedArcaneStrikeClip.SetData(data, 0);
+            }
+
+            _portalAudio.pitch = pitch;
+            _portalAudio.PlayOneShot(_cachedArcaneStrikeClip, volume);
         }
 
         private void HandlePlayerRespawned()
@@ -827,6 +2085,7 @@ namespace SoloLeveling.World
             }
 
             _isCutscenePlaying = false;
+            CleanupDeathCutsceneProps();
             SetVortexActiveImmediate(false);
             SetEnergyBeamActive(false, Vector3.zero, Vector3.zero);
             if (_portalAudio != null) _portalAudio.Stop();
@@ -837,7 +2096,7 @@ namespace SoloLeveling.World
             if (ThirdPersonCamera.Instance != null)
             {
                 ThirdPersonCamera.Instance.ClearLockOn();
-                ThirdPersonCamera.Instance.ReleaseCutsceneCamera(blendSpeed: 10f);
+                ThirdPersonCamera.Instance.ReleaseCutsceneImmediate();
             }
 
             UnhookBossEvents();
@@ -850,10 +2109,7 @@ namespace SoloLeveling.World
 
             // Keep the emerald visibly placed in the pedestal (_emeraldSocketed = true) so the player
             // can walk straight up to it and press [E] to rebuild the portal and re-summon Gorgoroth!
-            if (_emeraldSocketed && _socketedGemVisual != null)
-                _socketedGemVisual.gameObject.SetActive(true);
-            if (_pedestalGlowLight != null)
-                _pedestalGlowLight.intensity = 1.6f;
+            UpdatePedestalSocketVisualState(socketed: _emeraldSocketed, lightIntensityOverride: 0.85f);
 
             RestoreSummitMonsters(isVictory: false);
             HunterStats.Instance?.NotifySystem("Ai pierdut lupta cu Gorgoroth! Apasă [E] pe Emeraldul de pe altar ca să refaci portalul și să încerci din nou.");
@@ -861,43 +2117,108 @@ namespace SoloLeveling.World
 
         private void SuppressNearbySummitMonsters()
         {
-            _clearedSummitMonsters.Clear();
-            Vector2 centerXZ = new Vector2(transform.position.x, transform.position.z);
+            if (_restoreMonstersRoutine != null)
+            {
+                StopCoroutine(_restoreMonstersRoutine);
+                _restoreMonstersRoutine = null;
+            }
+
+            _isDuelIsolated = true;
+            ZoneEnemySpawner.SuppressSpawnsForBossDuel = true;
+            WorldMonsterSpawner.SuppressSpawnsForBossDuel = true;
+
+            if (ThirdPersonCamera.Instance != null)
+                ThirdPersonCamera.Instance.ClearLockOn();
 
             void TrySuppress(Component c)
             {
                 if (c == null || c.gameObject == null) return;
-                if (c.GetComponent<BoarBossEnemy>() != null) return;
-                float d = Vector2.Distance(new Vector2(c.transform.position.x, c.transform.position.z), centerXZ);
-                if (d <= clearNearbyMonstersRadius && c.gameObject.activeSelf && !_clearedSummitMonsters.Contains(c.gameObject))
+                if (c.GetComponentInParent<BoarBossEnemy>() != null) return;
+                GameObject rootGo = c.gameObject;
+                if (rootGo.activeSelf && !_clearedSummitMonsters.Contains(rootGo))
                 {
-                    _clearedSummitMonsters.Add(c.gameObject);
-                    c.gameObject.SetActive(false);
+                    _clearedSummitMonsters.Add(rootGo);
+                    rootGo.SetActive(false);
                 }
             }
 
             foreach (var b in FindObjectsByType<DreadfangBoarEnemy>(FindObjectsSortMode.None)) TrySuppress(b);
             foreach (var r in FindObjectsByType<WildRabbitEnemy>(FindObjectsSortMode.None)) TrySuppress(r);
+            foreach (var m in FindObjectsByType<MonsterEnemy>(FindObjectsSortMode.None)) TrySuppress(m);
+            foreach (var w in FindObjectsByType<WitchMiniBossEnemy>(FindObjectsSortMode.None)) TrySuppress(w);
+            foreach (var h in FindObjectsByType<WitchFlyingHatMinion>(FindObjectsSortMode.None)) TrySuppress(h);
         }
 
         private void RestoreSummitMonsters(bool isVictory)
         {
+            if (_restoreMonstersRoutine != null)
+            {
+                StopCoroutine(_restoreMonstersRoutine);
+                _restoreMonstersRoutine = null;
+            }
+
+            if (isVictory)
+            {
+                _restoreMonstersRoutine = StartCoroutine(RestoreMonstersAfterBossVictoryRoutine());
+                return;
+            }
+
+            _isDuelIsolated = false;
+            ZoneEnemySpawner.SuppressSpawnsForBossDuel = false;
+            WorldMonsterSpawner.SuppressSpawnsForBossDuel = false;
+
             for (int i = 0; i < _clearedSummitMonsters.Count; i++)
             {
                 GameObject go = _clearedSummitMonsters[i];
                 if (go == null) continue;
-                if (isVictory)
-                {
-                    Destroy(go);
-                }
-                else
-                {
-                    var hp = go.GetComponent<BoarHealthAndXP>();
-                    if (hp == null || !hp.IsDead)
-                        go.SetActive(true);
-                }
+                var hp = go.GetComponent<BoarHealthAndXP>();
+                if (hp == null || !hp.IsDead)
+                    go.SetActive(true);
             }
             _clearedSummitMonsters.Clear();
+        }
+
+        private IEnumerator RestoreMonstersAfterBossVictoryRoutine()
+        {
+            // Give the player a few peaceful seconds after defeating the Boss before enemies return.
+            yield return new WaitForSeconds(3.5f);
+
+            Transform playerTf = HunterController.Instance != null ? HunterController.Instance.transform : null;
+            const float minSafeReturnDist = 18.0f;
+
+            for (int i = 0; i < _clearedSummitMonsters.Count; i++)
+            {
+                GameObject go = _clearedSummitMonsters[i];
+                if (go == null) continue;
+
+                var hp = go.GetComponent<BoarHealthAndXP>();
+                if (hp != null && hp.IsDead) continue;
+
+                if (playerTf != null)
+                {
+                    Vector2 enemyXZ = new Vector2(go.transform.position.x, go.transform.position.z);
+                    Vector2 playerXZ = new Vector2(playerTf.position.x, playerTf.position.z);
+                    float dist = Vector2.Distance(enemyXZ, playerXZ);
+                    if (dist < minSafeReturnDist)
+                    {
+                        Vector2 away = (enemyXZ - playerXZ).sqrMagnitude > 0.01f
+                            ? (enemyXZ - playerXZ).normalized
+                            : Vector2.up;
+                        Vector3 shifted = go.transform.position + new Vector3(away.x, 0f, away.y) * (minSafeReturnDist - dist + 4f);
+                        shifted = WorldHeightField.ClampEnemyPosition(shifted, go.transform.position, out _);
+                        shifted.y = WorldHeightField.GetHeight(shifted.x, shifted.z);
+                        go.transform.position = shifted;
+                    }
+                }
+
+                go.SetActive(true);
+            }
+
+            _clearedSummitMonsters.Clear();
+            _isDuelIsolated = false;
+            ZoneEnemySpawner.SuppressSpawnsForBossDuel = false;
+            WorldMonsterSpawner.SuppressSpawnsForBossDuel = false;
+            _restoreMonstersRoutine = null;
         }
 
         // =========================================================================================
@@ -951,7 +2272,7 @@ namespace SoloLeveling.World
                 runeRing.transform.localScale = new Vector3(0.42f, 0.42f, 1f);
                 runeRing.AddComponent<MeshFilter>().sharedMesh = _cachedPortalRingMesh;
                 var rrMr = runeRing.AddComponent<MeshRenderer>();
-                rrMr.sharedMaterial = _cachedEmeraldMat;
+                rrMr.sharedMaterial = _cachedPedestalRuneMat;
                 rrMr.shadowCastingMode = ShadowCastingMode.Off;
 
                 for (int p = 0; p < 4; p++)
@@ -1000,10 +2321,11 @@ namespace SoloLeveling.World
                 lGo.transform.localPosition = new Vector3(0f, 1.55f, 0f);
                 _pedestalGlowLight = lGo.AddComponent<Light>();
                 _pedestalGlowLight.type = LightType.Point;
-                _pedestalGlowLight.color = new Color(0.18f, 1.0f, 0.48f);
-                _pedestalGlowLight.range = 6.5f;
-                _pedestalGlowLight.intensity = 1.1f;
+                _pedestalGlowLight.color = new Color(0.22f, 0.88f, 0.48f);
+                _pedestalGlowLight.range = 4.2f;
+                _pedestalGlowLight.intensity = 0f;
                 _pedestalGlowLight.shadows = LightShadows.None;
+                _pedestalGlowLight.enabled = false;
             }
 
             // 3. Swirling Multi-Layered Portal Vortex inside the Stone Arch
@@ -1248,6 +2570,26 @@ namespace SoloLeveling.World
             }
         }
 
+        private void UpdatePedestalSocketVisualState(bool socketed, float lightIntensityOverride = 0.65f)
+        {
+            if (_socketedGemVisual != null)
+                _socketedGemVisual.gameObject.SetActive(socketed);
+
+            if (_pedestalGlowLight != null)
+            {
+                _pedestalGlowLight.enabled = socketed;
+                _pedestalGlowLight.intensity = socketed ? lightIntensityOverride : 0f;
+            }
+
+            if (_cachedPedestalRuneMat != null && _cachedPedestalRuneMat.HasProperty("_EmissionColor"))
+            {
+                Color runeEm = socketed
+                    ? new Color(0.14f, 0.65f, 0.34f, 1f)
+                    : new Color(0.04f, 0.14f, 0.08f, 1f);
+                _cachedPedestalRuneMat.SetColor("_EmissionColor", runeEm);
+            }
+        }
+
         private void SetVortexActiveImmediate(bool active)
         {
             if (_vortexRoot != null)
@@ -1256,7 +2598,14 @@ namespace SoloLeveling.World
                 if (active) _vortexRoot.localScale = Vector3.one;
             }
             if (_portalVortexLight != null)
+            {
                 _portalVortexLight.enabled = active;
+                if (active)
+                {
+                    _portalVortexLight.color = new Color(0.20f, 1.0f, 0.54f);
+                    _portalVortexLight.intensity = 5.5f;
+                }
+            }
             if (_portalSwirlParticles != null)
             {
                 if (active) _portalSwirlParticles.Play();
@@ -1300,18 +2649,30 @@ namespace SoloLeveling.World
                 Color baseCol = new Color(0.16f, 0.17f, 0.20f, 1f);
                 if (_cachedObsidianPedestalMat.HasProperty("_BaseColor")) _cachedObsidianPedestalMat.SetColor("_BaseColor", baseCol);
                 if (_cachedObsidianPedestalMat.HasProperty("_Color")) _cachedObsidianPedestalMat.SetColor("_Color", baseCol);
-                if (_cachedObsidianPedestalMat.HasProperty("_Metallic")) _cachedObsidianPedestalMat.SetFloat("_Metallic", 0.25f);
-                if (_cachedObsidianPedestalMat.HasProperty("_Smoothness")) _cachedObsidianPedestalMat.SetFloat("_Smoothness", 0.42f);
+                if (_cachedObsidianPedestalMat.HasProperty("_Metallic")) _cachedObsidianPedestalMat.SetFloat("_Metallic", 0.18f);
+                if (_cachedObsidianPedestalMat.HasProperty("_Smoothness")) _cachedObsidianPedestalMat.SetFloat("_Smoothness", 0.26f);
+            }
+
+            if (_cachedPedestalRuneMat == null)
+            {
+                _cachedPedestalRuneMat = new Material(urpLit) { name = "PortalPedestalRuneInlayMat" };
+                Color baseCol = new Color(0.12f, 0.24f, 0.18f, 1f);
+                Color dormantEm = new Color(0.04f, 0.14f, 0.08f, 1f);
+                if (_cachedPedestalRuneMat.HasProperty("_BaseColor")) _cachedPedestalRuneMat.SetColor("_BaseColor", baseCol);
+                if (_cachedPedestalRuneMat.HasProperty("_Color")) _cachedPedestalRuneMat.SetColor("_Color", baseCol);
+                if (_cachedPedestalRuneMat.HasProperty("_Smoothness")) _cachedPedestalRuneMat.SetFloat("_Smoothness", 0.35f);
+                _cachedPedestalRuneMat.EnableKeyword("_EMISSION");
+                if (_cachedPedestalRuneMat.HasProperty("_EmissionColor")) _cachedPedestalRuneMat.SetColor("_EmissionColor", dormantEm);
             }
 
             if (_cachedEmeraldMat == null)
             {
                 _cachedEmeraldMat = new Material(urpLit) { name = "PortalWitchEmeraldHdrMat" };
-                Color baseCol = new Color(0.14f, 0.96f, 0.46f, 1f);
-                Color hdr = new Color(0.16f, 1.0f, 0.48f, 1f) * 5.2f;
+                Color baseCol = new Color(0.12f, 0.88f, 0.44f, 1f);
+                Color hdr = new Color(0.14f, 0.88f, 0.42f, 1f) * 1.15f;
                 if (_cachedEmeraldMat.HasProperty("_BaseColor")) _cachedEmeraldMat.SetColor("_BaseColor", baseCol);
                 if (_cachedEmeraldMat.HasProperty("_Color")) _cachedEmeraldMat.SetColor("_Color", baseCol);
-                if (_cachedEmeraldMat.HasProperty("_Smoothness")) _cachedEmeraldMat.SetFloat("_Smoothness", 0.90f);
+                if (_cachedEmeraldMat.HasProperty("_Smoothness")) _cachedEmeraldMat.SetFloat("_Smoothness", 0.65f);
                 _cachedEmeraldMat.EnableKeyword("_EMISSION");
                 if (_cachedEmeraldMat.HasProperty("_EmissionColor")) _cachedEmeraldMat.SetColor("_EmissionColor", hdr);
             }
@@ -1319,7 +2680,7 @@ namespace SoloLeveling.World
             if (_cachedVortexOuterMat == null)
             {
                 _cachedVortexOuterMat = new Material(urpUnlit) { name = "PortalVortexOuterRingMat" };
-                Color hdr = new Color(0.18f, 1.0f, 0.54f, 0.92f) * 3.8f;
+                Color hdr = new Color(0.18f, 0.95f, 0.52f, 0.92f) * 1.55f;
                 if (_cachedVortexOuterMat.HasProperty("_BaseColor")) _cachedVortexOuterMat.SetColor("_BaseColor", hdr);
                 if (_cachedVortexOuterMat.HasProperty("_Color")) _cachedVortexOuterMat.SetColor("_Color", hdr);
                 if (_cachedVortexOuterMat.HasProperty("_Cull")) _cachedVortexOuterMat.SetFloat("_Cull", 0f);

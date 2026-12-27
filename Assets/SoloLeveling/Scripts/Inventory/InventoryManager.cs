@@ -100,6 +100,7 @@ namespace SoloLeveling.Inventory
 
             ItemDatabase.EnsureInitialized();
 
+            bool wasAlreadySeeded = _starterSeeded;
             if (!_starterSeeded)
             {
                 _gridItems.Clear();
@@ -139,10 +140,18 @@ namespace SoloLeveling.Inventory
                     break;
             }
 
-            // Start with empty backpack ("no items in pocket") and only basic Normal starter weapon + basic HP/MP flasks
+            // Equip basic Normal starter weapon + basic HP/MP flasks
             EquipDirectSilent(EquipmentSlot.MainHand, ItemDatabase.CreateItem(mainWeaponId, ItemRarity.Normal, 1));
             EquipDirectSilent(EquipmentSlot.HealthFlask, ItemDatabase.CreateItem("flask_crimson_life", ItemRarity.Normal, 1));
             EquipDirectSilent(EquipmentSlot.ManaFlask, ItemDatabase.CreateItem("flask_azure_mana", ItemRarity.Normal, 1));
+
+            // Grant all 3 new Gorgoroth Boar-themed weapons at game start so every class can inspect & equip them right away
+            if (!wasAlreadySeeded)
+            {
+                TryAddItem(ItemDatabase.CreateItem("wpn_stormtusk_waraxe", ItemRarity.Unique, 5, 1));
+                TryAddItem(ItemDatabase.CreateItem("wpn_stormtusk_bow", ItemRarity.Unique, 5, 1));
+                TryAddItem(ItemDatabase.CreateItem("wpn_stormtusk_shuriken", ItemRarity.Unique, 5, 1));
+            }
 
             RecalculateEquipmentBonuses();
             OnInventoryChanged?.Invoke();

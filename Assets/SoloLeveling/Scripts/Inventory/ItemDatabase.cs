@@ -492,6 +492,7 @@ namespace SoloLeveling.Inventory
                 var d = AllList[i];
                 if (d.slotKind == EquipSlotKind.None) continue;
                 if (d.slotKind == EquipSlotKind.HealthFlask || d.slotKind == EquipSlotKind.ManaFlask) continue;
+                if (d.id != null && (d.id.StartsWith("wpn_stormtusk_") || d.id.StartsWith("arm_stormtusk_"))) continue;
                 if (d.requiredLevel > maxReqLvl) continue;
 
                 if (wantUnique && d.defaultRarity >= ItemRarity.Unique) candidates.Add(d);
@@ -524,6 +525,38 @@ namespace SoloLeveling.Inventory
 
             var chosen = candidates[Random.Range(0, candidates.Count)];
             return CreateItem(chosen.id, wantUnique ? chosen.defaultRarity : rarity, itemLevel, 1);
+        }
+
+        public static ItemInstance CreateBossClassWeaponDrop(HeroClassType heroClass, int bossLevel)
+        {
+            EnsureInitialized();
+            string weaponId;
+            switch (heroClass)
+            {
+                case HeroClassType.Archer:
+                    weaponId = "wpn_stormtusk_bow";
+                    break;
+                case HeroClassType.Ninja:
+                    weaponId = "wpn_stormtusk_shuriken";
+                    break;
+                default:
+                    weaponId = "wpn_stormtusk_waraxe";
+                    break;
+            }
+
+            int ilvl = Mathf.Max(1, bossLevel);
+            if (HunterStats.Instance != null)
+                ilvl = Mathf.Max(ilvl, HunterStats.Instance.level);
+            return CreateItem(weaponId, ItemRarity.Unique, ilvl, 1);
+        }
+
+        public static ItemInstance CreateBossBoarFurArmorDrop(int bossLevel)
+        {
+            EnsureInitialized();
+            int ilvl = Mathf.Max(1, bossLevel);
+            if (HunterStats.Instance != null)
+                ilvl = Mathf.Max(ilvl, HunterStats.Instance.level);
+            return CreateItem("arm_stormtusk_boar_fur", ItemRarity.Unique, ilvl, 1);
         }
 
         private static void RegisterBuiltinItems()
@@ -611,6 +644,55 @@ namespace SoloLeveling.Inventory
                     new ItemModifier(StatModifierType.EvasionPercent, 2.0f)
                 },
                 "\"You hear the shadow vanish long after the star finds your heart.\""));
+
+            Register(MakeUniqueWeapon("wpn_stormtusk_waraxe", "Gorgoroth Stormtusk Axe", "Boar-Skull War Axe", ItemVisualArchetype.BoarTuskAxe,
+                2, 3, ClassAffinity.Knight, WeaponType.Melee, 1, ItemRarity.Unique, 75, 4.1f, 5.4f, 4f, 1.8f,
+                new ItemModifier(StatModifierType.LifestealPercent, 1.4f, true),
+                new[]
+                {
+                    new ItemModifier(StatModifierType.FlatMeleeDamage, 2.2f),
+                    new ItemModifier(StatModifierType.PercentAllDamage, 7f),
+                    new ItemModifier(StatModifierType.Strength, 2f),
+                    new ItemModifier(StatModifierType.CritMultiplierPercent, 12f)
+                },
+                "\"Forged from Gorgoroth's obsidian skull, bristled hide, and twin ivory siege tusks.\""));
+
+            Register(MakeUniqueWeapon("wpn_stormtusk_bow", "Gorgoroth Tusklimb Greatbow", "Boar-Tusk Greatbow", ItemVisualArchetype.BoarTuskBow,
+                2, 3, ClassAffinity.Archer, WeaponType.Bow, 1, ItemRarity.Unique, 75, 4.0f, 5.3f, 5f, 2.0f,
+                new ItemModifier(StatModifierType.AttackSpeedPercent, 5f, true),
+                new[]
+                {
+                    new ItemModifier(StatModifierType.FlatBowDamage, 2.2f),
+                    new ItemModifier(StatModifierType.Perception, 2f),
+                    new ItemModifier(StatModifierType.CritChancePercent, 2.0f),
+                    new ItemModifier(StatModifierType.MoveSpeedPercent, 4f)
+                },
+                "\"Two colossal curved boar tusks bound around a fur-wrapped skull riser.\""));
+
+            Register(MakeUniqueWeapon("wpn_stormtusk_shuriken", "Gorgoroth Quad-Tusk Star", "Boar-Fang Shuriken", ItemVisualArchetype.BoarTuskShuriken,
+                1, 2, ClassAffinity.Ninja, WeaponType.Shuriken, 1, ItemRarity.Unique, 75, 3.4f, 4.6f, 6f, 2.2f,
+                new ItemModifier(StatModifierType.CritChancePercent, 1.8f, true),
+                new[]
+                {
+                    new ItemModifier(StatModifierType.FlatShurikenDamage, 2.0f),
+                    new ItemModifier(StatModifierType.Agility, 2f),
+                    new ItemModifier(StatModifierType.CritMultiplierPercent, 13f),
+                    new ItemModifier(StatModifierType.EvasionPercent, 2.0f)
+                },
+                "\"Four razor boar fangs locked into a bronze nose-ring hub that tears through armor.\""));
+
+            Register(MakeUniqueArmor("arm_stormtusk_boar_fur", "Gorgoroth Stormhide Cuirass", "Boar-Fur Armor",
+                ItemCategory.Armor, EquipSlotKind.BodyArmor, ItemVisualArchetype.BoarFurArmor,
+                2, 3, ClassAffinity.Any, 1, ItemRarity.Unique, 80, 6.5f, 26f, 0f, 3f,
+                new ItemModifier(StatModifierType.Vitality, 2f, true),
+                new[]
+                {
+                    new ItemModifier(StatModifierType.FlatMaxHP, 18f),
+                    new ItemModifier(StatModifierType.FlatDefense, 3.5f),
+                    new ItemModifier(StatModifierType.PercentAllDamage, 5f),
+                    new ItemModifier(StatModifierType.HpRegenFlat, 0.8f)
+                },
+                "\"Thick bristled pelt of the Stormtusk Monarch reinforced with obsidian ribs and shoulder tusks.\""));
 
             // ==================== OFF-HANDS (Lv.1 / 4 / 12) ====================
             Register(MakeArmor("off_oak_buckler", "Oak & Iron Buckler", "Buckler Shield", ItemCategory.OffHand, EquipSlotKind.OffHand,

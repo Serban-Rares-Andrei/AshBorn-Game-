@@ -49,11 +49,12 @@ namespace SoloLeveling.World
         [Range(0.10f, 0.40f)] public float stage3FrenzyThreshold = 0.25f;
 
         [Header("Combat & Positioning")]
-        public float walkSpeed = 3.15f;
-        public float aggroRange = 30f;
-        public float leashRange = 55f;
+        public float walkSpeed = 3.65f;
+        public float pursuitSpeed = 6.25f;
+        public float aggroRange = 46f;
+        public float leashRange = 78f;
         public float preferredCastMinDist = 5.4f;
-        public float preferredCastMaxDist = 11.2f;
+        public float preferredCastMaxDist = 17.5f;
         public float meleeRange = 2.75f;
         public bool snapToWorldHeightField = true;
 
@@ -87,6 +88,8 @@ namespace SoloLeveling.World
         private bool _isInIntroCutscene;
         private float _actionCooldown;
         private float _commandHatCooldown;
+        private float _steerSign = 1f;
+        private float _steerHoldTimer;
         private Coroutine _activeRoutine;
 
         public event System.Action OnWitchDefeated;
@@ -400,8 +403,12 @@ namespace SoloLeveling.World
             if (_actionCooldown > 0f) _actionCooldown -= Time.deltaTime;
             if (_commandHatCooldown > 0f) _commandHatCooldown -= Time.deltaTime;
 
-            bool isProvoked = _health.IsProvoked(16f);
-            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 25f, 80f) : leashRange;
+            if (_steerHoldTimer > 0f) _steerHoldTimer -= Time.deltaTime;
+
+            bool isDamaged = _health.currentHealth < _health.maxHealth - 0.5f;
+            bool isProvoked = _health.IsProvoked(28f) || isDamaged;
+            float effectiveAggro = isProvoked ? Mathf.Max(aggroRange, 60f) : aggroRange;
+            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 22f, 100f) : leashRange;
 
             bool playerInSafeZone = !_spawnedInSafeZone && WorldHeightField.IsInSpawnSafeZoneOrBridge(_player.position);
             float homeDist = Vector2.Distance(
@@ -422,7 +429,7 @@ namespace SoloLeveling.World
                 float dPlayer = Vector2.Distance(
                     new Vector2(transform.position.x, transform.position.z),
                     new Vector2(_player.position.x, _player.position.z));
-                if (!playerInSafeZone && (dPlayer <= aggroRange || isProvoked) && homeDist <= effectiveLeash - 2.5f)
+                if (!playerInSafeZone && (dPlayer <= effectiveAggro || isProvoked) && homeDist <= effectiveLeash - 3.0f)
                 {
                     _isReturningToSpawn = false;
                 }
@@ -445,7 +452,7 @@ namespace SoloLeveling.World
                 new Vector2(transform.position.x, transform.position.z),
                 new Vector2(_player.position.x, _player.position.z));
 
-            if (!playerInSafeZone && (xzDist <= aggroRange || isProvoked))
+            if (!playerInSafeZone && (xzDist <= effectiveAggro || isProvoked))
             {
                 FacePosition(_player.position, 8.0f);
 
@@ -457,7 +464,8 @@ namespace SoloLeveling.World
                 }
 
                 // Power 2 Active Command (<= 50% HP when Flying Hat is active!)
-                if (_hatDeployed && _activeFlyingHat != null && _commandHatCooldown <= 0f && _actionCooldown <= 0f)
+                // Only pause to command when within threat range so she never stalls far behind a kiting player.
+                if (_hatDeployed && _activeFlyingHat != null && xzDist <= 26f && _commandHatCooldown <= 0f && _actionCooldown <= 0f)
                 {
                     _activeRoutine = StartCoroutine(PerformCommandFlyingHatRoutine());
                     return;
@@ -470,16 +478,19 @@ namespace SoloLeveling.World
                     return;
                 }
 
-                // Maintain fair witch combat spacing:
-                // - Close in when player is far away
+                // Maintain relentless witch pressure:
+                // - Sprint in briskly whenever player backs off or kites outside optimal cast range
                 // - Stand ground inside melee range so Knight can close in & trade blows!
-                // - Gentle lateral strafe only at mid-range (never backpedaling endlessly into walls)
-                if (xzDist > preferredCastMaxDist * 0.90f)
+                // - Gentle lateral strafe only at mid-range during cooldown
+                if (xzDist > preferredCastMaxDist * 0.88f)
                 {
                     SetWalkingAnim(true);
                     Vector3 toPlayer = (_player.position - transform.position);
                     toPlayer.y = 0f;
-                    MoveAlongTerrain(toPlayer.normalized, walkSpeed);
+                    float ramp = Mathf.InverseLerp(preferredCastMaxDist * 0.88f, preferredCastMaxDist + 4.5f, xzDist);
+                    float chaseSpeed = Mathf.Lerp(walkSpeed, pursuitSpeed, ramp);
+                    if (_currentStage >= 2) chaseSpeed *= 1.08f;
+                    MoveAlongTerrain(toPlayer.normalized, chaseSpeed);
                 }
                 else if (xzDist > meleeRange + 0.85f && _actionCooldown > 0.25f)
                 {
@@ -850,35 +861,65 @@ namespace SoloLeveling.World
             worldDirXZ.y = 0f;
             if (worldDirXZ.sqrMagnitude < 0.0001f) return;
 
-            Vector3 dir = worldDirXZ.normalized;
+            Vector3 desiredDir = worldDirXZ.normalized;
+            Vector3 dir = desiredDir;
             float stepDist = spd * Time.deltaTime;
             Vector3 probeOrigin = transform.position + Vector3.up * 0.95f;
+            float lookAhead = Mathf.Max(stepDist + 0.55f, 1.15f);
 
-            // Slide smoothly along walls, boulders, trees, or hut colliders instead of clipping through them
-            if (Physics.SphereCast(probeOrigin, 0.52f, dir, out RaycastHit hit, stepDist + 0.25f, ~0, QueryTriggerInteraction.Ignore))
+            // Navigate around walls, boulders, trees, or Witch Hut props instead of freezing head-on
+            if (IsDirectionBlocked(probeOrigin, desiredDir, lookAhead, out Vector3 blockNormalXZ))
             {
-                Transform ht = hit.transform;
-                bool isSelfOrPlayer =
-                    ht.IsChildOf(transform) ||
-                    ht.CompareTag("Player") ||
-                    ht.GetComponentInParent<HunterController>() != null ||
-                    ht.GetComponentInParent<WitchFlyingHatMinion>() != null;
+                bool foundDetour = false;
 
-                if (!isSelfOrPlayer)
+                if (blockNormalXZ.sqrMagnitude > 0.001f)
                 {
-                    Vector3 normalXZ = new Vector3(hit.normal.x, 0f, hit.normal.z);
-                    if (normalXZ.sqrMagnitude > 0.001f)
+                    Vector3 slide = Vector3.ProjectOnPlane(desiredDir, blockNormalXZ.normalized);
+                    slide.y = 0f;
+                    if (slide.sqrMagnitude >= 0.09f)
                     {
-                        Vector3 slide = Vector3.ProjectOnPlane(dir, normalXZ.normalized);
-                        slide.y = 0f;
-                        if (slide.sqrMagnitude < 0.04f)
-                            return;
-                        dir = slide.normalized;
+                        Vector3 slideDir = slide.normalized;
+                        if (!IsDirectionBlocked(probeOrigin, slideDir, lookAhead, out _))
+                        {
+                            dir = slideDir;
+                            foundDetour = true;
+                        }
                     }
-                    else
+                }
+
+                if (!foundDetour)
+                {
+                    float[] yawMagnitudes = { 35f, 65f, 95f, 125f };
+                    float firstSign = _steerSign >= 0f ? 1f : -1f;
+
+                    for (int i = 0; i < yawMagnitudes.Length && !foundDetour; i++)
                     {
-                        return;
+                        float yaw = yawMagnitudes[i];
+                        Vector3 primary = Quaternion.AngleAxis(yaw * firstSign, Vector3.up) * desiredDir;
+                        if (!IsDirectionBlocked(probeOrigin, primary, lookAhead, out _))
+                        {
+                            dir = primary.normalized;
+                            _steerHoldTimer = 0.65f;
+                            foundDetour = true;
+                            break;
+                        }
+
+                        Vector3 secondary = Quaternion.AngleAxis(-yaw * firstSign, Vector3.up) * desiredDir;
+                        if (!IsDirectionBlocked(probeOrigin, secondary, lookAhead, out _))
+                        {
+                            dir = secondary.normalized;
+                            if (_steerHoldTimer <= 0f)
+                            {
+                                _steerSign = -firstSign;
+                                _steerHoldTimer = 0.65f;
+                            }
+                            foundDetour = true;
+                            break;
+                        }
                     }
+
+                    if (!foundDetour)
+                        dir = Quaternion.AngleAxis(90f * firstSign, Vector3.up) * desiredDir;
                 }
             }
 
@@ -887,6 +928,59 @@ namespace SoloLeveling.World
             nextPos = WorldHeightField.ClampEnemyPosition(nextPos, _spawnPos, out _);
             transform.position = nextPos;
             if (snapToWorldHeightField) SnapToTerrain();
+        }
+
+        private bool IsDirectionBlocked(Vector3 probeOrigin, Vector3 dir, float distance, out Vector3 closestNormalXZ)
+        {
+            closestNormalXZ = Vector3.zero;
+            RaycastHit[] hits = Physics.SphereCastAll(probeOrigin, 0.48f, dir, distance, ~0, QueryTriggerInteraction.Ignore);
+            float bestDist = float.MaxValue;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                RaycastHit h = hits[i];
+                if (IsIgnoredObstacleCollider(h.collider)) continue;
+                // Walkable slopes are handled cleanly by SnapToTerrain()
+                if (h.normal.y > 0.65f) continue;
+
+                if (h.distance < bestDist)
+                {
+                    bestDist = h.distance;
+                    closestNormalXZ = new Vector3(h.normal.x, 0f, h.normal.z);
+                }
+            }
+
+            return bestDist < float.MaxValue;
+        }
+
+        private bool IsIgnoredObstacleCollider(Collider col)
+        {
+            if (col == null || col.isTrigger || col is TerrainCollider)
+                return true;
+
+            Transform ht = col.transform;
+            if (ht.IsChildOf(transform) ||
+                ht.CompareTag("Player") ||
+                ht.GetComponentInParent<HunterController>() != null ||
+                ht.GetComponentInParent<WitchFlyingHatMinion>() != null ||
+                ht.GetComponentInParent<BoarHealthAndXP>() != null)
+            {
+                return true;
+            }
+
+            string colName = ht.name;
+            if (!string.IsNullOrEmpty(colName))
+            {
+                if (colName.IndexOf("Terrain", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    colName.IndexOf("Floor", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    colName.IndexOf("Ground", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    colName.IndexOf("Road", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static Vector3 PushOutOfWitchHuts(Vector3 worldPos)

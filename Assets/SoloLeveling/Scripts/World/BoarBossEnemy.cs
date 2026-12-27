@@ -38,6 +38,12 @@ namespace SoloLeveling.World
         [Range(0.1f, 0.95f)] public float thunderCallThreshold = 0.55f;
         [Range(0.1f, 0.85f)] public float stage2Threshold = 0.45f;
         [Range(0.05f, 0.60f)] public float stage3BlindedThreshold = 0.25f;
+        [Range(0.05f, 0.50f)] public float rabbitSwarmThreshold = 0.20f;
+
+        [Header("20% HP Mouth Rabbit Swarm (Existing Wild Rabbits)")]
+        public GameObject wildRabbitPrefab;
+        [Range(4, 5)] public int minLv4SwarmRabbits = 4;
+        [Range(4, 5)] public int maxLv4SwarmRabbits = 5;
 
         [Header("Movement & Multi-Phase Combat")]
         public float walkSpeed = 3.4f;
@@ -70,6 +76,10 @@ namespace SoloLeveling.World
 
         private int _currentStage; // 0..3
         private bool _hasUnlockedThunderCall;
+        private bool _hasTriggeredRabbitSwarm;
+        private bool _rabbitSwarmPending;
+        private bool _forceOpenJaw;
+        private float _jawOpenWeight;
         private bool _isInIntroCutscene;
         private bool _hasOverrideHome;
         private Vector3 _overrideHomePos;
@@ -82,6 +92,8 @@ namespace SoloLeveling.World
         private Coroutine _activeRoutine;
         private Coroutine _pendingThunderRoutine;
         private Transform _headBone;
+        private Transform _jawBone;
+        private readonly List<WildRabbitEnemy> _spawnedMouthRabbits = new List<WildRabbitEnemy>();
         private readonly List<GameObject> _activeTelegraphs = new List<GameObject>();
         private static Material _cachedTelegraphMat;
         private static Material _cachedHornBoltMat;
@@ -119,12 +131,14 @@ namespace SoloLeveling.World
             _animator = GetComponentInChildren<Animator>();
             Transform headTf = FindChildExactTransform(transform, "Head");
             _headBone = headTf;
+            _jawBone = FindChildExactTransform(transform, "Jaw");
 
             AutoBindStageMeshes();
             ConfigureBossHealthComponent();
             BuildOverheadBossBar();
 
             _health.OnHealthRatioUpdated += HandleHealthRatioUpdated;
+            _health.OnBoarDied += HandleBossDiedInternal;
         }
 
         private void Start()
@@ -277,6 +291,8 @@ namespace SoloLeveling.World
                 _pendingThunderRoutine = null;
             }
             ClearActiveTelegraphs();
+            _forceOpenJaw = false;
+            _jawOpenWeight = 0f;
             _isExecutingAction = false;
             _isReturningToSpawn = false;
             SetLocomotionAnim(false, false);
@@ -285,7 +301,38 @@ namespace SoloLeveling.World
         private void OnDestroy()
         {
             if (_health != null)
+            {
                 _health.OnHealthRatioUpdated -= HandleHealthRatioUpdated;
+                _health.OnBoarDied -= HandleBossDiedInternal;
+            }
+
+            // Clean up any summoned mouth rabbits whenever Gorgoroth dies or is despawned.
+            CleanupSummonedRabbits();
+        }
+
+        private void HandleBossDiedInternal(BoarHealthAndXP dead)
+        {
+            if (_activeRoutine != null)
+            {
+                StopCoroutine(_activeRoutine);
+                _activeRoutine = null;
+            }
+            if (_pendingThunderRoutine != null)
+            {
+                StopCoroutine(_pendingThunderRoutine);
+                _pendingThunderRoutine = null;
+            }
+            ClearActiveTelegraphs();
+            CleanupSummonedRabbits();
+            _forceOpenJaw = false;
+            _jawOpenWeight = 0f;
+            _isExecutingAction = false;
+            _isReturningToSpawn = false;
+            SetLocomotionAnim(false, false);
+            if (_hudRoot != null) _hudRoot.SetActive(false);
+
+            // Ensure maximum heavy battle wounds (Stage 3) are visible for the dying boss cutscene!
+            ApplyStageVisuals(3, announce: false);
         }
 
         private void AutoBindStageMeshes()
@@ -354,6 +401,12 @@ namespace SoloLeveling.World
             else if (hpRatio > 0.99f && _hasUnlockedThunderCall)
             {
                 _hasUnlockedThunderCall = false;
+            }
+
+            if (hpRatio <= rabbitSwarmThreshold && !_hasTriggeredRabbitSwarm)
+            {
+                _hasTriggeredRabbitSwarm = true;
+                _rabbitSwarmPending = true;
             }
 
             int desiredStage = 0;
@@ -455,6 +508,13 @@ namespace SoloLeveling.World
             }
 
             if (_isExecutingAction) return;
+
+            if (_rabbitSwarmPending)
+            {
+                _rabbitSwarmPending = false;
+                _activeRoutine = StartCoroutine(PerformMouthRabbitSwarmRoutine());
+                return;
+            }
 
             float xzDist = Vector2.Distance(
                 new Vector2(transform.position.x, transform.position.z),
@@ -770,10 +830,181 @@ namespace SoloLeveling.World
             }
             _pendingThunderRoutine = StartCoroutine(ExecuteDelayedThunderZonesRoutine(strikeSpots));
 
-            // Finish head-up roar pose (~0.42s) while the 3 red ground zones are already warning the player!
+                // Finish head-up roar pose (~0.42s) while the 3 red ground zones are already warning the player!
             yield return new WaitForSeconds(0.42f);
             _isExecutingAction = false;
             _activeRoutine = null;
+        }
+
+        // =========================================================================================
+        // 20% HP ONE-TIME ABILITY: OPEN JAW -> SPIT 4-5 LV.4 + 1 LV.5 WILD RABBITS STRAIGHT AT PLAYER
+        // =========================================================================================
+        private void LateUpdate()
+        {
+            if (_jawBone == null) return;
+            float targetW = _forceOpenJaw ? 1f : 0f;
+            if (_jawOpenWeight <= 0.001f && targetW <= 0f) return;
+
+            _jawOpenWeight = Mathf.MoveTowards(_jawOpenWeight, targetW, (_forceOpenJaw ? 6.5f : 3.5f) * Time.deltaTime);
+            if (_jawOpenWeight > 0.001f)
+            {
+                _jawBone.localRotation *= Quaternion.Euler(26f * _jawOpenWeight, 0f, 0f);
+            }
+        }
+
+        private GameObject ResolveExistingWildRabbitPrefab()
+        {
+            if (wildRabbitPrefab != null) return wildRabbitPrefab;
+            var zoneSpawner = FindFirstObjectByType<ZoneEnemySpawner>();
+            if (zoneSpawner != null && zoneSpawner.rabbitPrefab != null)
+                return zoneSpawner.rabbitPrefab;
+            var worldSpawner = FindFirstObjectByType<WorldMonsterSpawner>();
+            if (worldSpawner != null && worldSpawner.wildRabbitPrefab != null)
+                return worldSpawner.wildRabbitPrefab;
+            return Resources.Load<GameObject>("Prefabs/Wild_Rabbit");
+        }
+
+        private Vector3 GetMouthWorldPosition()
+        {
+            if (_headBone != null && _jawBone != null)
+                return Vector3.Lerp(_headBone.position, _jawBone.position, 0.55f) + transform.forward * 0.72f + Vector3.up * 0.14f;
+            if (_headBone != null)
+                return _headBone.position + transform.forward * 1.10f - Vector3.up * 0.18f;
+            return transform.position + transform.forward * 2.35f + Vector3.up * 1.48f;
+        }
+
+        private IEnumerator PerformMouthRabbitSwarmRoutine()
+        {
+            _isExecutingAction = true;
+            _attackCooldown = 1.8f;
+            SetLocomotionAnim(false, false);
+
+            if (_player != null)
+            {
+                Vector3 toP = _player.position - transform.position;
+                toP.y = 0f;
+                if (toP.sqrMagnitude > 0.01f)
+                    transform.rotation = Quaternion.LookRotation(toP.normalized);
+            }
+
+            if (_animator != null)
+            {
+                _animator.ResetTrigger(HashGoreAttack);
+                _animator.SetTrigger(HashRoarEnrage);
+            }
+            _forceOpenJaw = true;
+            PlayMonarchRoarAudio();
+            FloatingTextManager.SpawnText(transform.position + Vector3.up * 3.85f, "ABYSSAL RABBIT MAW!", new Color(1.0f, 0.44f, 0.18f), 26);
+            HunterStats.Instance?.NotifySystem("Gorgoroth își deschide larg gura și aruncă o haită de iepuri turbati direct pe tine!");
+
+            // Wait briefly for the head to rear up & the jaw to hinge wide open
+            float openWait = 0.30f;
+            while (openWait > 0f)
+            {
+                if (_health == null || _health.IsDead)
+                {
+                    _forceOpenJaw = false;
+                    _isExecutingAction = false;
+                    _activeRoutine = null;
+                    yield break;
+                }
+                openWait -= Time.deltaTime;
+                if (_player != null)
+                {
+                    Vector3 toP = _player.position - transform.position;
+                    toP.y = 0f;
+                    if (toP.sqrMagnitude > 0.01f)
+                        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toP.normalized), 8f * Time.deltaTime);
+                }
+                yield return null;
+            }
+
+            GameObject rabbitPref = ResolveExistingWildRabbitPrefab();
+            if (rabbitPref != null)
+            {
+                var cfg = GameBalanceConfig.Instance;
+                int worldTier = HunterStats.Instance != null ? Mathf.Max(1, HunterStats.Instance.worldTier) : 1;
+                int lv4Scaled = cfg.ResolveWorldScaledEnemyLevel(4, worldTier);
+                int lv5Scaled = cfg.ResolveWorldScaledEnemyLevel(5, worldTier);
+
+                int lv4Count = Random.Range(
+                    Mathf.Min(minLv4SwarmRabbits, maxLv4SwarmRabbits),
+                    Mathf.Max(minLv4SwarmRabbits, maxLv4SwarmRabbits) + 1);
+                int totalCount = lv4Count + 1; // 4-5 rabbits at Lv.4 + 1 rabbit at Lv.5
+
+                Vector3 arenaAnchor = _hasOverrideHome ? _overrideHomePos : _spawnPos;
+
+                for (int i = 0; i < totalCount; i++)
+                {
+                    if (_health == null || _health.IsDead) break;
+
+                    bool isLv5Alpha = (i == totalCount - 1);
+                    int rLevel = isLv5Alpha ? lv5Scaled : lv4Scaled;
+                    string rTitle = isLv5Alpha ? "Stormtusk Alpha Hare" : "Maw-Spawned Storm Hare";
+
+                    Vector3 mouthPos = GetMouthWorldPosition();
+                    CombatVFX.SpawnHitSparks(mouthPos, isLv5Alpha ? new Color(1f, 0.22f, 0.34f) : new Color(1f, 0.56f, 0.22f), 10);
+
+                    Vector3 landingOffset = Vector3.zero;
+                    Vector3 toPlayerFromBoss = _player != null ? (_player.position - transform.position) : transform.forward;
+                    toPlayerFromBoss.y = 0f;
+                    if (toPlayerFromBoss.sqrMagnitude < 0.01f) toPlayerFromBoss = transform.forward;
+                    toPlayerFromBoss.Normalize();
+
+                    if (isLv5Alpha)
+                    {
+                        // Lv.5 Alpha lands cleanly right in front of the player
+                        landingOffset = -toPlayerFromBoss * 0.95f;
+                    }
+                    else if (lv4Count > 0)
+                    {
+                        // Lv.4 swarm rabbits fan out wide in a ring around the player so they never stack!
+                        float baseAngle = Mathf.Atan2(toPlayerFromBoss.z, toPlayerFromBoss.x);
+                        float ang = baseAngle + ((i + 0.5f) / (float)lv4Count) * Mathf.PI * 2f;
+                        float spreadRadius = Random.Range(2.05f, 2.55f);
+                        landingOffset = new Vector3(Mathf.Cos(ang) * spreadRadius, 0f, Mathf.Sin(ang) * spreadRadius);
+                    }
+
+                    GameObject rGo = Instantiate(rabbitPref, mouthPos, transform.rotation);
+                    rGo.name = $"[Lv.{rLevel}{(isLv5Alpha ? " ALPHA" : "")}] {rTitle}";
+                    var rabbit = rGo.GetComponent<WildRabbitEnemy>();
+                    if (rabbit == null) rabbit = rGo.AddComponent<WildRabbitEnemy>();
+
+                    _spawnedMouthRabbits.Add(rabbit);
+                    rabbit.LaunchFromBossMouth(
+                        mouthPos,
+                        _player,
+                        rLevel,
+                        rTitle,
+                        landingOffset,
+                        isLv5Alpha,
+                        arenaAnchor);
+
+                    if (i < totalCount - 1)
+                        yield return new WaitForSeconds(0.11f);
+                }
+            }
+            else
+            {
+                Debug.LogWarning("[BoarBossEnemy] Wild_Rabbit prefab not found for 20% HP Rabbit Swarm!");
+            }
+
+            yield return new WaitForSeconds(0.32f);
+            _forceOpenJaw = false;
+            yield return new WaitForSeconds(0.28f);
+
+            _isExecutingAction = false;
+            _activeRoutine = null;
+        }
+
+        public void CleanupSummonedRabbits()
+        {
+            for (int i = 0; i < _spawnedMouthRabbits.Count; i++)
+            {
+                if (_spawnedMouthRabbits[i] != null)
+                    Destroy(_spawnedMouthRabbits[i].gameObject);
+            }
+            _spawnedMouthRabbits.Clear();
         }
 
         private Vector3[] BuildThreeThunderStrikeTargets()
@@ -1149,6 +1380,10 @@ namespace SoloLeveling.World
                 _isReturningToSpawn = false;
                 _attackCooldown = 0.5f;
                 _hasUnlockedThunderCall = false;
+                _hasTriggeredRabbitSwarm = false;
+                _rabbitSwarmPending = false;
+                _forceOpenJaw = false;
+                CleanupSummonedRabbits();
                 SetLocomotionAnim(false, false);
                 _health.ResetHealthToFull();
                 ApplyStageVisuals(0, announce: false);

@@ -17,11 +17,33 @@ namespace SoloLeveling.World
     public class ZoneEnemySpawner : MonoBehaviour
     {
         public static bool SuppressSpawnsForWitchDuel { get; set; }
+        public static bool SuppressSpawnsForBossDuel { get; set; }
+        public static bool IsSpawningSuppressed => SuppressSpawnsForWitchDuel || SuppressSpawnsForBossDuel;
+
+        private static readonly HashSet<MonoBehaviour> ActiveEngagedZoneEnemies = new HashSet<MonoBehaviour>();
+        public const int MaxSimultaneousPassiveAggro = 3;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticSuppression()
         {
             SuppressSpawnsForWitchDuel = false;
+            SuppressSpawnsForBossDuel = false;
+            ActiveEngagedZoneEnemies.Clear();
+        }
+
+        public static void SetEnemyCombatEngaged(MonoBehaviour enemy, bool engaged)
+        {
+            if (enemy == null) return;
+            if (engaged) ActiveEngagedZoneEnemies.Add(enemy);
+            else ActiveEngagedZoneEnemies.Remove(enemy);
+        }
+
+        public static bool CanPassiveAggroEngage(MonoBehaviour enemy)
+        {
+            if (enemy == null) return false;
+            if (ActiveEngagedZoneEnemies.Contains(enemy)) return true;
+            ActiveEngagedZoneEnemies.RemoveWhere(e => e == null || !e.gameObject.activeInHierarchy);
+            return ActiveEngagedZoneEnemies.Count < MaxSimultaneousPassiveAggro;
         }
 
         [Serializable]
@@ -41,13 +63,13 @@ namespace SoloLeveling.World
         public GameObject boarPrefab;
         public bool spawnOnStart = true;
         public bool enableRespawn = true;
-        [Min(2f)] public float respawnDelaySeconds = 14.0f;
+        [Min(2f)] public float respawnDelaySeconds = 36.0f;
 
         [Header("Respawn Distance From Player (Never Too Close, Never Too Far)")]
-        [Tooltip("Minimum horizontal distance from the player when a boar respawns.")]
-        [Min(8f)] public float minRespawnDistanceFromPlayer = 26.0f;
+        [Tooltip("Minimum horizontal distance from the player before a cleared slot is allowed to respawn at its anchor.")]
+        [Min(8f)] public float minRespawnDistanceFromPlayer = 34.0f;
         [Tooltip("Maximum preferred horizontal distance from the player when relocating a close respawn.")]
-        [Min(14f)] public float maxRespawnDistanceFromPlayer = 46.0f;
+        [Min(14f)] public float maxRespawnDistanceFromPlayer = 56.0f;
 
         [Header("Level 1–5 Scaling Parameters")]
         public float level1Scale = 0.95f;
@@ -117,7 +139,7 @@ namespace SoloLeveling.World
 
         private void Update()
         {
-            if (!enableRespawn || SuppressSpawnsForWitchDuel) return;
+            if (!enableRespawn || IsSpawningSuppressed) return;
 
             _watchTimer += Time.deltaTime;
             if (_watchTimer < 2.5f) return;
@@ -276,66 +298,23 @@ namespace SoloLeveling.World
 
         private Vector3 PickRespawnPosition(Vector3 anchorPos, int selfSlotIndex)
         {
-            if (_player == null) return anchorPos;
+            // Keep each level tier anchored to its own territory instead of relocating enemies near the player.
+            Vector3 jittered = ClampToZone1Playable(anchorPos + new Vector3(
+                UnityEngine.Random.Range(-1.8f, 1.8f),
+                0f,
+                UnityEngine.Random.Range(-1.8f, 1.8f)));
+            return IsWalkableSlope(jittered.x, jittered.z) ? jittered : ClampToZone1Playable(anchorPos);
+        }
 
-            float minD = Mathf.Max(8f, minRespawnDistanceFromPlayer);
-            float maxD = Mathf.Max(minD + 6f, maxRespawnDistanceFromPlayer);
-
-            float anchorDistToPlayer = Vector2.Distance(
+        private bool IsPlayerTooCloseToAnchor(Vector3 anchorPos)
+        {
+            RefreshPlayerRef();
+            if (_player == null) return false;
+            float minD = Mathf.Max(14f, minRespawnDistanceFromPlayer);
+            float distXZ = Vector2.Distance(
                 new Vector2(anchorPos.x, anchorPos.z),
                 new Vector2(_player.position.x, _player.position.z));
-
-            // If player is already safely away from this anchor (and not miles away if inside Zone 1), use anchor + tiny jitter
-            if (anchorDistToPlayer >= minD)
-            {
-                return ClampToZone1Playable(anchorPos + new Vector3(UnityEngine.Random.Range(-2.2f, 2.2f), 0f, UnityEngine.Random.Range(-2.2f, 2.2f)));
-            }
-
-            // Player is standing right near the killed boar's anchor -> pick a clean spot in [minD..maxD] ring around the player!
-            Vector3 bestCandidate = anchorPos;
-            float bestScore = float.MaxValue;
-            bool foundValid = false;
-
-            for (int attempt = 0; attempt < 28; attempt++)
-            {
-                float angle = (attempt / 28f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.18f, 0.18f);
-                float radius = UnityEngine.Random.Range(minD, maxD);
-                float cx = _player.position.x + Mathf.Cos(angle) * radius;
-                float cz = _player.position.z + Mathf.Sin(angle) * radius;
-
-                Vector3 cand = ClampToZone1Playable(new Vector3(cx, 0f, cz));
-                float dFromPlayer = Vector2.Distance(
-                    new Vector2(cand.x, cand.z),
-                    new Vector2(_player.position.x, _player.position.z));
-                if (dFromPlayer < minD * 0.92f) continue;
-
-                // Reject steep rock faces
-                if (!IsWalkableSlope(cand.x, cand.z)) continue;
-
-                // Avoid stacking right on top of another active boar
-                if (IsNearActiveBoar(cand, selfSlotIndex, 5.5f)) continue;
-
-                // Score prefers candidates closer to the slot's natural region + well inside [minD..maxD]
-                float distToHome = Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(anchorPos.x, anchorPos.z));
-                float score = distToHome + Mathf.Abs(dFromPlayer - (minD + maxD) * 0.5f) * 0.35f;
-                if (score < bestScore)
-                {
-                    bestScore = score;
-                    bestCandidate = cand;
-                    foundValid = true;
-                }
-            }
-
-            if (foundValid) return bestCandidate;
-
-            // Deterministic push-out fallback if player is backed into a corner
-            Vector2 away = new Vector2(anchorPos.x - _player.position.x, anchorPos.z - _player.position.z);
-            if (away.sqrMagnitude < 0.1f) away = new Vector2(0.4f, -0.9f);
-            away.Normalize();
-            return ClampToZone1Playable(new Vector3(
-                _player.position.x + away.x * minD,
-                0f,
-                _player.position.z + away.y * minD));
+            return distXZ < minD;
         }
 
         private static Vector3 ClampToZone1Playable(Vector3 pos)
@@ -387,8 +366,17 @@ namespace SoloLeveling.World
 
         private IEnumerator RespawnSlotRoutine(int slotIndex, float delay)
         {
-            yield return new WaitForSeconds(Mathf.Max(1f, delay));
-            while (SuppressSpawnsForWitchDuel) yield return null;
+            yield return new WaitForSeconds(Mathf.Max(2f, delay));
+            while (IsSpawningSuppressed) yield return null;
+            if (slotIndex < 0 || slotIndex >= spawnSlots.Count) yield break;
+
+            BoarSpawnSlot slot = spawnSlots[slotIndex];
+            Vector3 anchorPos = slot.spawnAnchor != null ? slot.spawnAnchor.position : slot.fallbackWorldPos;
+            while (enableRespawn && (IsSpawningSuppressed || IsPlayerTooCloseToAnchor(anchorPos)))
+            {
+                yield return new WaitForSeconds(6.0f);
+            }
+
             if (slotIndex < 0 || slotIndex >= spawnSlots.Count) yield break;
             spawnSlots[slotIndex].isWaitingRespawn = false;
             if (enableRespawn)
@@ -471,8 +459,17 @@ namespace SoloLeveling.World
 
         private IEnumerator RespawnRabbitSlotRoutine(int slotIndex, float delay)
         {
-            yield return new WaitForSeconds(Mathf.Max(1f, delay));
-            while (SuppressSpawnsForWitchDuel) yield return null;
+            yield return new WaitForSeconds(Mathf.Max(2f, delay));
+            while (IsSpawningSuppressed) yield return null;
+            if (slotIndex < 0 || slotIndex >= rabbitSpawnSlots.Count) yield break;
+
+            BoarSpawnSlot rSlot = rabbitSpawnSlots[slotIndex];
+            Vector3 anchorPos = rSlot.spawnAnchor != null ? rSlot.spawnAnchor.position : rSlot.fallbackWorldPos;
+            while (enableRespawn && (IsSpawningSuppressed || IsPlayerTooCloseToAnchor(anchorPos)))
+            {
+                yield return new WaitForSeconds(6.0f);
+            }
+
             if (slotIndex < 0 || slotIndex >= rabbitSpawnSlots.Count) yield break;
             rabbitSpawnSlots[slotIndex].isWaitingRespawn = false;
             if (enableRespawn)
@@ -514,7 +511,7 @@ namespace SoloLeveling.World
         private IEnumerator RespawnBossRoutine(float delay)
         {
             yield return new WaitForSeconds(Mathf.Max(5f, delay));
-            while (SuppressSpawnsForWitchDuel) yield return null;
+            while (IsSpawningSuppressed) yield return null;
             _bossWaitingRespawn = false;
             if (enableRespawn && _activeBoss == null)
             {

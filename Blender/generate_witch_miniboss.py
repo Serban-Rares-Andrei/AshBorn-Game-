@@ -103,8 +103,8 @@ def create_witch_palette():
         create_material("Witch_CovenPlum_Mat",    (0.145, 0.024, 0.068), metallic=0.08, roughness=0.68),
         create_material("Witch_SlateLeather_Mat", (0.058, 0.055, 0.085), metallic=0.18, roughness=0.52),
         create_material("Witch_AgedBronze_Mat",   (0.680, 0.470, 0.175), metallic=0.90, roughness=0.28),
-        create_material("Witch_PaleSkin_Mat",     (0.560, 0.600, 0.540), metallic=0.00, roughness=0.52),
-        create_material("Witch_SilverHair_Mat",   (0.360, 0.385, 0.445), metallic=0.00, roughness=0.70),
+        create_material("Witch_PaleSkin_Mat",     (0.580, 0.615, 0.560), metallic=0.00, roughness=0.48),
+        create_material("Witch_SilverHair_Mat",   (0.220, 0.232, 0.295), metallic=0.04, roughness=0.52),
         create_material("Witch_CharredWand_Mat",  (0.075, 0.048, 0.036), metallic=0.05, roughness=0.74),
         create_material("Witch_SkullBone_Mat",    (0.760, 0.710, 0.580), metallic=0.04, roughness=0.42),
         create_material(
@@ -256,6 +256,396 @@ class SkinnedMeshBuilder:
             fe.material_index = mat_index
             fe.smooth = True
         return rings
+
+    def add_sculpted_witch_head(self, mat_skin, mat_lips, segments=24):
+        """
+        Builds a continuous sculpted dark-fantasy head from tapered chin up to crown,
+        eliminating disjoint cheek spheres or bulbous jaw blobs, with recessed eye sockets & clean cheekbones.
+        """
+        # (z, center_y, rx, ry_front, ry_back, jaw_weight)
+        head_profile = [
+            (1.544, -0.088, 0.020, 0.026, 0.032, 0.90),  # pointed chin
+            (1.568, -0.068, 0.044, 0.046, 0.056, 0.72),  # lower jaw / chin transition
+            (1.596, -0.046, 0.068, 0.066, 0.078, 0.42),  # mouth / jawline
+            (1.630, -0.024, 0.086, 0.086, 0.094, 0.12),  # cheekbone plane
+            (1.668, -0.012, 0.096, 0.098, 0.096, 0.00),  # eye / brow bridge
+            (1.712, -0.008, 0.096, 0.102, 0.096, 0.00),  # forehead
+            (1.752, -0.004, 0.074, 0.084, 0.072, 0.00),  # upper crown
+            (1.778, -0.002, 0.038, 0.044, 0.038, 0.00),  # dome taper
+        ]
+
+        chin_cap = self.bm.verts.new(Vector((0.0, -0.092, 1.540)))
+        self.vg_verts.setdefault("Jaw", []).append((chin_cap, 1.0))
+
+        rings = []
+        for idx, (hz, hcy, rx, ry_f, ry_b, w_jaw) in enumerate(head_profile):
+            ring = []
+            for s in range(segments):
+                ang = (s / segments) * math.tau
+                ca = math.cos(ang)
+                sa = math.sin(ang)
+                ry = ry_f if sa < 0 else ry_b
+
+                px = ca * rx
+                py = hcy + sa * ry
+                pz = hz
+
+                # Subtle sculpted eye socket hollow & cheekbone definition on front (-Y)
+                if idx == 4 and sa < -0.55:
+                    # Eye sockets around |ca| ~ 0.36
+                    eye_mask = math.exp(-(((abs(ca) - 0.36) / 0.18) ** 2))
+                    py += 0.010 * eye_mask
+                elif idx == 3 and sa < -0.35:
+                    # Sleek high cheekbones
+                    cheek_mask = math.exp(-(((abs(ca) - 0.52) / 0.24) ** 2))
+                    py -= 0.006 * cheek_mask
+
+                v = self.bm.verts.new(Vector((px, py, pz)))
+                ring.append(v)
+                if w_jaw > 0.01:
+                    self.vg_verts.setdefault("Head", []).append((v, 1.0 - w_jaw))
+                    self.vg_verts.setdefault("Jaw", []).append((v, w_jaw))
+                else:
+                    self.vg_verts.setdefault("Head", []).append((v, 1.0))
+            rings.append(ring)
+
+        crown_cap = self.bm.verts.new(Vector((0.0, -0.002, 1.786)))
+        self.vg_verts.setdefault("Head", []).append((crown_cap, 1.0))
+
+        # Chin fan
+        r0 = rings[0]
+        for s in range(segments):
+            s2 = (s + 1) % segments
+            f = self.bm.faces.new((chin_cap, r0[s2], r0[s]))
+            f.material_index = mat_skin
+            f.smooth = True
+
+        # Head rings
+        for r_i in range(len(rings) - 1):
+            rA, rB = rings[r_i], rings[r_i + 1]
+            for s in range(segments):
+                s2 = (s + 1) % segments
+                f = self.bm.faces.new((rA[s], rA[s2], rB[s2], rB[s]))
+                f.material_index = mat_skin
+                f.smooth = True
+
+        # Crown fan
+        r_last = rings[-1]
+        for s in range(segments):
+            s2 = (s + 1) % segments
+            f = self.bm.faces.new((r_last[s], r_last[s2], crown_cap))
+            f.material_index = mat_skin
+            f.smooth = True
+
+        # Sculpted upper & lower plum lips on the front mouth contour
+        self.add_ellipsoid((0.0, -0.106, 1.592), (0.022, 0.010, 0.0055), mat_lips, {"Head": 0.55, "Jaw": 0.45}, 10, 6)
+        self.add_ellipsoid((0.0, -0.104, 1.584), (0.018, 0.009, 0.0050), mat_lips, {"Head": 0.35, "Jaw": 0.65}, 10, 6)
+
+    def add_hair_ribbon(self, pts, widths, thicknesses, mat_index, vg_per_ring, segments=10, ridge_amp=0.18, head_center=(0.0, -0.008, 1.66)):
+        """Sweeps a flat, contoured stylized hair ribbon laying smoothly against the head & silhouette."""
+        hc = Vector(head_center)
+        rings = []
+        for idx, (pt, w, th) in enumerate(zip(pts, widths, thicknesses)):
+            p = Vector(pt)
+            if idx < len(pts) - 1:
+                tangent = (Vector(pts[idx + 1]) - p).normalized()
+            else:
+                tangent = (p - Vector(pts[idx - 1])).normalized()
+            if tangent.length < 1e-4:
+                tangent = Vector((0.0, 0.0, -1.0))
+
+            radial = Vector((p.x - hc.x, p.y - hc.y, (p.z - hc.z) * 0.35))
+            if radial.length < 1e-3:
+                radial = Vector((0.0, -1.0, 0.0))
+            radial.normalize()
+
+            side = tangent.cross(radial)
+            if side.length < 1e-4:
+                side = tangent.cross(Vector((0.0, -1.0, 0.0)))
+            side.normalize()
+            outward = side.cross(tangent).normalized()
+
+            vg_spec = vg_per_ring[idx] if isinstance(vg_per_ring, (list, tuple)) else vg_per_ring
+            ring = []
+            for s in range(segments):
+                ang = (s / segments) * math.tau
+                ca = math.cos(ang)
+                sa = math.sin(ang)
+                # Slightly arched crescent cross-section: crisp central spine on the outside, cupped inside
+                arch = (1.0 - ca * ca) * (w * 0.14) + max(0.0, sa) * th * ridge_amp * (1.0 - 0.5 * abs(ca))
+                offset = side * (ca * w) + outward * (sa * th + arch)
+                v = self.bm.verts.new(p + offset)
+                ring.append(v)
+                if vg_spec:
+                    if isinstance(vg_spec, dict):
+                        for bname, bw in vg_spec.items():
+                            self.vg_verts.setdefault(bname, []).append((v, bw))
+                    else:
+                        self.vg_verts.setdefault(vg_spec, []).append((v, 1.0))
+            rings.append(ring)
+
+        for r_i in range(len(rings) - 1):
+            rA, rB = rings[r_i], rings[r_i + 1]
+            for s in range(segments):
+                s2 = (s + 1) % segments
+                f = self.bm.faces.new((rA[s], rA[s2], rB[s2], rB[s]))
+                f.material_index = mat_index
+                f.smooth = True
+
+        if len(rings[0]) >= 3:
+            fs = self.bm.faces.new(list(reversed(rings[0])))
+            fs.material_index = mat_index
+            fs.smooth = True
+        if len(rings[-1]) >= 3:
+            fe = self.bm.faces.new(rings[-1])
+            fe.material_index = mat_index
+            fe.smooth = True
+        return rings
+
+    def add_sculpted_witch_head(self, mat_skin, mat_lips, segments=24):
+        """
+        Builds a continuous sculpted dark-fantasy head from tapered chin up to crown,
+        eliminating disjoint cheek spheres or bulbous jaw blobs, with recessed eye sockets & clean cheekbones.
+        """
+        # (z, center_y, rx, ry_front, ry_back, jaw_weight)
+        head_profile = [
+            (1.544, -0.088, 0.020, 0.026, 0.032, 0.90),  # pointed chin
+            (1.568, -0.068, 0.044, 0.046, 0.056, 0.72),  # lower jaw / chin transition
+            (1.596, -0.046, 0.068, 0.066, 0.078, 0.42),  # mouth / jawline
+            (1.630, -0.024, 0.086, 0.086, 0.094, 0.12),  # cheekbone plane
+            (1.668, -0.012, 0.096, 0.098, 0.096, 0.00),  # eye / brow bridge
+            (1.712, -0.008, 0.096, 0.102, 0.096, 0.00),  # forehead
+            (1.752, -0.004, 0.074, 0.084, 0.072, 0.00),  # upper crown
+            (1.778, -0.002, 0.038, 0.044, 0.038, 0.00),  # dome taper
+        ]
+
+        chin_cap = self.bm.verts.new(Vector((0.0, -0.092, 1.540)))
+        self.vg_verts.setdefault("Jaw", []).append((chin_cap, 1.0))
+
+        rings = []
+        for idx, (hz, hcy, rx, ry_f, ry_b, w_jaw) in enumerate(head_profile):
+            ring = []
+            for s in range(segments):
+                ang = (s / segments) * math.tau
+                ca = math.cos(ang)
+                sa = math.sin(ang)
+                ry = ry_f if sa < 0 else ry_b
+
+                px = ca * rx
+                py = hcy + sa * ry
+                pz = hz
+
+                # Subtle sculpted eye socket hollow & cheekbone definition on front (-Y)
+                if idx == 4 and sa < -0.55:
+                    # Eye sockets around |ca| ~ 0.36
+                    eye_mask = math.exp(-(((abs(ca) - 0.36) / 0.18) ** 2))
+                    py += 0.010 * eye_mask
+                elif idx == 3 and sa < -0.35:
+                    # Sleek high cheekbones
+                    cheek_mask = math.exp(-(((abs(ca) - 0.52) / 0.24) ** 2))
+                    py -= 0.006 * cheek_mask
+
+                v = self.bm.verts.new(Vector((px, py, pz)))
+                ring.append(v)
+                if w_jaw > 0.01:
+                    self.vg_verts.setdefault("Head", []).append((v, 1.0 - w_jaw))
+                    self.vg_verts.setdefault("Jaw", []).append((v, w_jaw))
+                else:
+                    self.vg_verts.setdefault("Head", []).append((v, 1.0))
+            rings.append(ring)
+
+        crown_cap = self.bm.verts.new(Vector((0.0, -0.002, 1.786)))
+        self.vg_verts.setdefault("Head", []).append((crown_cap, 1.0))
+
+        # Chin fan
+        r0 = rings[0]
+        for s in range(segments):
+            s2 = (s + 1) % segments
+            f = self.bm.faces.new((chin_cap, r0[s2], r0[s]))
+            f.material_index = mat_skin
+            f.smooth = True
+
+        # Head rings
+        for r_i in range(len(rings) - 1):
+            rA, rB = rings[r_i], rings[r_i + 1]
+            for s in range(segments):
+                s2 = (s + 1) % segments
+                f = self.bm.faces.new((rA[s], rA[s2], rB[s2], rB[s]))
+                f.material_index = mat_skin
+                f.smooth = True
+
+        # Crown fan
+        r_last = rings[-1]
+        for s in range(segments):
+            s2 = (s + 1) % segments
+            f = self.bm.faces.new((r_last[s], r_last[s2], crown_cap))
+            f.material_index = mat_skin
+            f.smooth = True
+
+        # Sculpted upper & lower plum lips on the front mouth contour
+        self.add_ellipsoid((0.0, -0.106, 1.592), (0.022, 0.010, 0.0055), mat_lips, {"Head": 0.55, "Jaw": 0.45}, 10, 6)
+        self.add_ellipsoid((0.0, -0.104, 1.584), (0.018, 0.009, 0.0050), mat_lips, {"Head": 0.35, "Jaw": 0.65}, 10, 6)
+
+    def add_sculpted_hair_hood(self, center, rx, ry, z_apex, mat_index, segments=32, rings_count=10):
+        """
+        Builds a continuous sculpted hair cap with center-parting wave, widow's peak forehead hairline,
+        temple sideburns coverage, and flowing nape contour — zero intersecting ellipsoid lumps or bald gaps.
+        """
+        cx, cy, _ = center
+        top_v = self.bm.verts.new(Vector((cx, cy - 0.004, z_apex - 0.004)))
+        self.vg_verts.setdefault("Head", []).append((top_v, 1.0))
+
+        rings = []
+        for r_i in range(1, rings_count + 1):
+            t = r_i / float(rings_count)
+            lat_rad = math.sin(t * math.pi * 0.54)
+            # Slight inward tuck near bottom edge so hairline hugs the temples/nape cleanly
+            edge_tuck = 1.0 - 0.04 * max(0.0, (t - 0.78) / 0.22)
+            ring = []
+
+            for s in range(segments):
+                ang = (s / segments) * math.tau
+                cos_a = math.cos(ang)
+                sin_a = math.sin(ang)
+
+                # df = 0 at front (-Y), +/-pi/2 at temples, +/-pi at back (+Y)
+                df = math.atan2(cos_a, -sin_a)
+                frontness = max(0.0, -sin_a)
+                backness = max(0.0, sin_a)
+
+                # Contoured hairline Z: arched forehead with subtle widow's peak, dipping over temples & nape
+                widows_peak = 0.015 * math.exp(-((df / 0.22) ** 2))
+                z_rim = 1.724 - 0.068 * (math.sin(df) ** 2) - 0.165 * (backness ** 1.35) - widows_peak
+
+                # Sleek center-part furrow along forehead/brow fading smoothly at crown apex (no top notch!)
+                crown_fade = math.sin(min(1.0, t / 0.32) * math.pi * 0.5)
+                part_furrow = -0.009 * math.exp(-((df / 0.16) ** 2)) * crown_fade * (1.0 - t * 0.60)
+                wave_lift = 0.007 * math.exp(-(((abs(df) - 0.45) / 0.26) ** 2)) * crown_fade * (1.0 - 0.35 * t)
+                strand_flute = 0.0036 * math.cos(ang * 14.0) * math.sin(t * math.pi) * (1.0 - 0.45 * frontness)
+
+                z_pos = z_apex - (z_apex - z_rim) * ((1.0 - math.cos(t * math.pi * 0.5)) ** (1.0 + 0.18 * backness)) + part_furrow + wave_lift
+                r_mult = lat_rad * edge_tuck + strand_flute / max(rx, 0.05)
+
+                px = cx + cos_a * rx * r_mult
+                py = cy + sin_a * ry * r_mult
+                v = self.bm.verts.new(Vector((px, py, z_pos)))
+                ring.append(v)
+
+                if t > 0.68 and backness > 0.35:
+                    w_back = 0.32 * ((t - 0.68) / 0.32) * backness
+                    self.vg_verts.setdefault("Head", []).append((v, 1.0 - w_back))
+                    self.vg_verts.setdefault("Hair_Back_1", []).append((v, w_back))
+                elif t > 0.72 and abs(cos_a) > 0.55:
+                    w_side = 0.25 * ((t - 0.72) / 0.28) * abs(cos_a)
+                    side_b = "Hair_L" if cos_a > 0 else "Hair_R"
+                    self.vg_verts.setdefault("Head", []).append((v, 1.0 - w_side))
+                    self.vg_verts.setdefault(side_b, []).append((v, w_side))
+                else:
+                    self.vg_verts.setdefault("Head", []).append((v, 1.0))
+
+            rings.append(ring)
+
+        # Triangle fan at apex
+        first_ring = rings[0]
+        for s in range(segments):
+            s2 = (s + 1) % segments
+            f = self.bm.faces.new((top_v, first_ring[s], first_ring[s2]))
+            f.material_index = mat_index
+            f.smooth = True
+
+        # Quad strips down to hairline
+        for r_i in range(len(rings) - 1):
+            rA, rB = rings[r_i], rings[r_i + 1]
+            for s in range(segments):
+                s2 = (s + 1) % segments
+                f = self.bm.faces.new((rA[s], rA[s2], rB[s2], rB[s]))
+                f.material_index = mat_index
+                f.smooth = True
+        return rings
+
+    def add_sculpted_witch_head(self, mat_skin, mat_lips, segments=24):
+        """
+        Builds a continuous sculpted dark-fantasy head from tapered chin up to crown,
+        eliminating disjoint cheek spheres or bulbous jaw blobs, with recessed eye sockets & clean cheekbones.
+        """
+        # (z, center_y, rx, ry_front, ry_back, jaw_weight)
+        head_profile = [
+            (1.544, -0.088, 0.020, 0.026, 0.032, 0.90),  # pointed chin
+            (1.568, -0.068, 0.044, 0.046, 0.056, 0.72),  # lower jaw / chin transition
+            (1.596, -0.046, 0.068, 0.066, 0.078, 0.42),  # mouth / jawline
+            (1.630, -0.024, 0.086, 0.086, 0.094, 0.12),  # cheekbone plane
+            (1.668, -0.012, 0.096, 0.098, 0.096, 0.00),  # eye / brow bridge
+            (1.712, -0.008, 0.096, 0.102, 0.096, 0.00),  # forehead
+            (1.752, -0.004, 0.074, 0.084, 0.072, 0.00),  # upper crown
+            (1.778, -0.002, 0.038, 0.044, 0.038, 0.00),  # dome taper
+        ]
+
+        chin_cap = self.bm.verts.new(Vector((0.0, -0.092, 1.540)))
+        self.vg_verts.setdefault("Jaw", []).append((chin_cap, 1.0))
+
+        rings = []
+        for idx, (hz, hcy, rx, ry_f, ry_b, w_jaw) in enumerate(head_profile):
+            ring = []
+            for s in range(segments):
+                ang = (s / segments) * math.tau
+                ca = math.cos(ang)
+                sa = math.sin(ang)
+                ry = ry_f if sa < 0 else ry_b
+
+                px = ca * rx
+                py = hcy + sa * ry
+                pz = hz
+
+                # Subtle sculpted eye socket hollow & cheekbone definition on front (-Y)
+                if idx == 4 and sa < -0.55:
+                    # Eye sockets around |ca| ~ 0.36
+                    eye_mask = math.exp(-(((abs(ca) - 0.36) / 0.18) ** 2))
+                    py += 0.010 * eye_mask
+                elif idx == 3 and sa < -0.35:
+                    # Sleek high cheekbones
+                    cheek_mask = math.exp(-(((abs(ca) - 0.52) / 0.24) ** 2))
+                    py -= 0.006 * cheek_mask
+
+                v = self.bm.verts.new(Vector((px, py, pz)))
+                ring.append(v)
+                if w_jaw > 0.01:
+                    self.vg_verts.setdefault("Head", []).append((v, 1.0 - w_jaw))
+                    self.vg_verts.setdefault("Jaw", []).append((v, w_jaw))
+                else:
+                    self.vg_verts.setdefault("Head", []).append((v, 1.0))
+            rings.append(ring)
+
+        crown_cap = self.bm.verts.new(Vector((0.0, -0.002, 1.786)))
+        self.vg_verts.setdefault("Head", []).append((crown_cap, 1.0))
+
+        # Chin fan
+        r0 = rings[0]
+        for s in range(segments):
+            s2 = (s + 1) % segments
+            f = self.bm.faces.new((chin_cap, r0[s2], r0[s]))
+            f.material_index = mat_skin
+            f.smooth = True
+
+        # Head rings
+        for r_i in range(len(rings) - 1):
+            rA, rB = rings[r_i], rings[r_i + 1]
+            for s in range(segments):
+                s2 = (s + 1) % segments
+                f = self.bm.faces.new((rA[s], rA[s2], rB[s2], rB[s]))
+                f.material_index = mat_skin
+                f.smooth = True
+
+        # Crown fan
+        r_last = rings[-1]
+        for s in range(segments):
+            s2 = (s + 1) % segments
+            f = self.bm.faces.new((r_last[s], r_last[s2], crown_cap))
+            f.material_index = mat_skin
+            f.smooth = True
+
+        # Sculpted upper & lower plum lips on the front mouth contour
+        self.add_ellipsoid((0.0, -0.106, 1.592), (0.022, 0.010, 0.0055), mat_lips, {"Head": 0.55, "Jaw": 0.45}, 10, 6)
+        self.add_ellipsoid((0.0, -0.104, 1.584), (0.018, 0.009, 0.0050), mat_lips, {"Head": 0.35, "Jaw": 0.65}, 10, 6)
 
     def add_hat_brim(self, center_z, inner_r, outer_r, thickness, mat_index, vg_center, vg_quadrants=None, segs=24, wave_z=0.028):
         """Builds a thick sculpted wavy witch-hat brim with optional directional brim bone weights."""
@@ -614,74 +1004,74 @@ def build_witch_meshes(arm_obj, mats):
         cy = math.sin(a1) * 0.135
         body.add_box((cx, cy, 1.51), (0.065, 0.022, 0.13), (18, 0, c_ang_deg + 90), 1, "Chest", top_taper=1.25)
 
-    # Neck & Eerie Pale Witch Head
-    body.add_tapered((0.0, 0.005, 1.45), (0.0, 0.0, 1.58), 0.056, 0.048, 4, "Neck", 12)
-    body.add_ellipsoid((0.0, -0.01, 1.66), (0.106, 0.118, 0.126), 4, "Head", 18, 14)
-    # Sharp cheekbones & pointed witch chin (Jaw)
-    body.add_ellipsoid((0.0, -0.075, 1.565), (0.062, 0.075, 0.048), 4, "Jaw", 12, 8, (15, 0, 0))
-    body.add_tapered((0.0, -0.10, 1.555), (0.0, -0.138, 1.528), 0.032, 0.012, 4, "Jaw", 8)
-    # Prominent crooked hooked witch nose (-Y front!)
-    body.add_curved_nose = body.add_swept_tube(
-        [(0.0, -0.112, 1.665), (0.0, -0.155, 1.635), (0.0, -0.162, 1.612)],
-        [0.022, 0.016, 0.006],
+    # Neck & Sculpted Eerie Pale Witch Head
+    body.add_tapered((0.0, 0.006, 1.45), (0.0, -0.002, 1.58), 0.052, 0.044, 4, "Neck", 12)
+    body.add_sculpted_witch_head(mat_skin=4, mat_lips=1, segments=24)
+    # Sleek hooked witch nose (-Y front!) sitting cleanly on bridge
+    body.add_swept_tube(
+        [(0.0, -0.104, 1.662), (0.0, -0.136, 1.638), (0.0, -0.142, 1.620)],
+        [0.013, 0.010, 0.0045],
         4, "Head", segments=8
     )
-    # Dark plum witch lips
-    body.add_ellipsoid((0.0, -0.118, 1.580), (0.028, 0.014, 0.009), 1, "Jaw", 8, 6)
 
     # Subtle pointed witch ears beneath side hair
     for sx in (-1.0, 1.0):
         body.add_tapered(
-            (sx * 0.098, -0.005, 1.652),
-            (sx * 0.124, 0.015, 1.678),
-            0.016, 0.004, 4, "Head", segments=7
+            (sx * 0.092, -0.004, 1.652),
+            (sx * 0.118, 0.014, 1.676),
+            0.014, 0.003, 4, "Head", segments=7
         )
 
-    # Nape & lower-back hair base (fits cleanly under the hat while preventing bare skull gaps)
-    body.add_ellipsoid((0.0, 0.036, 1.635), (0.098, 0.088, 0.082), 5, "Head", 14, 10)
+    # Nape & under-hat temple hair base (fits cleanly below the hat brim at z=1.735 while filling cheek/neck shadow!)
+    body.add_ellipsoid((0.0, 0.030, 1.628), (0.104, 0.096, 0.082), 5, "Head", 16, 10)
+    for sx in (-1.0, 1.0):
+        body.add_ellipsoid((sx * 0.084, -0.014, 1.656), (0.030, 0.046, 0.056), 5, "Head", 10, 8)
 
-    # Flowing Silver-Ash Side & Back Hair Locks (visible both under hat AND when hat is thrown!)
+    # Flowing Silver-Ash Side & Back Hair Ribbons (flat stylized sheets, visible both under hat AND without hat!)
     for side, sx in (("R", -1.0), ("L", 1.0)):
-        # Primary face-framing lock curving softly behind cheekbones
-        body.add_swept_tube(
+        # Primary face-framing ribbon curving softly behind cheekbones
+        body.add_hair_ribbon(
             [
-                (sx * 0.094, -0.030, 1.695),
-                (sx * 0.114, -0.048, 1.600),
-                (sx * 0.118, -0.056, 1.485),
-                (sx * 0.108, -0.048, 1.365),
-                (sx * 0.095, -0.035, 1.265),
+                (sx * 0.096, -0.034, 1.695),
+                (sx * 0.114, -0.052, 1.602),
+                (sx * 0.118, -0.058, 1.488),
+                (sx * 0.106, -0.048, 1.368),
+                (sx * 0.090, -0.032, 1.258),
             ],
-            [0.030, 0.028, 0.023, 0.015, 0.005],
-            5, ["Head", f"Hair_{side}", f"Hair_{side}", f"Hair_{side}", f"Hair_{side}"], segments=8
+            [0.030, 0.032, 0.026, 0.018, 0.006],
+            [0.012, 0.013, 0.011, 0.008, 0.003],
+            5, ["Head", f"Hair_{side}", f"Hair_{side}", f"Hair_{side}", f"Hair_{side}"], segments=10
         )
-        # Secondary layered lock framing the neck/collarbone
-        body.add_swept_tube(
+        # Secondary layered ribbon framing the ear/collarbone
+        body.add_hair_ribbon(
             [
-                (sx * 0.086, 0.020, 1.675),
-                (sx * 0.118, 0.025, 1.560),
-                (sx * 0.124, 0.035, 1.425),
-                (sx * 0.112, 0.045, 1.290),
+                (sx * 0.092, 0.016, 1.678),
+                (sx * 0.120, 0.022, 1.562),
+                (sx * 0.124, 0.034, 1.425),
+                (sx * 0.108, 0.046, 1.285),
             ],
-            [0.034, 0.030, 0.021, 0.007],
-            5, ["Head", f"Hair_{side}", f"Hair_{side}", f"Hair_{side}"], segments=8
+            [0.036, 0.038, 0.028, 0.008],
+            [0.013, 0.014, 0.010, 0.003],
+            5, ["Head", f"Hair_{side}", f"Hair_{side}", f"Hair_{side}"], segments=10
         )
-    # Rich layered back hair cascade (5 overlapping tapered locks)
+    # Rich layered back hair cascade (5 overlapping wide tapered hair ribbons)
     for hx, z_end, y_push in (
-        (-0.082, 1.18, 0.185),
+        (-0.084, 1.18, 0.185),
         (-0.042, 1.10, 0.210),
         (0.000,  1.06, 0.220),
         (0.042,  1.10, 0.210),
-        (0.082,  1.18, 0.185),
+        (0.084,  1.18, 0.185),
     ):
-        body.add_swept_tube(
+        body.add_hair_ribbon(
             [
-                (hx, 0.072, 1.675),
-                (hx * 1.18, 0.125, 1.520),
-                (hx * 1.32, 0.165, 1.320),
-                (hx * 1.38, y_push, z_end),
+                (hx, 0.072, 1.672),
+                (hx * 1.18, 0.126, 1.520),
+                (hx * 1.32, 0.168, 1.320),
+                (hx * 1.36, y_push, z_end),
             ],
-            [0.042, 0.040, 0.029, 0.008],
-            5, ["Head", "Hair_Back_1", "Hair_Back_1", "Hair_Back_2"], segments=8
+            [0.046, 0.052, 0.040, 0.010],
+            [0.015, 0.016, 0.012, 0.004],
+            5, ["Head", "Hair_Back_1", "Hair_Back_1", "Hair_Back_2"], segments=10
         )
 
     # Arms, Flared Tattered Witch Sleeves & Bony Clawed Hands
@@ -758,8 +1148,8 @@ def build_witch_meshes(arm_obj, mats):
     # =========================================================================
     eyes = SkinnedMeshBuilder("Witch_Eyes_Intact", mats)
     for sx in (-1.0, 1.0):
-        eyes.add_ellipsoid((sx * 0.040, -0.108, 1.672), (0.018, 0.012, 0.012), 8, "Head", 10, 8, (0, sx * 12, sx * -10))
-        eyes.add_box((sx * 0.042, -0.112, 1.688), (0.042, 0.014, 0.008), (0, sx * 16, sx * -10), 0, "Head")
+        eyes.add_ellipsoid((sx * 0.036, -0.096, 1.666), (0.016, 0.010, 0.011), 8, "Head", 10, 8, (0, sx * -10, sx * -8))
+        eyes.add_box((sx * 0.038, -0.102, 1.682), (0.038, 0.012, 0.0065), (0, sx * -14, sx * -8), 0, "Head")
     eyes.finalize(arm_obj)
 
     # =========================================================================
@@ -816,68 +1206,75 @@ def build_witch_meshes(arm_obj, mats):
     # =========================================================================
     st2 = SkinnedMeshBuilder("Witch_Stage2_UnboundHairAndCracks", mats)
 
-    # Fitted full hair scalp wrap covering the pale crown completely (zero bald dome peeking through!)
-    st2.add_ellipsoid((0.0, 0.004, 1.698), (0.114, 0.125, 0.098), 5, "Head", 20, 14)
-    # Smooth center-parted left & right hair volume lobes for a sleek sculpted crown
-    for sx in (-1.0, 1.0):
-        st2.add_ellipsoid(
-            (sx * 0.038, 0.000, 1.722),
-            (0.078, 0.118, 0.068),
-            5, "Head", 16, 12, (6, sx * -12, 0)
-        )
-        # Sculpted swept curtain bangs arching smoothly from the center part & framing cheeks
-        st2.add_swept_tube(
+    # Seamless sculpted hair hood covering crown, center-part, widow's peak hairline, temples & nape
+    st2.add_sculpted_hair_hood((0.0, -0.008, 1.660), rx=0.122, ry=0.136, z_apex=1.808, mat_index=5, segments=32, rings_count=10)
+
+    # Sculpted parted curtain bangs & temple sweeps framing cheekbones cleanly (no sausage tubes!)
+    for side, sx in (("R", -1.0), ("L", 1.0)):
+        st2.add_hair_ribbon(
             [
-                (sx * 0.004, -0.098, 1.756),
-                (sx * 0.056, -0.112, 1.740),
-                (sx * 0.096, -0.088, 1.700),
-                (sx * 0.113, -0.056, 1.630),
-                (sx * 0.112, -0.042, 1.540),
+                (sx * 0.014, -0.124, 1.734),
+                (sx * 0.068, -0.116, 1.716),
+                (sx * 0.106, -0.084, 1.672),
+                (sx * 0.119, -0.054, 1.598),
+                (sx * 0.114, -0.040, 1.500),
             ],
-            [0.016, 0.025, 0.023, 0.016, 0.005],
-            5, ["Head", "Head", "Head", f"Hair_{'L' if sx > 0 else 'R'}", f"Hair_{'L' if sx > 0 else 'R'}"], segments=10
+            [0.024, 0.032, 0.034, 0.026, 0.007],
+            [0.010, 0.013, 0.013, 0.010, 0.003],
+            5, ["Head", "Head", "Head", f"Hair_{side}", f"Hair_{side}"], segments=10
         )
-        # Secondary sleek temple wisps swept back behind the ears
-        st2.add_swept_tube(
+        # Wind-swept outer temple crest sweeping cleanly back behind ears into the mane
+        st2.add_hair_ribbon(
             [
-                (sx * 0.052, -0.055, 1.746),
-                (sx * 0.110, -0.020, 1.710),
-                (sx * 0.132, 0.045, 1.635),
-                (sx * 0.134, 0.105, 1.525),
+                (sx * 0.062, -0.078, 1.736),
+                (sx * 0.116, -0.026, 1.698),
+                (sx * 0.138, 0.046, 1.620),
+                (sx * 0.138, 0.122, 1.490),
             ],
-            [0.018, 0.026, 0.021, 0.006],
-            5, ["Head", "Head", f"Hair_{'L' if sx > 0 else 'R'}", f"Hair_{'L' if sx > 0 else 'R'}"], segments=10
+            [0.028, 0.038, 0.034, 0.009],
+            [0.012, 0.014, 0.012, 0.004],
+            5, ["Head", "Head", f"Hair_{side}", f"Hair_{side}"], segments=10
         )
 
-    # Flowing windswept back locks emerging smoothly from under the crown (no lumpy top ridge!)
-    back_crown_strands = [
-        (0.000,  0.045, 1.750,  0.000, 0.145, 1.720,  0.000, 0.228, 1.580,  0.000, 0.258, 1.390, 0.038),
-        (-0.044, 0.040, 1.746, -0.072, 0.135, 1.712, -0.098, 0.215, 1.568, -0.112, 0.242, 1.380, 0.034),
-        (0.044,  0.040, 1.746,  0.072, 0.135, 1.712,  0.098, 0.215, 1.568,  0.112, 0.242, 1.380, 0.034),
-        (-0.080, 0.022, 1.734, -0.120, 0.105, 1.692, -0.148, 0.175, 1.550, -0.158, 0.205, 1.370, 0.030),
-        (0.080,  0.022, 1.734,  0.120, 0.105, 1.692,  0.148, 0.175, 1.550,  0.158, 0.205, 1.370, 0.030),
-        (-0.026, 0.068, 1.715, -0.056, 0.165, 1.640, -0.078, 0.238, 1.470, -0.090, 0.272, 1.275, 0.035),
-        (0.026,  0.068, 1.715,  0.056, 0.165, 1.640,  0.078, 0.238, 1.470,  0.090, 0.272, 1.275, 0.035),
+    # Overlapping wide layered back mane ribbons flowing smoothly from lower crown down shoulders
+    back_crown_ribbons = [
+        (0.000,  0.075, 1.730,  0.000, 0.155, 1.670,  0.000, 0.228, 1.530,  0.000, 0.258, 1.350, 0.058),
+        (-0.046, 0.066, 1.724, -0.078, 0.142, 1.662, -0.104, 0.214, 1.520, -0.118, 0.242, 1.345, 0.052),
+        (0.046,  0.066, 1.724,  0.078, 0.142, 1.662,  0.104, 0.214, 1.520,  0.118, 0.242, 1.345, 0.052),
+        (-0.088, 0.036, 1.708, -0.126, 0.108, 1.644, -0.152, 0.175, 1.505, -0.160, 0.205, 1.340, 0.044),
+        (0.088,  0.036, 1.708,  0.126, 0.108, 1.644,  0.152, 0.175, 1.505,  0.160, 0.205, 1.340, 0.044),
+        (-0.026, 0.088, 1.688, -0.056, 0.172, 1.595, -0.078, 0.238, 1.430, -0.088, 0.268, 1.245, 0.048),
+        (0.026,  0.088, 1.688,  0.056, 0.172, 1.595,  0.078, 0.238, 1.430,  0.088, 0.268, 1.245, 0.048),
     ]
-    for x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, r_mid in back_crown_strands:
-        st2.add_swept_tube(
+    for x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, w_mid in back_crown_ribbons:
+        st2.add_hair_ribbon(
             [(x0, y0, z0), (x1, y1, z1), (x2, y2, z2), (x3, y3, z3)],
-            [r_mid * 0.55, r_mid, r_mid * 0.68, 0.006],
-            5, ["Head", "Head", "Hair_Back_1", "Hair_Back_2"], segments=8
+            [w_mid * 0.65, w_mid, w_mid * 0.78, 0.008],
+            [0.013, 0.016, 0.012, 0.004],
+            5, ["Head", "Head", "Hair_Back_1", "Hair_Back_2"], segments=10
         )
 
-    # Fitted Dark-Fantasy Witch Hair Circlet (aged bronze & coven soul gem cleanly resting on the hairline)
+    # Fitted Dark-Fantasy Witch Hair Circlet hugging the hood contour cleanly (zero floating gap!)
     circlet_pts = []
-    for c_i in range(15):
-        ang = math.radians(-145 + (c_i / 14.0) * 290.0) - math.pi * 0.5
-        cx = math.cos(ang) * 0.116
-        cy = math.sin(ang) * 0.125 - 0.003
-        cz = 1.732 + (0.012 if abs(cx) < 0.03 else -0.004)
+    circlet_t = 0.72
+    circlet_lat = math.sin(circlet_t * math.pi * 0.54)
+    for c_i in range(19):
+        ang = math.radians(-108 + (c_i / 18.0) * 216.0) - math.pi * 0.5
+        ca = math.cos(ang)
+        sa = math.sin(ang)
+        df = math.atan2(ca, -sa)
+        frontness = max(0.0, -sa)
+        backness = max(0.0, sa)
+        widows_peak = 0.015 * math.exp(-((df / 0.22) ** 2))
+        z_rim = 1.724 - 0.068 * (math.sin(df) ** 2) - 0.165 * (backness ** 1.35) - widows_peak
+        cz = 1.808 - (1.808 - z_rim) * ((1.0 - math.cos(circlet_t * math.pi * 0.5)) ** (1.0 + 0.18 * backness)) + 0.004
+        cx = ca * (0.122 * circlet_lat + 0.0045)
+        cy = -0.008 + sa * (0.136 * circlet_lat + 0.0045)
         circlet_pts.append((cx, cy, cz))
-    st2.add_swept_tube(circlet_pts, [0.0075] * len(circlet_pts), 3, "Head", segments=6, cap_start=True, cap_end=True)
-    # Sharp bronze crest + small glowing emerald soul-link stone on her brow
-    st2.add_box((0.0, -0.126, 1.744), (0.030, 0.012, 0.036), (-12, 0, 0), 3, "Head", top_taper=0.35)
-    st2.add_ellipsoid((0.0, -0.131, 1.742), (0.010, 0.007, 0.014), 8, "Head", 8, 6)
+    st2.add_swept_tube(circlet_pts, [0.0048] * len(circlet_pts), 3, "Head", segments=6, cap_start=True, cap_end=True)
+    # Sharp bronze crest + small glowing emerald soul-link stone cleanly seated at center part
+    st2.add_box((0.0, -0.131, 1.748), (0.024, 0.009, 0.028), (-16, 0, 0), 3, "Head", top_taper=0.32)
+    st2.add_ellipsoid((0.0, -0.135, 1.746), (0.008, 0.0055, 0.011), 8, "Head", 8, 6)
 
     # Glowing green & violet hex-fissures cracking open across her chest & casting arms!
     fissures = [
@@ -896,11 +1293,11 @@ def build_witch_meshes(arm_obj, mats):
     # =========================================================================
     st3 = SkinnedMeshBuilder("Witch_Stage3_HexBurnedFrenzy", mats)
     for sx in (-1.0, 1.0):
-        # Hollow scorched sockets replacing Witch_Eyes_Intact + weeping emerald/blood tears!
-        st3.add_ellipsoid((sx * 0.040, -0.106, 1.672), (0.024, 0.018, 0.018), 11, "Head", 10, 8)
-        st3.add_tapered((sx * 0.040, -0.114, 1.662), (sx * 0.046, -0.118, 1.585), 0.010, 0.004, 8 if sx < 0 else 10, "Head", 6)
-    # Crossing diagonal battle scar across face & nose bridge
-    st3.add_box((0.0, -0.122, 1.655), (0.13, 0.018, 0.014), (0, 26, 0), 10, "Head")
+        # Contoured hollow scorched sockets + slim glowing hex tears hugging the eye sockets cleanly
+        st3.add_ellipsoid((sx * 0.036, -0.095, 1.666), (0.016, 0.009, 0.011), 11, "Head", 10, 8, (0, sx * 12, sx * -10))
+        st3.add_tapered((sx * 0.036, -0.100, 1.656), (sx * 0.042, -0.103, 1.602), 0.005, 0.0018, 8 if sx < 0 else 10, "Head", 6)
+    # Sleek thin battle scar across cheek/bridge hugging the sculpted face contour
+    st3.add_box((0.022, -0.102, 1.640), (0.070, 0.008, 0.006), (0, 26, -12), 10, "Head")
     # Erupting Cursed Emerald Crystal Thorns from her upper back!
     thorn_specs = [
         ((-0.09, 0.11, 1.40), (-0.24, 0.28, 1.66)),

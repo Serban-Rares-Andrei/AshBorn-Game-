@@ -319,8 +319,9 @@ namespace SoloLeveling.Player
                 HunterStats.Instance.OnStatsChanged += SyncWeaponVisual;
                 HunterStats.Instance.OnPlayerRespawned += TeleportToRespawn;
                 HunterStats.Instance.OnHeroClassSelected += ApplyHeroClassVisual;
-                SyncWeaponVisual();
             }
+            EnsureInventoryEquipHook();
+            SyncWeaponVisual();
         }
 
         private void OnDestroy()
@@ -331,6 +332,11 @@ namespace SoloLeveling.Player
                 HunterStats.Instance.OnStatsChanged -= SyncWeaponVisual;
                 HunterStats.Instance.OnPlayerRespawned -= TeleportToRespawn;
                 HunterStats.Instance.OnHeroClassSelected -= ApplyHeroClassVisual;
+            }
+            if (_hookedInventoryEquip && SoloLeveling.Inventory.InventoryManager.Instance != null)
+            {
+                SoloLeveling.Inventory.InventoryManager.Instance.OnItemEquipped -= HandleInventoryItemEquipped;
+                _hookedInventoryEquip = false;
             }
         }
 
@@ -409,12 +415,174 @@ namespace SoloLeveling.Player
             _cc.enabled = true;
         }
 
+        private GameObject _boarEquippedAxeHolder;
+        private GameObject _boarEquippedBowHolder;
+        private GameObject _boarEquippedNinjaShurikenHolder;
+        private Transform _archerHandLBone;
+        private Renderer _archerDefaultBowRenderer;
+        private Transform _ninjaHeldShurikenBone;
+        private Renderer _ninjaDefaultHeldShurikenRenderer;
+        private bool _ninjaBodyVisible = true;
+        private bool _hookedInventoryEquip;
+        private static GameObject _cachedBoarShurikenRes;
+
+        private void EnsureInventoryEquipHook()
+        {
+            if (_hookedInventoryEquip || SoloLeveling.Inventory.InventoryManager.Instance == null) return;
+            SoloLeveling.Inventory.InventoryManager.Instance.OnItemEquipped += HandleInventoryItemEquipped;
+            _hookedInventoryEquip = true;
+        }
+
+        private void HandleInventoryItemEquipped(SoloLeveling.Inventory.ItemInstance item, SoloLeveling.Inventory.EquipmentSlot slot)
+        {
+            SyncWeaponVisual();
+        }
+
+        private static string GetEquippedMainHandId()
+        {
+            if (SoloLeveling.Inventory.InventoryManager.Instance == null) return null;
+            var mainHand = SoloLeveling.Inventory.InventoryManager.Instance.GetEquipped(SoloLeveling.Inventory.EquipmentSlot.MainHand);
+            return mainHand != null ? mainHand.definitionId : null;
+        }
+
         private void SyncWeaponVisual()
         {
+            EnsureInventoryEquipHook();
+
+            string mainHandId = GetEquippedMainHandId();
+            bool useBoarAxe = mainHandId == "wpn_stormtusk_waraxe";
+            bool useBoarBow = mainHandId == "wpn_stormtusk_bow";
+            bool useBoarShuriken = mainHandId == "wpn_stormtusk_shuriken";
+
+            // 1. KNIGHT (Player_Knight): Gorgoroth Stormtusk Axe aligned cleanly in RightHand + LeftHandAxeGrip
             if (rigAnimator != null && HunterStats.Instance != null)
             {
                 rigAnimator.SetWeaponVisual(HunterStats.Instance.activeWeapon);
+
+                if (rigAnimator.daggerVisual != null)
+                {
+                    if (useBoarAxe && _boarEquippedAxeHolder == null)
+                    {
+                        GameObject axeRes = Resources.Load<GameObject>("EquippedMeshes/Weapon_BoarTuskAxe_Equipped");
+                        if (axeRes != null)
+                        {
+                            _boarEquippedAxeHolder = new GameObject("BoarEquippedAxeHolder");
+                            _boarEquippedAxeHolder.transform.SetParent(rigAnimator.daggerVisual.transform, false);
+                            _boarEquippedAxeHolder.transform.localPosition = Vector3.zero;
+                            _boarEquippedAxeHolder.transform.localRotation = Quaternion.identity;
+                            _boarEquippedAxeHolder.transform.localScale = Vector3.one;
+
+                            GameObject axeInst = Instantiate(axeRes, _boarEquippedAxeHolder.transform, false);
+                            axeInst.name = "GorgorothStormtuskAxe_Model";
+                            SoloLeveling.Inventory.WorldLootDrop.ApplyBoarTrophyUrpMaterials(axeInst);
+                        }
+                    }
+
+                    if (_boarEquippedAxeHolder != null)
+                        _boarEquippedAxeHolder.SetActive(useBoarAxe);
+
+                    for (int i = 0; i < rigAnimator.daggerVisual.transform.childCount; i++)
+                    {
+                        Transform ch = rigAnimator.daggerVisual.transform.GetChild(i);
+                        if (ch == null) continue;
+                        if (_boarEquippedAxeHolder != null && ch == _boarEquippedAxeHolder.transform) continue;
+                        if (ch.name == "LeftHandAxeGrip" || ch.name == "BladeSwingTrail") continue;
+                        ch.gameObject.SetActive(!useBoarAxe);
+                    }
+
+                    if (rigAnimator.weaponSwingTrail != null && rigAnimator.weaponSwingTrail.sharedMaterial != null)
+                    {
+                        rigAnimator.weaponSwingTrail.sharedMaterial.color = useBoarAxe
+                            ? new Color(1.0f, 0.56f, 0.16f, 0.72f)
+                            : new Color(0.94f, 0.97f, 1.0f, 0.60f);
+                    }
+                }
             }
+
+            // 2. ARCHER (Medieval_Archer): Gorgoroth Tusklimb Greatbow mounted onto Hand_L bone
+            if (_archerInstance != null)
+            {
+                if (_archerDefaultBowRenderer != null)
+                    _archerDefaultBowRenderer.enabled = !useBoarBow;
+
+                if (useBoarBow && _boarEquippedBowHolder == null && _archerHandLBone != null)
+                {
+                    GameObject bowRes = Resources.Load<GameObject>("EquippedMeshes/Weapon_BoarTuskBow_Equipped");
+                    if (bowRes != null)
+                    {
+                        _boarEquippedBowHolder = new GameObject("BoarEquippedBowHolder");
+                        _boarEquippedBowHolder.transform.SetParent(_archerHandLBone, false);
+                        _boarEquippedBowHolder.transform.localPosition = Vector3.zero;
+                        _boarEquippedBowHolder.transform.localRotation = Quaternion.identity;
+                        _boarEquippedBowHolder.transform.localScale = Vector3.one;
+
+                        GameObject bowInst = Instantiate(bowRes, _boarEquippedBowHolder.transform, false);
+                        bowInst.name = "GorgorothTusklimbBow_Model";
+                        SoloLeveling.Inventory.WorldLootDrop.ApplyBoarTrophyUrpMaterials(bowInst);
+                    }
+                }
+
+                if (_boarEquippedBowHolder != null)
+                    _boarEquippedBowHolder.SetActive(useBoarBow);
+            }
+
+            // 3. NINJA (Shadow_Ninja): Gorgoroth Quad-Tusk Star mounted onto Held_Shuriken bone
+            if (_ninjaInstance != null)
+            {
+                if (_ninjaDefaultHeldShurikenRenderer != null)
+                    _ninjaDefaultHeldShurikenRenderer.enabled = _ninjaBodyVisible && !useBoarShuriken;
+
+                if (useBoarShuriken && _boarEquippedNinjaShurikenHolder == null && _ninjaHeldShurikenBone != null)
+                {
+                    GameObject starRes = Resources.Load<GameObject>("EquippedMeshes/Weapon_BoarTuskShuriken_Equipped");
+                    if (starRes != null)
+                    {
+                        _boarEquippedNinjaShurikenHolder = new GameObject("BoarEquippedShurikenHolder");
+                        _boarEquippedNinjaShurikenHolder.transform.SetParent(_ninjaHeldShurikenBone, false);
+                        _boarEquippedNinjaShurikenHolder.transform.localPosition = Vector3.zero;
+                        _boarEquippedNinjaShurikenHolder.transform.localRotation = Quaternion.identity;
+                        _boarEquippedNinjaShurikenHolder.transform.localScale = Vector3.one;
+
+                        GameObject starInst = Instantiate(starRes, _boarEquippedNinjaShurikenHolder.transform, false);
+                        starInst.name = "GorgorothQuadTuskStar_Model";
+                        SoloLeveling.Inventory.WorldLootDrop.ApplyBoarTrophyUrpMaterials(starInst);
+                    }
+                }
+
+                if (_boarEquippedNinjaShurikenHolder != null)
+                    _boarEquippedNinjaShurikenHolder.SetActive(_ninjaBodyVisible && useBoarShuriken);
+            }
+        }
+
+        private GameObject SpawnActiveNinjaShurikenInstance(Vector3 spawnPos, string fallbackName, float fallbackRadius)
+        {
+            if (GetEquippedMainHandId() == "wpn_stormtusk_shuriken")
+            {
+                if (_cachedBoarShurikenRes == null)
+                    _cachedBoarShurikenRes = Resources.Load<GameObject>("LootMeshes/Weapon_BoarTuskShuriken_Drop");
+                if (_cachedBoarShurikenRes != null)
+                {
+                    var holder = new GameObject("BoarTuskShurikenProj");
+                    holder.transform.position = spawnPos;
+                    GameObject inst = Instantiate(_cachedBoarShurikenRes, holder.transform, false);
+                    inst.transform.localPosition = Vector3.zero;
+                    inst.transform.localScale = Vector3.one * 0.92f;
+                    SoloLeveling.Inventory.WorldLootDrop.ApplyBoarTrophyUrpMaterials(inst);
+                    return holder;
+                }
+            }
+
+            if (ninjaShurikenPrefab != null)
+            {
+                GameObject s = Instantiate(ninjaShurikenPrefab, spawnPos, Quaternion.identity);
+                s.name = fallbackName;
+                return s;
+            }
+
+            var fb = new GameObject(fallbackName);
+            fb.transform.position = spawnPos;
+            ModelBuilder.BuildShurikenStar(fb.transform, Vector3.zero, fallbackRadius, weaponMetalMat, weaponGlowMat);
+            return fb;
         }
 
         public bool TryHandleGuardOrParry(ref float incomingDamage)
@@ -1386,18 +1554,7 @@ namespace SoloLeveling.Player
                 }
                 else
                 {
-                    GameObject starHolder;
-                    if (ninjaShurikenPrefab != null)
-                    {
-                        starHolder = Instantiate(ninjaShurikenPrefab, spawnPos, Quaternion.identity);
-                        starHolder.name = "NinjaShurikenProj";
-                    }
-                    else
-                    {
-                        starHolder = new GameObject("SteelShurikenProj");
-                        starHolder.transform.position = spawnPos;
-                        ModelBuilder.BuildShurikenStar(starHolder.transform, Vector3.zero, 0.42f, weaponMetalMat, weaponGlowMat);
-                    }
+                    GameObject starHolder = SpawnActiveNinjaShurikenInstance(spawnPos, "NinjaShurikenProj", 0.42f);
                     Color trailCol = darkTrail ? new Color(0.68f, 0.20f, 0.95f, 0.88f) : new Color(0.95f, 0.28f, 0.22f, 0.72f);
                     CombatVFX.AttachTrail(starHolder, trailCol, 0.08f, 0.14f);
                     var proj = starHolder.AddComponent<Projectile>();
@@ -2256,14 +2413,7 @@ namespace SoloLeveling.Player
                     float ang = Mathf.Lerp(-28f, 28f, count > 1 ? (float)i / (count - 1) : 0.5f);
                     dir = Quaternion.AngleAxis(ang, Vector3.up) * transform.forward;
                 }
-                GameObject starHolder = ninjaShurikenPrefab != null
-                    ? Instantiate(ninjaShurikenPrefab, spawnPos, Quaternion.identity)
-                    : new GameObject("RazorNovaShuriken");
-                if (ninjaShurikenPrefab == null)
-                {
-                    starHolder.transform.position = spawnPos;
-                    ModelBuilder.BuildShurikenStar(starHolder.transform, Vector3.zero, 0.40f, weaponMetalMat, weaponGlowMat);
-                }
+                GameObject starHolder = SpawnActiveNinjaShurikenInstance(spawnPos, "RazorNovaShuriken", 0.40f);
                 CombatVFX.AttachTrail(starHolder, new Color(0.95f, 0.25f, 0.35f, 0.85f), 0.08f, 0.16f);
                 var proj = starHolder.AddComponent<Projectile>();
                 proj.Launch(dir, dmg, false, WeaponType.Shuriken, 36f, true);
@@ -2410,7 +2560,18 @@ namespace SoloLeveling.Player
         private void CacheNinjaRenderers()
         {
             _ninjaBodyRenderers.Clear();
+            _ninjaDefaultHeldShurikenRenderer = null;
+            _ninjaHeldShurikenBone = null;
             if (_ninjaInstance == null) return;
+
+            Transform fallbackHandR = null;
+            foreach (Transform t in _ninjaInstance.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Held_Shuriken") _ninjaHeldShurikenBone = t;
+                else if (t.name == "Hand_R") fallbackHandR = t;
+            }
+            if (_ninjaHeldShurikenBone == null) _ninjaHeldShurikenBone = fallbackHandR;
+
             foreach (Renderer r in _ninjaInstance.GetComponentsInChildren<Renderer>(true))
             {
                 // Disable built-in opaque/red-glow FBX smoke meshes so only our full-gray transparent VFX renders
@@ -2419,17 +2580,29 @@ namespace SoloLeveling.Player
                     r.enabled = false;
                     continue;
                 }
+                if (r.name == "Ninja_Held_Shuriken")
+                {
+                    _ninjaDefaultHeldShurikenRenderer = r;
+                    continue;
+                }
                 _ninjaBodyRenderers.Add(r);
             }
         }
 
         private void SetNinjaBodyVisible(bool visible)
         {
+            _ninjaBodyVisible = visible;
             for (int i = 0; i < _ninjaBodyRenderers.Count; i++)
             {
                 if (_ninjaBodyRenderers[i] != null)
                     _ninjaBodyRenderers[i].enabled = visible;
             }
+
+            bool useBoarShuriken = GetEquippedMainHandId() == "wpn_stormtusk_shuriken";
+            if (_ninjaDefaultHeldShurikenRenderer != null)
+                _ninjaDefaultHeldShurikenRenderer.enabled = visible && !useBoarShuriken;
+            if (_boarEquippedNinjaShurikenHolder != null)
+                _boarEquippedNinjaShurikenHolder.SetActive(visible && useBoarShuriken);
         }
 
         private void CacheArcherBones()
@@ -2437,6 +2610,8 @@ namespace SoloLeveling.Player
             _archerHips = null;
             _archerThighL = _archerShinL = _archerFootL = null;
             _archerThighR = _archerShinR = _archerFootR = null;
+            _archerHandLBone = null;
+            _archerDefaultBowRenderer = null;
             if (_archerInstance == null) return;
 
             foreach (Transform t in _archerInstance.GetComponentsInChildren<Transform>(true))
@@ -2444,12 +2619,22 @@ namespace SoloLeveling.Player
                 switch (t.name)
                 {
                     case "Hips": _archerHips = t; break;
+                    case "Hand_L": _archerHandLBone = t; break;
                     case "Thigh_L": _archerThighL = t; break;
                     case "Shin_L": _archerShinL = t; break;
                     case "Foot_L": _archerFootL = t; break;
                     case "Thigh_R": _archerThighR = t; break;
                     case "Shin_R": _archerShinR = t; break;
                     case "Foot_R": _archerFootR = t; break;
+                }
+            }
+
+            foreach (Renderer r in _archerInstance.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name == "Archer_Bow")
+                {
+                    _archerDefaultBowRenderer = r;
+                    break;
                 }
             }
         }

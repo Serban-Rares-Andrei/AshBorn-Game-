@@ -78,6 +78,9 @@ namespace SoloLeveling.Inventory
         Longbow = 4,
         Shuriken = 5,
         TwinBlades = 6,
+        BoarTuskAxe = 7,
+        BoarTuskBow = 8,
+        BoarTuskShuriken = 9,
 
         // Off-Hands
         Buckler = 10,
@@ -97,6 +100,7 @@ namespace SoloLeveling.Inventory
         Bracers = 28,
         Greaves = 29,
         Boots = 30,
+        BoarFurArmor = 31,
 
         // Accessories
         IronRing = 40,

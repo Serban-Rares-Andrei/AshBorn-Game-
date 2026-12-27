@@ -464,6 +464,7 @@ namespace SoloLeveling.Editor
 
             BoarBossEnemy ai = instance.GetComponent<BoarBossEnemy>();
             if (ai == null) ai = instance.AddComponent<BoarBossEnemy>();
+            ai.wildRabbitPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WildRabbitSetupEditor.RabbitPrefabPath);
 
             // Start with Stage 1..3 wound meshes hidden cleanly in prefab preview
             SetChildActive(instance.transform, "Boar_Boss_Stage1_ArmorBroken", false);

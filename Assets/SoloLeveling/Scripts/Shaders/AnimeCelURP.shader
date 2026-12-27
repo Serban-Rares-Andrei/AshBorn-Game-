@@ -88,11 +88,12 @@ Shader "SoloLeveling/AnimeCelURP"
                 half3 albedo = texCol.rgb * _BaseColor.rgb;
 
                 float3 N = normalize(IN.normalWS);
-                float3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
+                float3 rawV = GetWorldSpaceViewDir(IN.positionWS);
+                float3 V = dot(rawV, rawV) > 1e-5 ? normalize(rawV) : float3(0, 0, 1);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
-                float3 L = normalize(mainLight.direction);
+                float3 L = dot(mainLight.direction, mainLight.direction) > 1e-5 ? normalize(mainLight.direction) : float3(0, 1, 0);
 
                 float NdotL = dot(N, L);
                 float shadowed = NdotL * (0.25 + 0.75 * mainLight.shadowAttenuation);
@@ -101,7 +102,8 @@ Shader "SoloLeveling/AnimeCelURP"
                 half3 litColor = lerp(_ShadowColor.rgb * albedo, albedo, cel) * mainLight.color;
 
                 // Stylized crisp anime specular band
-                float3 H = normalize(L + V);
+                float3 rawH = L + V;
+                float3 H = dot(rawH, rawH) > 1e-5 ? normalize(rawH) : N;
                 float spec = smoothstep(0.92, 0.96, saturate(dot(N, H))) * cel * _SpecStrength;
                 half3 specCol = mainLight.color * spec;
 
@@ -117,7 +119,7 @@ Shader "SoloLeveling/AnimeCelURP"
                 }
                 #endif
 
-                float rim = pow(1.0 - saturate(dot(N, V)), _RimPower) * saturate(0.35 + 0.65 * cel);
+                float rim = pow(max(1.0 - saturate(dot(N, V)), 1e-4), _RimPower) * saturate(0.35 + 0.65 * cel);
                 half3 rimCol = _RimColor.rgb * rim * 0.38;
 
                 half3 ambient = SampleSH(N) * albedo * 0.42;

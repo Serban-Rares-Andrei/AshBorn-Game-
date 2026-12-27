@@ -47,6 +47,12 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
     public float hoverTime = 0.28f;
     public float orbSpeed = 11f;
     public Color xpOrbColor = new Color(0.15f, 0.72f, 1f, 1f);
+    [HideInInspector] public bool deferDeathDissolveForCutscene;
+    public int PendingCutsceneXp { get; private set; }
+    private long _pendingCutsceneEssence;
+    private int _pendingCutsceneResolvedLvl;
+    private bool _cutsceneRenderersHidden;
+    private bool _cutsceneXpAwarded;
 
     public event Action<int> OnXPCollected;
     public event Action<BoarHealthAndXP> OnBoarDied;
@@ -203,7 +209,17 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
             animator.SetBool("IsCharging", false);
             animator.ResetTrigger("ChargeAttack");
             animator.ResetTrigger("TakeHit");
-            animator.SetTrigger("Death");
+            if (deferDeathDissolveForCutscene)
+            {
+                // Keep the Boss upright on his feet (never play the falling-on-side Death clip!)
+                animator.ResetTrigger("Death");
+                animator.SetTrigger("RoarEnrage");
+                animator.speed = 0.50f;
+            }
+            else
+            {
+                animator.SetTrigger("Death");
+            }
         }
 
         foreach (var col in GetComponentsInChildren<Collider>())
@@ -220,6 +236,7 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
         enemyLevel = resolvedLvl;
 
         int adjustedXp = totalXpReward;
+        long delayedEssence = 0L;
         if (HunterStats.Instance != null)
         {
             var stats = HunterStats.Instance;
@@ -230,11 +247,60 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
 
             if (essenceReward > 0 && xpMult > 0.01f)
             {
-                long scaledEssence = Math.Max(1L, (long)Mathf.Round(essenceReward * Mathf.Clamp01(xpMult)));
-                stats.AddEssence(scaledEssence);
+                delayedEssence = Math.Max(1L, (long)Mathf.Round(essenceReward * Mathf.Clamp01(xpMult)));
+                if (!deferDeathDissolveForCutscene)
+                    stats.AddEssence(delayedEssence);
             }
 
-            stats.NotifyEnemyKillHarvest(transform.position, resolvedLvl, rankCategory);
+            if (!deferDeathDissolveForCutscene)
+            {
+                stats.NotifyEnemyKillHarvest(transform.position, resolvedLvl, rankCategory);
+
+                if (rankCategory >= EnemyRankCategory.MiniBoss && !string.IsNullOrEmpty(bossUniqueKey))
+                {
+                    stats.MarkBossSlainInCurrentTier(bossUniqueKey);
+                    stats.AdvanceWorldTier(boarDisplayName);
+                }
+            }
+        }
+
+        if (deferDeathDissolveForCutscene)
+        {
+            PendingCutsceneXp = adjustedXp;
+            _pendingCutsceneEssence = delayedEssence;
+            _pendingCutsceneResolvedLvl = resolvedLvl;
+            OnBoarDied?.Invoke(this);
+            return;
+        }
+
+        OnBoarDied?.Invoke(this);
+
+        WorldLootDrop.SpawnMonsterLoot(monsterKind, resolvedLvl, rankCategory, transform.position + Vector3.up * 0.45f);
+
+        StartCoroutine(DissolveIntoBlueXP(adjustedXp));
+    }
+
+    public void HideRenderersForCutsceneBeamTransform()
+    {
+        if (_cutsceneRenderersHidden) return;
+        _cutsceneRenderersHidden = true;
+        foreach (var rend in GetComponentsInChildren<Renderer>(true))
+            rend.enabled = false;
+    }
+
+    public void AwardCutsceneRewardsAfterFinale(Vector3 xpBurstOrigin)
+    {
+        if (_cutsceneXpAwarded) return;
+        _cutsceneXpAwarded = true;
+        HideRenderersForCutsceneBeamTransform();
+
+        if (HunterStats.Instance != null)
+        {
+            var stats = HunterStats.Instance;
+            if (_pendingCutsceneEssence > 0)
+                stats.AddEssence(_pendingCutsceneEssence);
+
+            stats.NotifyEnemyKillHarvest(xpBurstOrigin, Mathf.Max(1, _pendingCutsceneResolvedLvl), rankCategory);
 
             if (rankCategory >= EnemyRankCategory.MiniBoss && !string.IsNullOrEmpty(bossUniqueKey))
             {
@@ -243,11 +309,28 @@ public class BoarHealthAndXP : MonoBehaviour, IDamageable
             }
         }
 
-        OnBoarDied?.Invoke(this);
+        int finalXpToAward = PendingCutsceneXp;
+        if (finalXpToAward <= 0)
+        {
+            FloatingTextManager.SpawnText(xpBurstOrigin + Vector3.up * 0.85f, "+0 XP (Trivial)", new Color(0.58f, 0.60f, 0.65f), 20);
+            Destroy(gameObject, 1.5f);
+            return;
+        }
 
-        WorldLootDrop.SpawnMonsterLoot(monsterKind, resolvedLvl, rankCategory, transform.position + Vector3.up * 0.45f);
+        FloatingTextManager.SpawnText(xpBurstOrigin + Vector3.up * 0.85f, $"+{finalXpToAward} XP", xpOrbColor, 28);
 
-        StartCoroutine(DissolveIntoBlueXP(adjustedXp));
+        int count = Mathf.Clamp(xpOrbCount, 1, finalXpToAward);
+        int xpPerOrb = finalXpToAward / count;
+        int remainder = finalXpToAward - (xpPerOrb * count);
+
+        for (int i = 0; i < count; i++)
+        {
+            int orbValue = xpPerOrb + (i < remainder ? 1 : 0);
+            if (orbValue > 0)
+                SpawnHomingXpOrb(xpBurstOrigin, orbValue, i * 0.028f);
+        }
+
+        Destroy(gameObject, 5.5f);
     }
 
     private IEnumerator DissolveIntoBlueXP(int finalXpToAward)

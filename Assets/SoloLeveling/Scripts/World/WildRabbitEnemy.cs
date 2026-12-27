@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using SoloLeveling.Audio;
 using SoloLeveling.Core;
 using SoloLeveling.Player;
@@ -37,7 +38,7 @@ namespace SoloLeveling.World
         public float nameplateHeight = 1.05f;
 
         [Header("Stealth & Ambush")]
-        public float ambushTriggerRange = 9.5f;
+        public float ambushTriggerRange = 7.0f;
         public float ambushTelegraphDelay = 0.08f;
         public float ambushJumpDuration = 0.38f;
         public float ambushArcHeight = 1.45f;
@@ -48,8 +49,8 @@ namespace SoloLeveling.World
 
         [Header("Post-Ambush Rapid Combat")]
         public float hopSpeed = 6.2f;
-        public float aggroRange = 18f;
-        public float leashRange = 28f;
+        public float aggroRange = 11.5f;
+        public float leashRange = 20f;
         public float meleeAttackRange = 1.85f;
         public float attackDamage = 3.0f;
         public float quickAttackCooldown = 0.72f;
@@ -63,10 +64,21 @@ namespace SoloLeveling.World
 
         private RabbitState _state = RabbitState.Hidden;
         private bool _hasAmbushed;
+        private bool _skipInitialStealth;
+        private bool _launchedFromBoss;
         private bool _spawnedInSafeZone;
         private float _attackCooldown;
         private bool _isExecutingAttack;
         private Coroutine _activeRoutine;
+        private Vector3 _swarmCombatOffset;
+
+        private static readonly List<WildRabbitEnemy> ActiveRabbits = new List<WildRabbitEnemy>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticRabbitList()
+        {
+            ActiveRabbits.Clear();
+        }
 
         // Stealth material swapping
         private Renderer[] _renderers;
@@ -96,10 +108,16 @@ namespace SoloLeveling.World
 
         private void Start()
         {
-            _spawnPos = transform.position;
             _cam = Camera.main;
             RefreshPlayerRef();
 
+            if (_skipInitialStealth)
+            {
+                _spawnedInSafeZone = WorldHeightField.IsInSpawnSafeZoneOrBridge(_spawnPos);
+                return;
+            }
+
+            _spawnPos = transform.position;
             if (snapToWorldHeightField) SnapToTerrain(out _);
             _spawnPos = transform.position;
             _spawnedInSafeZone = WorldHeightField.IsInSpawnSafeZoneOrBridge(_spawnPos);
@@ -119,8 +137,16 @@ namespace SoloLeveling.World
             if (p != null) _player = p.transform;
         }
 
+        private void OnEnable()
+        {
+            if (!ActiveRabbits.Contains(this))
+                ActiveRabbits.Add(this);
+        }
+
         private void OnDisable()
         {
+            ActiveRabbits.Remove(this);
+            ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
             if (_activeRoutine != null)
             {
                 StopCoroutine(_activeRoutine);
@@ -134,6 +160,7 @@ namespace SoloLeveling.World
 
         private void OnDestroy()
         {
+            ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
             if (_stealthMaterials == null) return;
             foreach (var arr in _stealthMaterials)
             {
@@ -276,6 +303,7 @@ namespace SoloLeveling.World
 
             if (_health.IsDead)
             {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
                 if (_isStealthVisualActive) ApplyStealthVisuals(false);
                 if (_hudRoot != null && _hudRoot.activeSelf) _hudRoot.SetActive(false);
                 return;
@@ -299,7 +327,7 @@ namespace SoloLeveling.World
             if (_attackCooldown > 0f) _attackCooldown -= Time.deltaTime;
 
             bool isProvoked = _health.IsProvoked(14f);
-            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 26f, 58f) : leashRange;
+            float effectiveLeash = isProvoked ? Mathf.Max(leashRange + 14f, 34f) : leashRange;
 
             bool playerInSafeZone = !_spawnedInSafeZone && WorldHeightField.IsInSpawnSafeZoneOrBridge(_player.position);
             float homeDist = Vector2.Distance(
@@ -308,16 +336,18 @@ namespace SoloLeveling.World
 
             if (_state == RabbitState.Combat && (playerInSafeZone || homeDist > effectiveLeash))
             {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
                 StartLeashReturn();
                 return;
             }
 
             if (_state == RabbitState.Returning)
             {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
                 float dToPlayer = Vector2.Distance(
                     new Vector2(transform.position.x, transform.position.z),
                     new Vector2(_player.position.x, _player.position.z));
-                if (!playerInSafeZone && (dToPlayer <= aggroRange || isProvoked) && homeDist <= effectiveLeash - 2.0f)
+                if (!playerInSafeZone && (isProvoked || (dToPlayer <= aggroRange && (_launchedFromBoss || ZoneEnemySpawner.CanPassiveAggroEngage(this)))) && homeDist <= effectiveLeash - 2.0f)
                 {
                     _state = RabbitState.Combat;
                     _hasAmbushed = true;
@@ -330,7 +360,10 @@ namespace SoloLeveling.World
             }
 
             if (_state == RabbitState.Ambushing || _isExecutingAttack)
+            {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, true);
                 return;
+            }
 
             float xzDist = Vector2.Distance(
                 new Vector2(transform.position.x, transform.position.z),
@@ -338,14 +371,17 @@ namespace SoloLeveling.World
 
             if (_state == RabbitState.Hidden)
             {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
                 if (!playerInSafeZone && isProvoked)
                 {
                     RevealFromStealth();
                     _hasAmbushed = true;
                     _state = RabbitState.Combat;
+                    ZoneEnemySpawner.SetEnemyCombatEngaged(this, true);
                 }
-                else if (!playerInSafeZone && xzDist <= ambushTriggerRange)
+                else if (!playerInSafeZone && xzDist <= ambushTriggerRange && (_launchedFromBoss || ZoneEnemySpawner.CanPassiveAggroEngage(this)))
                 {
+                    ZoneEnemySpawner.SetEnemyCombatEngaged(this, true);
                     _activeRoutine = StartCoroutine(PerformAmbushJumpRoutine());
                     return;
                 }
@@ -355,9 +391,19 @@ namespace SoloLeveling.World
                 }
             }
 
-            // Combat state: fast hop chase + rapid low-damage attacks
+            // Combat state: fast hop chase + rapid low-damage attacks with pack separation
             if (!playerInSafeZone && (xzDist <= aggroRange || isProvoked))
             {
+                ZoneEnemySpawner.SetEnemyCombatEngaged(this, true);
+                Vector3 desiredPoint = _player.position;
+                if (_swarmCombatOffset.sqrMagnitude > 0.01f && xzDist > 1.35f)
+                {
+                    desiredPoint += _swarmCombatOffset.normalized * Mathf.Min(1.35f, _swarmCombatOffset.magnitude * 0.55f);
+                }
+
+                Vector3 toTarget = desiredPoint - transform.position;
+                toTarget.y = 0f;
+
                 Vector3 toPlayer = _player.position - transform.position;
                 toPlayer.y = 0f;
                 if (toPlayer.sqrMagnitude > 0.001f)
@@ -368,25 +414,171 @@ namespace SoloLeveling.World
                         13f * Time.deltaTime);
                 }
 
+                Vector3 separation = ComputeRabbitSeparationXZ(minSeparation: 1.32f);
+                bool moved = false;
+
                 if (xzDist > meleeAttackRange)
                 {
-                    SetAnimState(isHiding: false, isWalking: true);
-                    transform.position += toPlayer.normalized * (hopSpeed * Time.deltaTime);
-                    if (snapToWorldHeightField) SnapToTerrain(out _);
+                    Vector3 moveDir = (toTarget.sqrMagnitude > 0.001f ? toTarget.normalized : transform.forward) + separation * 1.15f;
+                    moveDir.y = 0f;
+                    if (moveDir.sqrMagnitude > 0.001f)
+                    {
+                        SetAnimState(isHiding: false, isWalking: true);
+                        transform.position += moveDir.normalized * (hopSpeed * Time.deltaTime);
+                        moved = true;
+                    }
                 }
                 else
                 {
+                    if (separation.sqrMagnitude > 0.002f)
+                    {
+                        transform.position += separation * (hopSpeed * 0.65f * Time.deltaTime);
+                        moved = true;
+                    }
                     SetAnimState(isHiding: false, isWalking: false);
                     if (_attackCooldown <= 0f)
                     {
                         _activeRoutine = StartCoroutine(PerformQuickAttackRoutine());
                     }
                 }
+
+                if (moved)
+                {
+                    Vector3 clamped = WorldHeightField.ClampEnemyPosition(transform.position, _spawnPos, out _);
+                    transform.position = clamped;
+                    if (snapToWorldHeightField) SnapToTerrain(out _);
+                }
             }
             else if (_hasAmbushed)
             {
                 StartLeashReturn();
             }
+        }
+
+        public void LaunchFromBossMouth(
+            Vector3 mouthOrigin,
+            Transform targetPlayer,
+            int level,
+            string customTitle,
+            Vector3 landingOffsetXZ,
+            bool isAlphaLead,
+            Vector3 arenaCenterAnchor)
+        {
+            _skipInitialStealth = true;
+            _launchedFromBoss = true;
+            _hasAmbushed = true;
+            _player = targetPlayer;
+            _cam = Camera.main;
+            _swarmCombatOffset = landingOffsetXZ;
+
+            ConfigureLevel(level, customTitle);
+            if (isAlphaLead)
+            {
+                transform.localScale *= 1.18f;
+                if (_health != null)
+                    _health.rankLabel = $"[LV.{monsterLevel} · ALPHA SWARM]";
+                RefreshOverheadLabelText();
+            }
+
+            aggroRange = Mathf.Max(aggroRange, 44f);
+            leashRange = Mathf.Max(leashRange, 62f);
+            _spawnPos = arenaCenterAnchor;
+            _spawnedInSafeZone = WorldHeightField.IsInSpawnSafeZoneOrBridge(_spawnPos);
+
+            ApplyStealthVisuals(false);
+            if (_hudRoot != null) _hudRoot.SetActive(true);
+
+            transform.position = mouthOrigin;
+            if (_player != null)
+            {
+                Vector3 dir = _player.position - mouthOrigin;
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 0.01f)
+                    transform.rotation = Quaternion.LookRotation(dir.normalized);
+            }
+
+            if (_activeRoutine != null) StopCoroutine(_activeRoutine);
+            _activeRoutine = StartCoroutine(PerformBossMouthPounceRoutine(mouthOrigin, landingOffsetXZ, isAlphaLead));
+        }
+
+        private IEnumerator PerformBossMouthPounceRoutine(Vector3 mouthOrigin, Vector3 landingOffsetXZ, bool isAlphaLead)
+        {
+            _state = RabbitState.Ambushing;
+            _isExecutingAttack = true;
+            ZoneEnemySpawner.SetEnemyCombatEngaged(this, true);
+
+            Vector3 finalScale = transform.localScale;
+            transform.localScale = finalScale * 0.35f;
+
+            SetAnimState(isHiding: false, isWalking: false);
+            if (_animator != null)
+                _animator.SetTrigger(HashAmbushJump);
+
+            CombatVFX.SpawnHitSparks(mouthOrigin, isAlphaLead ? new Color(1f, 0.25f, 0.35f) : new Color(1f, 0.58f, 0.20f), isAlphaLead ? 10 : 6);
+            if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("swing", 0.07f);
+
+            float duration = isAlphaLead ? 0.56f : Random.Range(0.46f, 0.60f);
+            float apexBonus = isAlphaLead ? 2.55f : Random.Range(1.75f, 2.25f);
+            float elapsed = 0f;
+            bool hitResolved = false;
+
+            while (elapsed < duration)
+            {
+                if (_health == null || _health.IsDead)
+                {
+                    _isExecutingAttack = false;
+                    _activeRoutine = null;
+                    yield break;
+                }
+
+                elapsed += Time.deltaTime;
+                float u = Mathf.Clamp01(elapsed / duration);
+
+                float grow = Mathf.Clamp01(u / 0.28f);
+                transform.localScale = Vector3.Lerp(finalScale * 0.35f, finalScale, 1f - Mathf.Pow(1f - grow, 2f));
+
+                Vector3 liveTarget = _player != null
+                    ? (_player.position + landingOffsetXZ)
+                    : (mouthOrigin + transform.forward * 6.5f + landingOffsetXZ);
+                liveTarget = WorldHeightField.ClampEnemyPosition(liveTarget, _spawnPos, out _);
+                liveTarget.y = WorldHeightField.GetHeight(liveTarget.x, liveTarget.z);
+
+                Vector3 lookDir = liveTarget - mouthOrigin;
+                lookDir.y = 0f;
+                if (lookDir.sqrMagnitude > 0.01f)
+                    transform.rotation = Quaternion.LookRotation(lookDir.normalized);
+
+                Vector3 pos = Vector3.Lerp(mouthOrigin, liveTarget, u);
+                float baseLineY = Mathf.Lerp(mouthOrigin.y, liveTarget.y, u);
+                float arc = 4f * u * (1f - u) * apexBonus;
+                float groundY = WorldHeightField.GetHeight(pos.x, pos.z);
+                pos.y = Mathf.Max(groundY, baseLineY + arc);
+                transform.position = pos;
+
+                if (!hitResolved && u >= 0.84f && _player != null)
+                {
+                    hitResolved = true;
+                    ResolveAmbushImpact();
+                }
+
+                yield return null;
+            }
+
+            transform.localScale = finalScale;
+            if (!hitResolved && _player != null)
+                ResolveAmbushImpact();
+
+            Vector3 postSep = ComputeRabbitSeparationXZ(minSeparation: 1.35f);
+            if (postSep.sqrMagnitude > 0.001f)
+                transform.position = WorldHeightField.ClampEnemyPosition(transform.position + postSep * 0.55f, _spawnPos, out _);
+
+            if (snapToWorldHeightField) SnapToTerrain(out _);
+            CombatVFX.SpawnSandDustCloud(transform.position, isAlphaLead ? 0.85f : 0.60f);
+
+            _attackCooldown = 0.25f;
+            _isExecutingAttack = false;
+            _state = RabbitState.Combat;
+            _activeRoutine = null;
         }
 
         private IEnumerator PerformAmbushJumpRoutine()
@@ -558,6 +750,7 @@ namespace SoloLeveling.World
 
         private void StartLeashReturn()
         {
+            ZoneEnemySpawner.SetEnemyCombatEngaged(this, false);
             if (_activeRoutine != null)
             {
                 StopCoroutine(_activeRoutine);
@@ -575,7 +768,15 @@ namespace SoloLeveling.World
             if (toHome.magnitude <= 1.0f)
             {
                 _health.ResetHealthToFull();
-                EnterHiddenState();
+                if (_launchedFromBoss)
+                {
+                    _state = RabbitState.Combat;
+                    SetAnimState(isHiding: false, isWalking: false);
+                }
+                else
+                {
+                    EnterHiddenState();
+                }
                 return;
             }
 
@@ -583,6 +784,39 @@ namespace SoloLeveling.World
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toHome.normalized), 8f * Time.deltaTime);
             transform.position += toHome.normalized * (hopSpeed * 1.15f * Time.deltaTime);
             if (snapToWorldHeightField) SnapToTerrain(out _);
+        }
+
+        private Vector3 ComputeRabbitSeparationXZ(float minSeparation)
+        {
+            Vector3 push = Vector3.zero;
+            Vector2 myXZ = new Vector2(transform.position.x, transform.position.z);
+            float minSq = minSeparation * minSeparation;
+
+            for (int i = 0; i < ActiveRabbits.Count; i++)
+            {
+                WildRabbitEnemy other = ActiveRabbits[i];
+                if (other == null || other == this || !other.isActiveAndEnabled) continue;
+                if (other._health != null && other._health.IsDead) continue;
+
+                Vector2 diff = myXZ - new Vector2(other.transform.position.x, other.transform.position.z);
+                float dSq = diff.sqrMagnitude;
+                if (dSq >= minSq) continue;
+
+                if (dSq < 0.0004f)
+                {
+                    float fallbackAng = (i & 7) * (Mathf.PI * 0.25f);
+                    diff = new Vector2(Mathf.Cos(fallbackAng), Mathf.Sin(fallbackAng));
+                    dSq = 1f;
+                }
+
+                float d = Mathf.Sqrt(dSq);
+                float weight = (minSeparation - d) / minSeparation;
+                Vector2 dir = diff / d;
+                push.x += dir.x * weight;
+                push.z += dir.y * weight;
+            }
+
+            return push;
         }
 
         private void SetAnimState(bool isHiding, bool isWalking)

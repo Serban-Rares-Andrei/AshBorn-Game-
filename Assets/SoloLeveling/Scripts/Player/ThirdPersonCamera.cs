@@ -91,6 +91,100 @@ namespace SoloLeveling.Player
             _cutsceneBlendSpeed = Mathf.Max(0.5f, blendSpeed);
         }
 
+        /// <summary>
+        /// Locks the cutscene override immediately at full weight (blend = 1) so custom keyframed
+        /// dolly/zoom transitions starting from the live gameplay camera pose have zero cut or lag.
+        /// </summary>
+        public void SetCutsceneCameraImmediate(Vector3 worldPos, Quaternion worldRot, float fov = 46f)
+        {
+            _cutsceneActive = true;
+            _cutscenePos = worldPos;
+            _cutsceneRot = worldRot;
+            _cutsceneFov = fov;
+            _cutsceneBlend = 1f;
+            _cutsceneBlendSpeed = 20f;
+            transform.position = worldPos;
+            transform.rotation = worldRot;
+            if (_cam != null) _cam.fieldOfView = fov;
+        }
+
+        /// <summary>
+        /// Pre-aligns the normal 3rd-person orbit behind the target facing along lookDirectionXZ and
+        /// returns the exact obstacle-clamped world position, rotation, and FOV that normal gameplay
+        /// will render, enabling a 100% seamless zoom-out transition from a cutscene back behind the character.
+        /// </summary>
+        public void AlignAndComputeGameplayPose(Vector3 lookDirectionXZ, float pitchDeg, out Vector3 outPos, out Quaternion outRot, out float outFov)
+        {
+            ClearLockOn();
+            _aimBlend = 0f;
+            _inventoryShiftBlend = 0f;
+            var hc = HunterController.Instance;
+            _ninjaOffsetBlend = (hc != null && hc.IsNinjaActive) ? 1f : 0f;
+
+            if (target != null)
+            {
+                lookDirectionXZ.y = 0f;
+                if (lookDirectionXZ.sqrMagnitude > 0.001f)
+                    _yaw = Quaternion.LookRotation(lookDirectionXZ.normalized, Vector3.up).eulerAngles.y;
+                else
+                    _yaw = target.eulerAngles.y;
+                _pitch = Mathf.Clamp(pitchDeg, minPitch, maxPitch);
+
+                float skywardT = Mathf.Clamp01(-_pitch / 42f);
+                Vector3 dynamicOffset = targetOffset + new Vector3(0f, skywardT * 0.38f, 0f);
+                _smoothedFocus = target.position + dynamicOffset;
+            }
+
+            outRot = Quaternion.Euler(_pitch, _yaw, 0f);
+            outFov = _baseFov;
+
+            if (target == null)
+            {
+                outPos = transform.position;
+                return;
+            }
+
+            float baseShoulder = Mathf.Lerp(shoulderOffset, 0.56f, _ninjaOffsetBlend);
+            Vector3 pivot = _smoothedFocus + (outRot * Vector3.right) * baseShoulder;
+            Vector3 boomDir = -(outRot * Vector3.forward);
+            float allowedDist = distance;
+
+            RaycastHit[] hits = Physics.SphereCastAll(pivot, 0.20f, boomDir, distance, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Transform ht = hits[i].transform;
+                if (ht == target || ht.IsChildOf(target)) continue;
+                if (ht.GetComponentInParent<MonsterEnemy>() != null) continue;
+                if (ht.GetComponentInParent<BoarHealthAndXP>() != null) continue;
+                if (hits[i].distance < allowedDist)
+                    allowedDist = Mathf.Max(1.35f, hits[i].distance - 0.12f);
+            }
+
+            Vector3 candidatePos = pivot + boomDir * allowedDist;
+            float groundAtCam = WorldHeightField.GetHeight(candidatePos.x, candidatePos.z) + 0.28f;
+            if (candidatePos.y < groundAtCam && boomDir.y < -0.02f)
+            {
+                float maxGroundDist = (groundAtCam - pivot.y) / boomDir.y;
+                allowedDist = Mathf.Clamp(maxGroundDist, 1.35f, allowedDist);
+            }
+
+            _smoothedBoomDist = allowedDist;
+            Vector3 desiredPos = pivot + boomDir * _smoothedBoomDist;
+            WorldHeightField.GetCameraClampBounds(out Vector2 camMinXZ, out Vector2 camMaxXZ);
+            desiredPos.x = Mathf.Clamp(desiredPos.x, camMinXZ.x, camMaxXZ.x);
+            desiredPos.z = Mathf.Clamp(desiredPos.z, camMinXZ.y, camMaxXZ.y);
+            float finalGround = WorldHeightField.GetHeight(desiredPos.x, desiredPos.z) + 0.22f;
+            if (desiredPos.y < finalGround) desiredPos.y = finalGround;
+
+            outPos = desiredPos;
+        }
+
+        public void ReleaseCutsceneImmediate()
+        {
+            _cutsceneActive = false;
+            _cutsceneBlend = 0f;
+        }
+
         public void ReleaseCutsceneCamera(float blendSpeed = 2.6f, Vector3? lookAtFromPlayer = null)
         {
             _cutsceneActive = false;

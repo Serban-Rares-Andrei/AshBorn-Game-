@@ -163,6 +163,34 @@ namespace SoloLeveling.Editor
             Debug.Log($"[DreadfangBoarSetup] Spawned Dreadfang Boar at {spawnPos} facing the Player!");
         }
 
+        [MenuItem("Solo Leveling/Clear Spawned Test Enemies")]
+        [MenuItem("Tools/Clear Spawned Test Enemies")]
+        public static void ClearSpawnedTestEnemiesInActiveScene()
+        {
+            string[] testNames =
+            {
+                "[E-RANK] Dreadfang Boar (Test)",
+                "[E-RANK] Wild Storm Rabbit (Test)",
+                "[BOSS] Stormtusk Monarch (Test)"
+            };
+            int removed = 0;
+            foreach (string n in testNames)
+            {
+                GameObject found;
+                while ((found = GameObject.Find(n)) != null)
+                {
+                    Undo.DestroyObjectImmediate(found);
+                    removed++;
+                }
+            }
+            if (removed > 0)
+            {
+                var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+                if (scene.IsValid()) UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+            }
+            Debug.Log($"[SoloLeveling] Removed {removed} spawned (Test) enemy object(s) from the active scene.");
+        }
+
         [MenuItem("Tools/Setup Dreadfang Boar (FBX + Materials + Animator + Prefab)")]
         [MenuItem("Solo Leveling/Setup Dreadfang Boar")]
         public static void SetupDreadfangBoarMenu()
