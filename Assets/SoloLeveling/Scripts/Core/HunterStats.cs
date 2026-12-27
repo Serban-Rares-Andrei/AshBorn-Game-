@@ -27,12 +27,12 @@ namespace SoloLeveling.Core
         public GameBalanceConfig balanceOverride;
 
         [Header("Progression (Hardcore Solo Leveling Curve)")]
-        public int level = 1;
+        public int level = 25;
         public float currentXP = 0f;
         public float xpToNextLevel = 180f;
-        public int availableStatPoints = 0;
-        public int totalSkillPointsEarned = 1;
-        public bool infiniteSkillPointsForTesting = false;
+        public int availableStatPoints = 100;
+        public int totalSkillPointsEarned = 99;
+        public bool infiniteSkillPointsForTesting = true;
         public bool infiniteHealthForTesting = true;
         public bool enableTestDamageOverride = true;
         public float testDamageOverride = 420f;
@@ -40,13 +40,13 @@ namespace SoloLeveling.Core
         public int worldTier = 1;
 
         [Header("Core Attributes (Start Weak at 1)")]
-        public int strength = 1;     // Global Attack Damage (primary for Melee, boosts all weapons)
-        public int dexterity = 1;    // Evasion / Incoming Hit Miss chance (soft-capped)
-        public int agility = 1;      // Move speed, crit chance, Shuriken
-        public int vitality = 1;     // Max HP & physical armor
-        public int perception = 1;   // Bow damage & crit multiplier
-        public int intelligence = 1; // Skill / Shockwave power & MP
-        public int arcana = 1;       // Max Mana capacity & Mana regeneration
+        public int strength = 25;     // Global Attack Damage (primary for Melee, boosts all weapons)
+        public int dexterity = 25;    // Evasion / Incoming Hit Miss chance (soft-capped)
+        public int agility = 25;      // Move speed, crit chance, Shuriken
+        public int vitality = 25;     // Max HP & physical armor
+        public int perception = 25;   // Bow damage & crit multiplier
+        public int intelligence = 25; // Skill / Shockwave power & MP
+        public int arcana = 25;       // Max Mana capacity & Mana regeneration
 
         [Header("Vitals")]
         public float currentHP = 50f;
@@ -687,6 +687,10 @@ namespace SoloLeveling.Core
                     strength = 1; dexterity = 2; vitality = 2; arcana = 2; agility = 3; perception = 2; intelligence = 1;
                     break;
             }
+            if (IsDebugInfiniteSkillPointsActive)
+            {
+                strength = 25; dexterity = 25; vitality = 25; arcana = 25; agility = 25; perception = 25; intelligence = 25;
+            }
             RefreshSkillBonuses();
             if (InventoryManager.Instance != null)
                 InventoryManager.Instance.ApplyClassStarterLoadout(heroClass);
@@ -730,6 +734,65 @@ namespace SoloLeveling.Core
             return GetOrCreateUnlockedSet(selectedClass).Contains(nodeId);
         }
 
+        public int GetEffectiveStat(HunterStatType stat)
+        {
+            switch (stat)
+            {
+                case HunterStatType.Strength: return EffectiveStrength;
+                case HunterStatType.Dexterity: return EffectiveDexterity;
+                case HunterStatType.Vitality: return EffectiveVitality;
+                case HunterStatType.Agility: return EffectiveAgility;
+                case HunterStatType.Perception: return EffectivePerception;
+                case HunterStatType.Intelligence: return EffectiveIntelligence;
+                case HunterStatType.Arcana: return EffectiveArcana;
+                default: return 1;
+            }
+        }
+
+        public static string GetStatDisplayName(HunterStatType stat)
+        {
+            switch (stat)
+            {
+                case HunterStatType.Strength: return "Strength";
+                case HunterStatType.Dexterity: return "Dexterity";
+                case HunterStatType.Vitality: return "Vitality";
+                case HunterStatType.Agility: return "Agility";
+                case HunterStatType.Perception: return "Perception";
+                case HunterStatType.Intelligence: return "Intelligence";
+                case HunterStatType.Arcana: return "Arcana";
+                default: return stat.ToString();
+            }
+        }
+
+        public static string GetStatShortCode(HunterStatType stat)
+        {
+            switch (stat)
+            {
+                case HunterStatType.Strength: return "STR";
+                case HunterStatType.Dexterity: return "DEX";
+                case HunterStatType.Vitality: return "VIT";
+                case HunterStatType.Agility: return "AGI";
+                case HunterStatType.Perception: return "PER";
+                case HunterStatType.Intelligence: return "INT";
+                case HunterStatType.Arcana: return "ARC";
+                default: return stat.ToString().ToUpperInvariant();
+            }
+        }
+
+        public bool AreStatRequirementsMet(SkillNodeDef node)
+        {
+            if (node == null || node.statRequirements == null || node.statRequirements.Length == 0)
+                return true;
+
+            for (int i = 0; i < node.statRequirements.Length; i++)
+            {
+                var req = node.statRequirements[i];
+                if (GetEffectiveStat(req.stat) < req.minValue)
+                    return false;
+            }
+            return true;
+        }
+
         public SkillNodeState GetSkillNodeState(SkillNodeDef node)
         {
             if (node == null) return SkillNodeState.Locked;
@@ -740,8 +803,9 @@ namespace SoloLeveling.Core
 
             bool parentMet = string.IsNullOrEmpty(node.parentId) || unlocked.Contains(node.parentId);
             bool levelMet = level >= node.requiredLevel;
+            bool statsMet = AreStatRequirementsMet(node);
             bool pointsMet = AvailableSkillPoints >= node.cost;
-            return (parentMet && levelMet && pointsMet) ? SkillNodeState.Available : SkillNodeState.Locked;
+            return (parentMet && levelMet && statsMet && pointsMet) ? SkillNodeState.Available : SkillNodeState.Locked;
         }
 
         public bool CanPurchaseSkill(SkillNodeDef node, out string reason)
@@ -764,21 +828,38 @@ namespace SoloLeveling.Core
                 reason = "Already unlocked";
                 return false;
             }
+
+            var missing = new List<string>(4);
             if (!string.IsNullOrEmpty(node.parentId) && !unlocked.Contains(node.parentId))
             {
                 var parent = SkillTreeCatalog.FindNode(selectedClass, node.parentId);
                 string parentName = parent != null ? parent.displayName : node.parentId;
-                reason = $"Requires {parentName}";
-                return false;
+                missing.Add($"Prerequisite: {parentName}");
             }
             if (level < node.requiredLevel)
             {
-                reason = $"Requires Hunter Level {node.requiredLevel}";
-                return false;
+                missing.Add($"Hunter Lv.{node.requiredLevel} (Current: {level})");
+            }
+            if (node.statRequirements != null)
+            {
+                for (int i = 0; i < node.statRequirements.Length; i++)
+                {
+                    var req = node.statRequirements[i];
+                    int cur = GetEffectiveStat(req.stat);
+                    if (cur < req.minValue)
+                    {
+                        missing.Add($"{GetStatDisplayName(req.stat)} {req.minValue} (Current: {cur})");
+                    }
+                }
             }
             if (AvailableSkillPoints < node.cost)
             {
-                reason = $"Needs {node.cost} Skill Point(s)";
+                missing.Add($"{node.cost} Skill Pt(s)");
+            }
+
+            if (missing.Count > 0)
+            {
+                reason = "Requires " + string.Join("  ·  ", missing);
                 return false;
             }
             return true;

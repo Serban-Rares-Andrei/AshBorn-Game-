@@ -124,6 +124,7 @@ namespace SoloLeveling.UI
             public SkillNodeSymbolGraphic symbol;
             public Text nameText;
             public Text costText;
+            public Text levelText;
             public Button button;
         }
 
@@ -487,16 +488,18 @@ namespace SoloLeveling.UI
             _selectedTitleText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _selectedTitleText.verticalOverflow = VerticalWrapMode.Overflow;
 
-            _selectedMetaText = CreateCrispText(panel, "SelMeta", "", 11, TextAnchor.MiddleLeft, new Vector2(20f, -218f), new Vector2(304f, 22f), silver);
+            _selectedMetaText = CreateCrispText(panel, "SelMeta", "", 11, TextAnchor.UpperLeft, new Vector2(20f, -218f), new Vector2(304f, 40f), silver);
+            _selectedMetaText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _selectedMetaText.verticalOverflow = VerticalWrapMode.Overflow;
 
-            var div2 = CreateTopLeftRect(panel, "Div2", new Vector2(20f, -248f), new Vector2(304f, 1f));
+            var div2 = CreateTopLeftRect(panel, "Div2", new Vector2(20f, -262f), new Vector2(304f, 1f));
             div2.gameObject.AddComponent<Image>().color = new Color(0.76f, 0.65f, 0.45f, 0.22f);
 
-            _selectedDescText = CreateCrispText(panel, "SelDesc", "Click any node on the tree to inspect its bonuses, then press Apply Skill below.", 13, TextAnchor.UpperLeft, new Vector2(20f, -264f), new Vector2(304f, 280f), ivory);
+            _selectedDescText = CreateCrispText(panel, "SelDesc", "Click any node on the tree to inspect its bonuses, then press Apply Skill below.", 13, TextAnchor.UpperLeft, new Vector2(20f, -274f), new Vector2(304f, 266f), ivory);
             _selectedDescText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _selectedDescText.verticalOverflow = VerticalWrapMode.Overflow;
 
-            _selectedReqText = CreateCrispText(panel, "SelReq", "", 12, TextAnchor.UpperLeft, new Vector2(20f, -560f), new Vector2(304f, 80f), gold, FontStyle.Italic);
+            _selectedReqText = CreateCrispText(panel, "SelReq", "", 12, TextAnchor.UpperLeft, new Vector2(20f, -550f), new Vector2(304f, 118f), gold, FontStyle.Italic);
             _selectedReqText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _selectedReqText.verticalOverflow = VerticalWrapMode.Overflow;
 
@@ -515,33 +518,37 @@ namespace SoloLeveling.UI
 
         private void BuildTooltip(Transform parent, Color gold, Color ivory, Color silver)
         {
-            _tooltipRect = CreateTopLeftRect(parent, "NodeTooltip", Vector2.zero, new Vector2(332f, 200f));
+            _tooltipRect = CreateTopLeftRect(parent, "NodeTooltip", Vector2.zero, new Vector2(344f, 232f));
             _tooltipRect.pivot = new Vector2(0f, 1f);
             _tooltipBg = _tooltipRect.gameObject.AddComponent<Image>();
             _tooltipBg.sprite = _filigreeSprite;
             _tooltipBg.type = Image.Type.Sliced;
             _tooltipBg.raycastTarget = false;
 
-            _tooltipTitleText = CreateCrispText(_tooltipRect, "TipTitle", "", 14, TextAnchor.MiddleLeft, new Vector2(16f, -12f), new Vector2(206f, 24f), gold, FontStyle.Bold);
+            _tooltipTitleText = CreateCrispText(_tooltipRect, "TipTitle", "", 14, TextAnchor.MiddleLeft, new Vector2(16f, -12f), new Vector2(218f, 24f), gold, FontStyle.Bold);
             _tooltipTitleText.raycastTarget = false;
 
-            _tooltipStateText = CreateCrispText(_tooltipRect, "TipState", "", 11, TextAnchor.MiddleRight, new Vector2(222f, -12f), new Vector2(94f, 24f), ivory, FontStyle.Bold);
+            _tooltipStateText = CreateCrispText(_tooltipRect, "TipState", "", 11, TextAnchor.MiddleRight, new Vector2(234f, -12f), new Vector2(94f, 24f), ivory, FontStyle.Bold);
             _tooltipStateText.raycastTarget = false;
 
-            _tooltipMetaText = CreateCrispText(_tooltipRect, "TipMeta", "", 11, TextAnchor.MiddleLeft, new Vector2(16f, -38f), new Vector2(300f, 20f), silver);
+            _tooltipMetaText = CreateCrispText(_tooltipRect, "TipMeta", "", 11, TextAnchor.UpperLeft, new Vector2(16f, -38f), new Vector2(312f, 34f), silver);
+            _tooltipMetaText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _tooltipMetaText.verticalOverflow = VerticalWrapMode.Overflow;
             _tooltipMetaText.raycastTarget = false;
 
-            var div = CreateTopLeftRect(_tooltipRect, "TipDiv", new Vector2(16f, -62f), new Vector2(300f, 1f));
+            var div = CreateTopLeftRect(_tooltipRect, "TipDiv", new Vector2(16f, -74f), new Vector2(312f, 1f));
             var divImg = div.gameObject.AddComponent<Image>();
             divImg.color = new Color(0.74f, 0.64f, 0.46f, 0.30f);
             divImg.raycastTarget = false;
 
-            _tooltipBodyText = CreateCrispText(_tooltipRect, "TipBody", "", 12, TextAnchor.UpperLeft, new Vector2(16f, -72f), new Vector2(300f, 84f), ivory);
+            _tooltipBodyText = CreateCrispText(_tooltipRect, "TipBody", "", 12, TextAnchor.UpperLeft, new Vector2(16f, -82f), new Vector2(312f, 88f), ivory);
             _tooltipBodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _tooltipBodyText.verticalOverflow = VerticalWrapMode.Overflow;
             _tooltipBodyText.raycastTarget = false;
 
-            _tooltipFooterText = CreateCrispText(_tooltipRect, "TipFooter", "", 11, TextAnchor.MiddleLeft, new Vector2(16f, -166f), new Vector2(300f, 22f), gold, FontStyle.Italic);
+            _tooltipFooterText = CreateCrispText(_tooltipRect, "TipFooter", "", 11, TextAnchor.UpperLeft, new Vector2(16f, -174f), new Vector2(312f, 44f), gold, FontStyle.Italic);
+            _tooltipFooterText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _tooltipFooterText.verticalOverflow = VerticalWrapMode.Overflow;
             _tooltipFooterText.raycastTarget = false;
 
             _tooltipRect.gameObject.SetActive(false);
@@ -677,6 +684,7 @@ namespace SoloLeveling.UI
             nameTxt.raycastTarget = false;
 
             Text costTxt = null;
+            Text levelTxt = null;
             if (!def.isDormantRoot)
             {
                 costTxt = CreateCenteredCrispText(
@@ -689,6 +697,20 @@ namespace SoloLeveling.UI
                     def.isDarkRoot ? new Color(0.80f, 0.58f, 1.0f, 0.95f) : new Color(0.95f, 0.82f, 0.45f, 0.95f),
                     FontStyle.Bold);
                 costTxt.raycastTarget = false;
+
+                if (def.requiredLevel > 1)
+                {
+                    levelTxt = CreateCenteredCrispText(
+                        nodeRt,
+                        "ReqLv",
+                        $"Lv.{def.requiredLevel}",
+                        9,
+                        new Vector2(-size * 0.40f, size * 0.40f),
+                        new Vector2(38f, 16f),
+                        new Color(0.82f, 0.78f, 0.68f, 0.86f),
+                        FontStyle.Bold);
+                    levelTxt.raycastTarget = false;
+                }
             }
 
             var btn = nodeRt.gameObject.AddComponent<Button>();
@@ -710,6 +732,7 @@ namespace SoloLeveling.UI
                 symbol = symbol,
                 nameText = nameTxt,
                 costText = costTxt,
+                levelText = levelTxt,
                 button = btn
             };
         }
@@ -819,6 +842,27 @@ namespace SoloLeveling.UI
             if (w.selectRingImg != null)
             {
                 w.selectRingImg.enabled = isSelected;
+            }
+
+            if (w.levelText != null)
+            {
+                if (st == SkillNodeState.Purchased || w.def.isDormantRoot || w.def.requiredLevel <= 1)
+                {
+                    w.levelText.text = string.Empty;
+                }
+                else
+                {
+                    var stats = HunterStats.Instance;
+                    bool levelMet = stats != null && stats.level >= w.def.requiredLevel;
+                    bool statsMet = stats != null && stats.AreStatRequirementsMet(w.def);
+                    w.levelText.text = $"Lv.{w.def.requiredLevel}";
+                    if (!levelMet)
+                        w.levelText.color = new Color(0.92f, 0.48f, 0.42f, 0.86f);
+                    else if (!statsMet)
+                        w.levelText.color = new Color(0.92f, 0.72f, 0.36f, 0.88f);
+                    else
+                        w.levelText.color = new Color(0.76f, 0.92f, 0.68f, 0.90f);
+                }
             }
 
             if (w.def.isDarkRoot)
@@ -1006,6 +1050,30 @@ namespace SoloLeveling.UI
             return fillImg;
         }
 
+        private static string FormatNodeMeta(SkillNodeDef def, bool includeRequirements, bool includeCost)
+        {
+            var parts = new List<string>(4) { def.branchLabel };
+            if (includeRequirements)
+            {
+                parts.Add($"Req Lv.{def.requiredLevel}");
+                if (def.statRequirements != null && def.statRequirements.Length > 0)
+                {
+                    var statParts = new string[def.statRequirements.Length];
+                    for (int i = 0; i < def.statRequirements.Length; i++)
+                    {
+                        var r = def.statRequirements[i];
+                        statParts[i] = $"{HunterStats.GetStatShortCode(r.stat)} {r.minValue}";
+                    }
+                    parts.Add(string.Join(", ", statParts));
+                }
+            }
+            if (includeCost)
+            {
+                parts.Add($"Cost: {def.cost} pt");
+            }
+            return string.Join("  ·  ", parts);
+        }
+
         private void RefreshInspectorPanel()
         {
             var stats = HunterStats.Instance;
@@ -1032,7 +1100,7 @@ namespace SoloLeveling.UI
                 case SkillNodeState.Available:
                     _selectedStateText.text = "AVAILABLE";
                     _selectedStateText.color = new Color(0.96f, 0.82f, 0.44f, 1f);
-                    _selectedMetaText.text = $"{def.branchLabel}  ·  Req Lv.{def.requiredLevel}  ·  Cost: {def.cost} pt";
+                    _selectedMetaText.text = FormatNodeMeta(def, includeRequirements: true, includeCost: true);
                     _selectedReqText.text = "Ready to awaken. Press APPLY SKILL below to unlock this blessing and grow your tree.";
                     _selectedReqText.color = new Color(0.95f, 0.86f, 0.52f, 0.98f);
                     SetApplyButtonState(true, $"APPLY SKILL  (-{def.cost} PT)");
@@ -1041,7 +1109,7 @@ namespace SoloLeveling.UI
                 case SkillNodeState.Purchased:
                     _selectedStateText.text = "UNLOCKED";
                     _selectedStateText.color = new Color(0.50f, 0.95f, 0.58f, 1f);
-                    _selectedMetaText.text = $"{def.branchLabel}  ·  Cost: {def.cost} pt";
+                    _selectedMetaText.text = FormatNodeMeta(def, includeRequirements: false, includeCost: true);
                     _selectedReqText.text = "This blessing is active on your hunter.";
                     _selectedReqText.color = new Color(0.62f, 0.88f, 0.68f, 0.95f);
                     SetApplyButtonState(false, "ALREADY AWAKENED");
@@ -1059,7 +1127,7 @@ namespace SoloLeveling.UI
                 default:
                     _selectedStateText.text = "LOCKED";
                     _selectedStateText.color = new Color(0.88f, 0.44f, 0.38f, 0.98f);
-                    _selectedMetaText.text = $"{def.branchLabel}  ·  Req Lv.{def.requiredLevel}  ·  Cost: {def.cost} pt";
+                    _selectedMetaText.text = FormatNodeMeta(def, includeRequirements: true, includeCost: true);
                     stats.CanPurchaseSkill(def, out string reason);
                     _selectedReqText.text = string.IsNullOrEmpty(reason) ? "Requirements not met." : reason;
                     _selectedReqText.color = new Color(0.90f, 0.55f, 0.48f, 0.96f);
@@ -1102,7 +1170,7 @@ namespace SoloLeveling.UI
                 case SkillNodeState.Purchased:
                     _tooltipStateText.text = "UNLOCKED";
                     _tooltipStateText.color = new Color(0.50f, 0.95f, 0.58f, 1f);
-                    _tooltipMetaText.text = $"{def.branchLabel}  ·  Cost: {def.cost} pt";
+                    _tooltipMetaText.text = FormatNodeMeta(def, includeRequirements: false, includeCost: true);
                     _tooltipFooterText.text = "Click to inspect in panel.";
                     _tooltipFooterText.color = new Color(0.62f, 0.88f, 0.68f, 0.95f);
                     break;
@@ -1110,7 +1178,7 @@ namespace SoloLeveling.UI
                 case SkillNodeState.Available:
                     _tooltipStateText.text = "AVAILABLE";
                     _tooltipStateText.color = new Color(0.96f, 0.82f, 0.44f, 1f);
-                    _tooltipMetaText.text = $"{def.branchLabel}  ·  Req Lv.{def.requiredLevel}  ·  Cost: {def.cost} pt";
+                    _tooltipMetaText.text = FormatNodeMeta(def, includeRequirements: true, includeCost: true);
                     _tooltipFooterText.text = "Click to select, then press APPLY SKILL.";
                     _tooltipFooterText.color = new Color(0.96f, 0.84f, 0.48f, 0.98f);
                     break;
@@ -1126,7 +1194,7 @@ namespace SoloLeveling.UI
                 default:
                     _tooltipStateText.text = "LOCKED";
                     _tooltipStateText.color = new Color(0.86f, 0.42f, 0.38f, 0.95f);
-                    _tooltipMetaText.text = $"{def.branchLabel}  ·  Req Lv.{def.requiredLevel}  ·  Cost: {def.cost} pt";
+                    _tooltipMetaText.text = FormatNodeMeta(def, includeRequirements: true, includeCost: true);
                     if (stats != null)
                     {
                         stats.CanPurchaseSkill(def, out string reason);

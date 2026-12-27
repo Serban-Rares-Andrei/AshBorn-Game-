@@ -1366,17 +1366,17 @@ def ensure_materials(regen_terrain_splat=False, regen_custom=False):
     bone_hgt = np.clip(0.52 + 0.28 * (b_grain - 0.5) + 0.18 * (b_pores - 0.5), 0.0, 1.0)
     mats["AncientDragonBone"] = create_sv_pbr_material("AncientDragonBone", bone_alb, zero_met, bone_rgh, bone_hgt, 2.8, force_regen=regen_custom)
 
-    # 2. ArcaneCrystalGlow
+    # 2. ArcaneCrystalGlow (Deep moody sapphire crystal with subtle glowing royal-blue veins)
     c_swirl = spectral_noise(512, 1.0, 1.0, 1.75, 3, 48, 3201)
     c_vein = np.clip(1.0 - np.abs(c_swirl - 0.52) * 14.0, 0.0, 1.0)
     c_alb = np.stack([
-        0.10 + 0.22 * c_swirl + 0.65 * c_vein,
-        0.58 + 0.28 * c_swirl + 0.25 * c_vein,
-        0.56 + 0.30 * c_swirl + 0.10 * c_vein,
+        0.03 + 0.07 * c_swirl + 0.14 * c_vein,
+        0.09 + 0.15 * c_swirl + 0.30 * c_vein,
+        0.28 + 0.34 * c_swirl + 0.42 * c_vein,
     ], axis=-1)
     mats["ArcaneCrystalGlow"] = create_sv_pbr_material(
         "ArcaneCrystalGlow", c_alb, np.full((512, 512), 0.15, dtype=np.float32),
-        np.full((512, 512), 0.18, dtype=np.float32), c_swirl, normal_strength=1.6, emission_strength=2.8, force_regen=regen_custom
+        np.full((512, 512), 0.24, dtype=np.float32), c_swirl, normal_strength=1.6, emission_strength=1.6, force_regen=regen_custom
     )
 
     # 3. VillageWaterSurface (Rich, unmistakable deep sapphire-teal water with crisp directional wave ripples!)

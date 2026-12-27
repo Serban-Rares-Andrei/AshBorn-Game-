@@ -929,6 +929,27 @@ namespace SoloLeveling.Inventory
             Register(MakeMaterial("mat_witch_emerald", "Witch's Portal Emerald", "Boss Portal Key", ItemVisualArchetype.WitchEmerald,
                 1, 1, ItemRarity.Unique, 0, 1,
                 "Brewed inside the Witch's Cauldron. Holds the cursed resonance needed to unseal the Boss Portal."));
+
+            // 5 Boss Emeralds socketed into the Mage's Tower Sanctum Monolith
+            Register(MakeMaterial("emerald_boss_1", "Emerald of Stormtusk", "Sanctum Emerald [1/5]", ItemVisualArchetype.WitchEmerald,
+                1, 1, ItemRarity.Mythic, 0, 1,
+                "Crystallized from Gorgoroth, Stormtusk Monarch. Place it inside the Sanctum Monolith in the Mage's Tower (Slot 1/5)."));
+
+            Register(MakeMaterial("emerald_boss_2", "Emerald of the Abyssal Warden", "Sanctum Emerald [2/5]", ItemVisualArchetype.WitchEmerald,
+                1, 1, ItemRarity.Mythic, 0, 1,
+                "A resonant emerald sealed by the Second Boss. Fits Slot 2/5 of the Mage's Tower Sanctum Monolith."));
+
+            Register(MakeMaterial("emerald_boss_3", "Emerald of the Cinder Regent", "Sanctum Emerald [3/5]", ItemVisualArchetype.WitchEmerald,
+                1, 1, ItemRarity.Mythic, 0, 1,
+                "A fiery core emerald sealed by the Third Boss. Fits Slot 3/5 of the Mage's Tower Sanctum Monolith."));
+
+            Register(MakeMaterial("emerald_boss_4", "Emerald of the Frost Sovereign", "Sanctum Emerald [4/5]", ItemVisualArchetype.WitchEmerald,
+                1, 1, ItemRarity.Mythic, 0, 1,
+                "A glacial emerald sealed by the Fourth Boss. Fits Slot 4/5 of the Mage's Tower Sanctum Monolith."));
+
+            Register(MakeMaterial("emerald_boss_5", "Emerald of the Shadow Monarch", "Sanctum Emerald [5/5]", ItemVisualArchetype.WitchEmerald,
+                1, 1, ItemRarity.Mythic, 0, 1,
+                "The final sovereign emerald sealed by the Fifth Boss. Fits Slot 5/5 of the Mage's Tower Sanctum Monolith."));
         }
 
         private static ItemDefinition MakeWeapon(

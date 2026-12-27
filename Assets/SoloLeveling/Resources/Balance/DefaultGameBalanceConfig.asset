@@ -17,7 +17,7 @@ MonoBehaviour:
   globalXpRequiredMultiplier: 1
   globalPlayerSustainMultiplier: 1
   allowDebugInfiniteHealth: 1
-  allowDebugInfiniteSkillPoints: 0
+  allowDebugInfiniteSkillPoints: 1
   maxPlayerLevel: 25
   baseXpToLevel: 180
   xpExponentialFactor: 1.28

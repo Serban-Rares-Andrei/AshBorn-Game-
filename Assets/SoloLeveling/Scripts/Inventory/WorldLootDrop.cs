@@ -38,6 +38,7 @@ namespace SoloLeveling.Inventory
         private static readonly Dictionary<string, Material> BoarTrophyMaterials = new Dictionary<string, Material>();
         private static Mesh _cachedCrystalOctaMesh;
         private static Material _cachedMonarchCrystalMat;
+        private static Material _cachedEmeraldCrystalMat;
         private static Mesh _cachedShowcaseRingOuterMesh;
         private static Mesh _cachedShowcaseRingInnerMesh;
         private static Material _cachedShowcaseRuneMat;
@@ -51,6 +52,7 @@ namespace SoloLeveling.Inventory
             BoarTrophyMaterials.Clear();
             _cachedCrystalOctaMesh = null;
             _cachedMonarchCrystalMat = null;
+            _cachedEmeraldCrystalMat = null;
             _cachedShowcaseRingOuterMesh = null;
             _cachedShowcaseRingInnerMesh = null;
             _cachedShowcaseRuneMat = null;
@@ -206,6 +208,10 @@ namespace SoloLeveling.Inventory
             else if (def != null && def.visualArchetype == ItemVisualArchetype.MonarchCore)
             {
                 BuildFacetedArcaneCrystalCluster(_visualRoot);
+            }
+            else if (def != null && def.visualArchetype == ItemVisualArchetype.WitchEmerald)
+            {
+                BuildFacetedEmeraldCluster(_visualRoot);
             }
             else
             {
@@ -602,6 +608,7 @@ namespace SoloLeveling.Inventory
             float smoothness = 0.35f;
             bool emissive = false;
             Color emissionHdr = Color.black;
+            bool transparent = false;
 
             switch (matName)
             {
@@ -629,12 +636,26 @@ namespace SoloLeveling.Inventory
                 case "Boar_StormSinew":
                     col = new Color(0.95f, 0.76f, 0.42f); metallic = 0.12f; smoothness = 0.65f;
                     emissive = true; emissionHdr = new Color(0.95f, 0.58f, 0.18f) * 1.4f; break;
+                case "Boar_SpinBlur_Mat":
+                    col = new Color(1.0f, 0.54f, 0.16f, 0.30f); metallic = 0.0f; smoothness = 0.80f;
+                    emissive = true; emissionHdr = new Color(1.0f, 0.46f, 0.14f) * 2.0f;
+                    transparent = true; break;
                 default:
                     return null;
             }
 
             Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             var m = new Material(sh) { name = matName + "_URP" };
+            if (transparent)
+            {
+                if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
+                if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
+                if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f); // Double-sided visible from above & below
+                m.renderQueue = (int)RenderQueue.Transparent;
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            }
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
             if (m.HasProperty("_Color")) m.SetColor("_Color", col);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
@@ -648,54 +669,56 @@ namespace SoloLeveling.Inventory
             return m;
         }
 
-        private static void BuildFacetedArcaneCrystalCluster(Transform parent)
+        private static Material CreateCrystalMaterial(Color baseCol, Color emCol)
         {
-            if (_cachedCrystalOctaMesh == null)
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var m = new Material(sh);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", baseCol);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", baseCol);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.25f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.78f);
+            if (m.HasProperty("_EmissionColor"))
             {
-                Vector3 top = new Vector3(0f, 1f, 0f);
-                Vector3 bot = new Vector3(0f, -1f, 0f);
-                Vector3[] eq = new Vector3[6];
-                for (int i = 0; i < 6; i++)
-                {
-                    float a = (i / 6f) * Mathf.PI * 2f;
-                    eq[i] = new Vector3(Mathf.Cos(a) * 0.58f, 0f, Mathf.Sin(a) * 0.58f);
-                }
-                var verts = new List<Vector3>(36);
-                var tris = new List<int>(36);
-                for (int i = 0; i < 6; i++)
-                {
-                    Vector3 a = eq[i];
-                    Vector3 b = eq[(i + 1) % 6];
-                    int bi = verts.Count;
-                    verts.Add(top); verts.Add(b); verts.Add(a);
-                    tris.Add(bi); tris.Add(bi + 1); tris.Add(bi + 2);
-                    bi = verts.Count;
-                    verts.Add(bot); verts.Add(a); verts.Add(b);
-                    tris.Add(bi); tris.Add(bi + 1); tris.Add(bi + 2);
-                }
-                _cachedCrystalOctaMesh = new Mesh { name = "MonarchArcaneCrystalMesh" };
-                _cachedCrystalOctaMesh.SetVertices(verts);
-                _cachedCrystalOctaMesh.SetTriangles(tris, 0);
-                _cachedCrystalOctaMesh.RecalculateNormals();
-                _cachedCrystalOctaMesh.RecalculateBounds();
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", emCol);
             }
+            return m;
+        }
 
-            if (_cachedMonarchCrystalMat == null)
+        private static void EnsureCrystalOctaMesh()
+        {
+            if (_cachedCrystalOctaMesh != null) return;
+            Vector3 top = new Vector3(0f, 1f, 0f);
+            Vector3 bot = new Vector3(0f, -1f, 0f);
+            Vector3[] eq = new Vector3[6];
+            for (int i = 0; i < 6; i++)
             {
-                Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                _cachedMonarchCrystalMat = new Material(sh);
-                Color baseCol = new Color(0.24f, 0.78f, 1.0f, 1f);
-                Color emCol = new Color(0.18f, 0.68f, 1.0f) * 2.35f;
-                if (_cachedMonarchCrystalMat.HasProperty("_BaseColor")) _cachedMonarchCrystalMat.SetColor("_BaseColor", baseCol);
-                if (_cachedMonarchCrystalMat.HasProperty("_Color")) _cachedMonarchCrystalMat.SetColor("_Color", baseCol);
-                if (_cachedMonarchCrystalMat.HasProperty("_Metallic")) _cachedMonarchCrystalMat.SetFloat("_Metallic", 0.25f);
-                if (_cachedMonarchCrystalMat.HasProperty("_Smoothness")) _cachedMonarchCrystalMat.SetFloat("_Smoothness", 0.72f);
-                if (_cachedMonarchCrystalMat.HasProperty("_EmissionColor"))
-                {
-                    _cachedMonarchCrystalMat.EnableKeyword("_EMISSION");
-                    _cachedMonarchCrystalMat.SetColor("_EmissionColor", emCol);
-                }
+                float a = (i / 6f) * Mathf.PI * 2f;
+                eq[i] = new Vector3(Mathf.Cos(a) * 0.58f, 0f, Mathf.Sin(a) * 0.58f);
             }
+            var verts = new List<Vector3>(36);
+            var tris = new List<int>(36);
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 a = eq[i];
+                Vector3 b = eq[(i + 1) % 6];
+                int bi = verts.Count;
+                verts.Add(top); verts.Add(b); verts.Add(a);
+                tris.Add(bi); tris.Add(bi + 1); tris.Add(bi + 2);
+                bi = verts.Count;
+                verts.Add(bot); verts.Add(a); verts.Add(b);
+                tris.Add(bi); tris.Add(bi + 1); tris.Add(bi + 2);
+            }
+            _cachedCrystalOctaMesh = new Mesh { name = "MonarchArcaneCrystalMesh" };
+            _cachedCrystalOctaMesh.SetVertices(verts);
+            _cachedCrystalOctaMesh.SetTriangles(tris, 0);
+            _cachedCrystalOctaMesh.RecalculateNormals();
+            _cachedCrystalOctaMesh.RecalculateBounds();
+        }
+
+        private static void BuildFacetedCrystalCluster(Transform parent, Material mat, string prefix)
+        {
+            EnsureCrystalOctaMesh();
 
             Vector3[] shardOffsets =
             {
@@ -718,16 +741,36 @@ namespace SoloLeveling.Inventory
 
             for (int i = 0; i < shardOffsets.Length; i++)
             {
-                var shard = new GameObject($"ArcaneCrystalShard_{i}");
+                var shard = new GameObject($"{prefix}_{i}");
                 shard.transform.SetParent(parent, false);
                 shard.transform.localPosition = shardOffsets[i];
                 shard.transform.localRotation = Quaternion.Euler(shardTilts[i]);
                 shard.transform.localScale = shardScales[i];
                 shard.AddComponent<MeshFilter>().sharedMesh = _cachedCrystalOctaMesh;
                 var mr = shard.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = _cachedMonarchCrystalMat;
+                mr.sharedMaterial = mat;
                 mr.shadowCastingMode = ShadowCastingMode.Off;
             }
+        }
+
+        private static void BuildFacetedArcaneCrystalCluster(Transform parent)
+        {
+            if (_cachedMonarchCrystalMat == null)
+                _cachedMonarchCrystalMat = CreateCrystalMaterial(
+                    new Color(0.24f, 0.78f, 1.0f, 1f),
+                    new Color(0.18f, 0.68f, 1.0f) * 2.35f);
+
+            BuildFacetedCrystalCluster(parent, _cachedMonarchCrystalMat, "ArcaneCrystalShard");
+        }
+
+        private static void BuildFacetedEmeraldCluster(Transform parent)
+        {
+            if (_cachedEmeraldCrystalMat == null)
+                _cachedEmeraldCrystalMat = CreateCrystalMaterial(
+                    new Color(0.14f, 0.88f, 0.42f, 1f),
+                    new Color(0.10f, 0.95f, 0.40f) * 2.45f);
+
+            BuildFacetedCrystalCluster(parent, _cachedEmeraldCrystalMat, "EmeraldCrystalShard");
         }
 
         private static float SampleTerrainY(float x, float z, float fallbackY)

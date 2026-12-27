@@ -11,33 +11,34 @@ namespace SoloLeveling.World
     /// </summary>
     public static class DragonBridgeColliderHelper
     {
-        public const string MarkerName = "SmoothDragonSpineColliders_v10";
+        public const string MarkerName = "SmoothDragonSpineColliders_v11";
         public const string StaircaseMarkerName = "SmoothStaircaseColliders_v3";
         public const string RiverBarrierMarkerName = "RiverGorgeWadingBarriers_v2";
 
-        // Exact heights measured from Hero_Dragon_Skeleton_Bridge.fbx & StarterVillage_Terrain.fbx
-        // Ends (-21..-16.5 village side, +14..+21 boar/skull side) blend flush onto terrain so terrain never forms a curb between bridge stones.
+        // Exact heights measured from rebuilt Hero_Dragon_Skeleton_Bridge.fbx & StarterVillage_Terrain.fbx
+        // Ends (-21..-16.5 village side, +14..+21 boar/skull side) blend flush onto terrain with grounded stone abutments.
         private static readonly Vector2[] ProfileLyZ =
         {
-            new Vector2(-21.0f, 1.52f),
-            new Vector2(-18.0f, 1.54f),
-            new Vector2(-16.5f, 1.58f),
-            new Vector2(-15.0f, 1.66f),
-            new Vector2(-12.0f, 2.58f),
-            new Vector2( -9.0f, 3.31f),
-            new Vector2( -6.0f, 3.81f),
-            new Vector2( -4.0f, 4.04f),
-            new Vector2( -2.0f, 4.10f),
-            new Vector2(  0.0f, 4.16f),
-            new Vector2(  2.0f, 4.05f),
-            new Vector2(  4.0f, 3.94f),
-            new Vector2(  6.0f, 3.61f),
-            new Vector2(  9.0f, 3.01f),
-            new Vector2( 12.0f, 2.18f),
-            new Vector2( 14.0f, 1.68f),
-            new Vector2( 15.0f, 1.54f),
-            new Vector2( 18.0f, 1.70f),
-            new Vector2( 21.0f, 1.70f),
+            new Vector2(-21.0f, 1.44f),
+            new Vector2(-18.0f, 1.38f),
+            new Vector2(-16.5f, 1.36f),
+            new Vector2(-15.0f, 1.67f),
+            new Vector2(-12.0f, 2.50f),
+            new Vector2( -9.0f, 3.14f),
+            new Vector2( -6.0f, 3.60f),
+            new Vector2( -4.0f, 3.80f),
+            new Vector2( -2.0f, 3.92f),
+            new Vector2(  0.0f, 3.95f),
+            new Vector2(  2.0f, 3.90f),
+            new Vector2(  4.0f, 3.77f),
+            new Vector2(  6.0f, 3.56f),
+            new Vector2(  9.0f, 3.09f),
+            new Vector2( 12.0f, 2.42f),
+            new Vector2( 14.0f, 1.88f),
+            new Vector2( 15.0f, 1.58f),
+            new Vector2( 16.5f, 1.28f),
+            new Vector2( 18.0f, 1.22f),
+            new Vector2( 21.0f, 1.40f),
         };
 
         public static Transform ResolveUprightRoot(Transform t)

@@ -1610,7 +1610,7 @@ namespace SoloLeveling.World
 
             RestoreSummitMonsters(isVictory: true);
             if (grantSpecialFirstKillLoot)
-                HunterStats.Instance?.NotifySystem("VICTORIE! Marele Magician te-a salvat în ultima clipă! Culege arma și armura din blana lui Gorgoroth.");
+                HunterStats.Instance?.NotifySystem("VICTORIE! Culege arma, armura și Emeraldul lui Gorgoroth (1/5) — du emeraldu în Turnul Magicianului!");
             else
                 HunterStats.Instance?.NotifySystem("VICTORIE! L-ai învins din nou pe Gorgoroth! (Itemele speciale ale boss-ului se obțin doar la prima înfrângere.)");
         }
@@ -1773,6 +1773,34 @@ namespace SoloLeveling.World
                     customVisualScale: 0.62f,
                     dropDuration: 0.76f,
                     arcHeight: 1.30f,
+                    enableWeaponGroundShowcase: false);
+            }
+
+            // 4. First Boss Sanctum Emerald (1/5) — taken inside Mage's Tower to the 5-slot Sanctuary Stone
+            ItemInstance sanctumEmerald = ItemDatabase.CreateItem("emerald_boss_1", ItemRarity.Mythic, bossLvl, 1);
+            if (sanctumEmerald != null)
+            {
+                Vector3 dirOut = crystalLandPos - evaporateOrigin;
+                dirOut.y = 0f;
+                if (dirOut.sqrMagnitude < 0.01f) dirOut = Vector3.forward;
+                dirOut.Normalize();
+                Vector3 sideOut = Vector3.Cross(Vector3.up, dirOut);
+                Vector3 emeraldLandPos = WorldHeightField.ClampEnemyPosition(
+                    crystalLandPos - dirOut * 0.45f + sideOut * 1.15f,
+                    crystalLandPos,
+                    out _);
+                emeraldLandPos.y = WorldHeightField.GetHeight(emeraldLandPos.x, emeraldLandPos.z);
+
+                WorldLootDrop.SpawnDrop(
+                    sanctumEmerald,
+                    evaporateOrigin,
+                    emeraldLandPos,
+                    playSound: false,
+                    useExactTargetY: false,
+                    customVisualPrefab: null,
+                    customVisualScale: 0.68f,
+                    dropDuration: 0.80f,
+                    arcHeight: 1.45f,
                     enableWeaponGroundShowcase: false);
             }
         }

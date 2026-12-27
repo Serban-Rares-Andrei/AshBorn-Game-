@@ -82,6 +82,14 @@ def init_boar_materials():
             emission=(0.95, 0.58, 0.18),
             emission_strength=1.1,
         ),
+        "spin_blur": get_or_make_mat(
+            "Boar_SpinBlur_Mat",
+            (1.0, 0.48, 0.14),
+            metallic=0.0,
+            roughness=0.20,
+            emission=(1.0, 0.40, 0.12),
+            emission_strength=2.0,
+        ),
     }
 
 
@@ -350,7 +358,7 @@ def build_boar_war_axe(mats):
 # ---------------------------------------------------------------------------
 # 2. ARCHER WEAPON: Gorgoroth Tusklimb Greatbow
 # ---------------------------------------------------------------------------
-def build_boar_tusk_bow(mats, include_arrow=True):
+def build_boar_tusk_bow(mats, include_arrow=True, include_string=True):
     root = make_root("BoarTuskBow")
 
     # Central Riser sculpted like an angled Obsidian Boar Skull + thick Stormhide Fur grip wraps
@@ -411,7 +419,8 @@ def build_boar_tusk_bow(mats, include_arrow=True):
         make_mesh_obj(f"OuterFangBarb_{sz}", bm_curved_tusk(barb_pts, [0.024, 0.015, 0.003], 10), mats["ivory_tusk"], parent=root)
 
     # Glowing Storm-Sinew Bowstring + Optional Nocked Boar-Fang Arrow (hidden when held in Archer's hand)
-    make_mesh_obj("StormBowstring", bm_cyl(0.006, 0.006, 1.66, 8), mats["storm_sinew"], loc=(-0.08, 0, 0), parent=root)
+    if include_string:
+        make_mesh_obj("StormBowstring", bm_cyl(0.006, 0.006, 1.66, 8), mats["storm_sinew"], loc=(-0.08, 0, 0), parent=root)
     if include_arrow:
         make_mesh_obj("ArrowShaft", bm_cyl(0.010, 0.010, 0.80, 10), mats["obsidian_iron"], loc=(0.21, 0, 0), rot=(0, math.radians(90), 0), parent=root)
         make_mesh_obj("ArrowTuskHead", bm_cyl(0.034, 0.002, 0.14, 6), mats["ivory_tusk"], loc=(0.64, 0, 0), rot=(0, math.radians(90), 0), parent=root, smooth=False)
@@ -832,9 +841,9 @@ def export_equipped_boar_weapons(mats):
     bpy.data.objects.remove(axe_mesh, do_unlink=True)
     print("[BoarBossGear] Exported EquippedMeshes/Weapon_BoarTuskAxe_Equipped.fbx")
 
-    # 2. Archer Equipped BoarTuskBow (no static arrow):
+    # 2. Archer Equipped BoarTuskBow (no static arrow or rigid string — live pulled string rendered in Unity!):
     #    Pre-aligned for Unity Hand_L bone-local (X=thin, Y_fbx=-limbs -> Hand_L Z, Z_fbx=forward -> Hand_L +Y)
-    bow_root = build_boar_tusk_bow(mats, include_arrow=False)
+    bow_root = build_boar_tusk_bow(mats, include_arrow=False, include_string=False)
     perm_bow = Matrix((
         (0.0, 1.0, 0.0, 0.0),
         (0.0, 0.0, 1.0, 0.0),
@@ -862,6 +871,33 @@ def export_equipped_boar_weapons(mats):
     export_fbx(star_mesh, "Weapon_BoarTuskShuriken_Equipped.fbx", out_dir=EQUIPPED_DIR)
     bpy.data.objects.remove(star_mesh, do_unlink=True)
     print("[BoarBossGear] Exported EquippedMeshes/Weapon_BoarTuskShuriken_Equipped.fbx")
+
+    # 4. Ninja Thrown Projectile BoarTuskShuriken:
+    #    Pre-aligned flat in Unity X-Z horizontal disc (Y=thin thickness) so Projectile.cs Y-spin
+    #    rotates cleanly like a razor throwing star (~0.46m diameter) with subtle spin-slash ring!
+    proj_root = build_boar_tusk_shuriken(mats)
+    bm_ring = bmesh.new()
+    segs_r = 36
+    ring_in = []
+    ring_out = []
+    for i in range(segs_r):
+        ang = (i / segs_r) * math.tau
+        c, s = math.cos(ang), math.sin(ang)
+        ring_in.append(bm_ring.verts.new((c * 0.30, 0.0, s * 0.30)))
+        ring_out.append(bm_ring.verts.new((c * 0.445, 0.0, s * 0.445)))
+    for i in range(segs_r):
+        in_n = (i + 1) % segs_r
+        bm_ring.faces.new((ring_in[i], ring_out[i], ring_out[in_n], ring_in[in_n]))
+    make_mesh_obj("BoarSpinSlashFX", bm_ring, mats["spin_blur"], parent=proj_root, smooth=True)
+
+    proj_xf = (
+        Matrix.Scale(0.54, 4)
+        @ Matrix.Rotation(math.radians(90.0), 4, "X")
+    )
+    proj_mesh = bake_hierarchy_into_single_mesh(proj_root, "Weapon_BoarTuskShuriken_Proj", proj_xf)
+    export_fbx(proj_mesh, "Weapon_BoarTuskShuriken_Proj.fbx", out_dir=EQUIPPED_DIR)
+    bpy.data.objects.remove(proj_mesh, do_unlink=True)
+    print("[BoarBossGear] Exported EquippedMeshes/Weapon_BoarTuskShuriken_Proj.fbx")
 
 
 def delete_hierarchy(root_obj):

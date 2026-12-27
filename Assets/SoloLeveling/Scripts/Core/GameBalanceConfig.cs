@@ -65,7 +65,7 @@ namespace SoloLeveling.Core
 
         [Header("Debug Safety Guards (Must remain OFF in real gameplay)")]
         public bool allowDebugInfiniteHealth = true;
-        public bool allowDebugInfiniteSkillPoints = false;
+        public bool allowDebugInfiniteSkillPoints = true;
 
         // =====================================================================
         // 1. XP CURVE, LEVEL-UP & ANTI-FARMING

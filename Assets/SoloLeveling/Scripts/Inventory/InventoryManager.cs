@@ -650,6 +650,13 @@ namespace SoloLeveling.Inventory
         public bool TrySalvageItem(ItemInstance item, EquipmentSlot equippedSlotIfAny = EquipmentSlot.None)
         {
             if (item == null) return false;
+            if (!string.IsNullOrEmpty(item.definitionId) &&
+                (item.definitionId == "mat_witch_emerald" || item.definitionId.StartsWith("emerald_boss_")))
+            {
+                if (HunterStats.Instance != null)
+                    HunterStats.Instance.NotifySystem($"{item.GetDisplayName()} este un obiect cheie de sanctuar și nu poate fi distrus.");
+                return false;
+            }
             long essence = item.GetSalvageEssenceValue();
 
             if (equippedSlotIfAny != EquipmentSlot.None)

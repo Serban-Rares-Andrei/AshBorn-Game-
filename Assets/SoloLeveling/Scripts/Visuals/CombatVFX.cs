@@ -37,19 +37,50 @@ namespace SoloLeveling.Visuals
         }
     }
 
+    public class TransientBakedMeshOwner : MonoBehaviour
+    {
+        public Mesh ownedMesh;
+
+        private void OnDestroy()
+        {
+            if (ownedMesh != null) Destroy(ownedMesh);
+        }
+    }
+
     public class TransientVFX : MonoBehaviour
     {
         public float duration = 0.25f;
         public Vector3 startScale = Vector3.one;
         public Vector3 endScale = Vector3.one * 2f;
+        public Color baseColor = Color.white;
+        public bool fadeAlpha;
 
         private float _elapsed;
+        private Renderer _rend;
+        private MaterialPropertyBlock _mpb;
+
+        private void Awake()
+        {
+            _rend = GetComponent<Renderer>();
+        }
 
         private void Update()
         {
             _elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(_elapsed / Mathf.Max(0.01f, duration));
-            transform.localScale = Vector3.Lerp(startScale, endScale, t);
+            float eased = 1f - Mathf.Pow(1f - t, 2.2f);
+            transform.localScale = Vector3.Lerp(startScale, endScale, eased);
+
+            if (fadeAlpha && _rend != null)
+            {
+                if (_mpb == null) _mpb = new MaterialPropertyBlock();
+                _rend.GetPropertyBlock(_mpb);
+                Color c = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * (1f - t));
+                _mpb.SetColor("_BaseColor", c);
+                _mpb.SetColor("_Color", c);
+                _rend.SetPropertyBlock(_mpb);
+            }
+
             if (_elapsed >= duration) Destroy(gameObject);
         }
     }
@@ -57,11 +88,15 @@ namespace SoloLeveling.Visuals
     public static class CombatVFX
     {
         private static Texture2D _softRadialTex;
+        private static Texture2D _shockwaveRingTex;
         private static Texture2D _smokeCloudTex;
         private static Material _sparkParticleMat;
         private static Material _dustParticleMat;
+        private static Material _ringAlphaMat;
+        private static Material _ringGlowMat;
         private static Material _smokeCloudMat;
         private static Material _smokeGlowCloudMat;
+        private static Material _shadowCloneMat;
 
         private static Texture2D GetSoftRadialTexture()
         {
@@ -159,6 +194,72 @@ namespace SoloLeveling.Visuals
             return mat;
         }
 
+        private static Texture2D GetShockwaveRingTexture()
+        {
+            if (_shockwaveRingTex != null) return _shockwaveRingTex;
+            const int size = 96;
+            _shockwaveRingTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            _shockwaveRingTex.wrapMode = TextureWrapMode.Clamp;
+            _shockwaveRingTex.filterMode = FilterMode.Bilinear;
+            Color[] cols = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = ((float)y / (size - 1)) * 2f - 1f;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = ((float)x / (size - 1)) * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float outerFade = Mathf.SmoothStep(0.98f, 0.78f, r);
+                    float innerHollow = Mathf.SmoothStep(0.48f, 0.74f, r);
+                    float corePeak = Mathf.Exp(-Mathf.Pow((r - 0.76f) / 0.11f, 2f));
+                    float alpha = Mathf.Clamp01(outerFade * innerHollow * (0.45f + 0.55f * corePeak));
+                    cols[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+            _shockwaveRingTex.SetPixels(cols);
+            _shockwaveRingTex.Apply();
+            return _shockwaveRingTex;
+        }
+
+        private static Material GetShockwaveRingMat(bool additiveGlow)
+        {
+            if (additiveGlow && _ringGlowMat != null) return _ringGlowMat;
+            if (!additiveGlow && _ringAlphaMat != null) return _ringAlphaMat;
+
+            var mat = CreateParticleMaterial(GetShockwaveRingTexture(), additiveGlow);
+            if (additiveGlow) _ringGlowMat = mat;
+            else _ringAlphaMat = mat;
+            return mat;
+        }
+
+        private static Material GetDarkShadowCloneMaterial()
+        {
+            if (_shadowCloneMat != null) return _shadowCloneMat;
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = new Material(sh);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", 5f);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", 10f);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 1f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = 2950;
+
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.018f, 0.018f, 0.024f, 0.86f));
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", new Color(0.018f, 0.018f, 0.024f, 0.86f));
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.25f);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.1f);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", new Color(0.08f, 0.012f, 0.020f));
+            }
+            _shadowCloneMat = mat;
+            return _shadowCloneMat;
+        }
+
         public static Material GetSmokeCloudMat(bool additiveGlow)
         {
             if (additiveGlow && _smokeGlowCloudMat != null) return _smokeGlowCloudMat;
@@ -250,57 +351,374 @@ namespace SoloLeveling.Visuals
         }
 
         /// <summary>
-        /// Spawns a dense, full-gray, slightly transparent Ninja Shadow-Smoke burst (no red sparks).
+        /// Spawns a dense, dark-abyssal billowing FBM smoke burst for Ninja Shadow Dash.
         /// </summary>
         public static void SpawnShadowSmokeBurst(Vector3 pos, int count = 44)
         {
             var go = new GameObject("NinjaShadowSmokeVFX");
-            go.transform.position = pos + Vector3.up * 0.85f;
+            go.transform.position = pos + Vector3.up * 0.88f;
 
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
             main.playOnAwake = false;
             main.loop = false;
-            main.duration = 0.95f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.95f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.8f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.70f, 1.45f);
+            main.duration = 0.85f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.82f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.75f, 2.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.85f, 1.65f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.gravityModifier = -0.10f;
+            main.gravityModifier = -0.14f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.52f, 0.54f, 0.57f, 0.54f),
-                new Color(0.72f, 0.74f, 0.77f, 0.44f));
+                new Color(0.04f, 0.04f, 0.055f, 0.82f),
+                new Color(0.14f, 0.14f, 0.17f, 0.70f));
 
             var emission = ps.emission;
             emission.enabled = true;
             emission.rateOverTime = 0f;
             emission.SetBursts(new[]
             {
-                new ParticleSystem.Burst(0f, (short)count),
-                new ParticleSystem.Burst(0.04f, (short)Mathf.Max(10, count / 3))
+                new ParticleSystem.Burst(0f, (short)Mathf.Max(14, count / 2)),
+                new ParticleSystem.Burst(0.04f, (short)Mathf.Max(8, count / 4))
             });
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.58f;
+            shape.radius = 0.54f;
+
+            var rot = ps.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-1.3f, 1.3f);
 
             var sizeOverLife = ps.sizeOverLifetime;
             sizeOverLife.enabled = true;
-            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.80f, 1f, 1.55f));
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.65f),
+                new Keyframe(0.35f, 1.15f),
+                new Keyframe(1f, 1.75f)));
 
             var colOverLife = ps.colorOverLifetime;
             colOverLife.enabled = true;
             var grad = new Gradient();
             grad.SetKeys(
-                new[] { new GradientColorKey(new Color(0.68f, 0.70f, 0.73f), 0f), new GradientColorKey(new Color(0.52f, 0.54f, 0.57f), 1f) },
-                new[] { new GradientAlphaKey(0.54f, 0f), new GradientAlphaKey(0.40f, 0.45f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientColorKey(new Color(0.12f, 0.12f, 0.15f), 0f), new GradientColorKey(new Color(0.03f, 0.03f, 0.04f), 1f) },
+                new[] { new GradientAlphaKey(0.84f, 0f), new GradientAlphaKey(0.58f, 0.42f), new GradientAlphaKey(0f, 1f) });
             colOverLife.color = grad;
 
-            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = GetParticleMat(false);
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.sortMode = ParticleSystemSortMode.Distance;
+            psr.sharedMaterial = GetSmokeCloudMat(false);
             ps.Play();
-            Object.Destroy(go, 1.45f);
+            Object.Destroy(go, 1.35f);
+        }
+
+        /// <summary>
+        /// Spawns a dark shadow slipstream between teleport takeoff and arrival positions.
+        /// </summary>
+        public static void SpawnDarkBlinkTrail(Vector3 startPos, Vector3 endPos)
+        {
+            Vector3 delta = endPos - startPos;
+            float dist = delta.magnitude;
+            if (dist < 0.4f) return;
+
+            Vector3 dir = delta / dist;
+            Vector3 mid = (startPos + endPos) * 0.5f + Vector3.up * 0.95f;
+            Quaternion look = Quaternion.LookRotation(dir, Vector3.up);
+
+            // 1. Dark wispy shadow wake along the dash path
+            var smokeGo = new GameObject("DarkBlinkWakeSmokeVFX");
+            smokeGo.transform.SetPositionAndRotation(mid, look);
+            var psSmoke = smokeGo.AddComponent<ParticleSystem>();
+            psSmoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var sm = psSmoke.main;
+            sm.playOnAwake = false;
+            sm.loop = false;
+            sm.duration = 0.55f;
+            sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.58f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.4f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.75f, 1.35f);
+            sm.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            sm.gravityModifier = -0.10f;
+            sm.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.03f, 0.03f, 0.045f, 0.80f),
+                new Color(0.11f, 0.11f, 0.14f, 0.65f));
+
+            var se = psSmoke.emission;
+            se.rateOverTime = 0f;
+            se.SetBursts(new[] { new ParticleSystem.Burst(0f, 18) });
+
+            var ssh = psSmoke.shape;
+            ssh.shapeType = ParticleSystemShapeType.Box;
+            ssh.scale = new Vector3(0.42f, 0.55f, dist * 0.88f);
+
+            var scol = psSmoke.colorOverLifetime;
+            scol.enabled = true;
+            var sgrad = new Gradient();
+            sgrad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.09f, 0.09f, 0.12f), 0f), new GradientColorKey(new Color(0.02f, 0.02f, 0.03f), 1f) },
+                new[] { new GradientAlphaKey(0.80f, 0f), new GradientAlphaKey(0.48f, 0.45f), new GradientAlphaKey(0f, 1f) });
+            scol.color = sgrad;
+
+            smokeGo.GetComponent<ParticleSystemRenderer>().sharedMaterial = GetSmokeCloudMat(false);
+            psSmoke.Play();
+            Object.Destroy(smokeGo, 0.95f);
+
+            // 2. Sharp crimson-ash speed lines cutting through the shadow wake
+            var streakGo = new GameObject("DarkBlinkSlashLinesVFX");
+            streakGo.transform.SetPositionAndRotation(mid, look);
+            var psStreak = streakGo.AddComponent<ParticleSystem>();
+            psStreak.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var stm = psStreak.main;
+            stm.playOnAwake = false;
+            stm.loop = false;
+            stm.duration = 0.25f;
+            stm.simulationSpace = ParticleSystemSimulationSpace.World;
+            stm.startLifetime = new ParticleSystem.MinMaxCurve(0.14f, 0.24f);
+            stm.startSpeed = new ParticleSystem.MinMaxCurve(9f, 16f);
+            stm.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.08f);
+            stm.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.76f, 0.10f, 0.14f, 0.72f),
+                new Color(0.55f, 0.58f, 0.66f, 0.58f));
+
+            var ste = psStreak.emission;
+            ste.rateOverTime = 0f;
+            ste.SetBursts(new[] { new ParticleSystem.Burst(0f, 16) });
+
+            var stsh = psStreak.shape;
+            stsh.shapeType = ParticleSystemShapeType.Box;
+            stsh.scale = new Vector3(0.55f, 0.75f, dist * 0.7f);
+
+            var stcol = psStreak.colorOverLifetime;
+            stcol.enabled = true;
+            var stgrad = new Gradient();
+            stgrad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.86f, 0.16f, 0.20f), 0f), new GradientColorKey(new Color(0.24f, 0.26f, 0.34f), 1f) },
+                new[] { new GradientAlphaKey(0.78f, 0f), new GradientAlphaKey(0f, 1f) });
+            stcol.color = stgrad;
+
+            var stPsr = streakGo.GetComponent<ParticleSystemRenderer>();
+            stPsr.renderMode = ParticleSystemRenderMode.Stretch;
+            stPsr.velocityScale = 0.045f;
+            stPsr.lengthScale = 4.2f;
+            stPsr.sharedMaterial = GetParticleMat(true);
+            psStreak.Play();
+            Object.Destroy(streakGo, 0.55f);
+        }
+
+        /// <summary>
+        /// Spawns a dark posed shadow-silhouette clone (baked from the Ninja's actual meshes)
+        /// wrapped in swirling pitch-black FBM shadow smoke & subtle crimson shadow embers.
+        /// </summary>
+        public static GameObject SpawnDarkShadowCloneVFX(
+            Vector3 clonePos,
+            Quaternion cloneRot,
+            IReadOnlyList<Renderer> sourceRenderers)
+        {
+            var root = new GameObject("NinjaDarkShadowClone");
+            root.transform.SetPositionAndRotation(clonePos, cloneRot);
+
+            var silhouettePivot = new GameObject("SilhouettePivot");
+            silhouettePivot.transform.SetParent(root.transform, false);
+
+            Material shadowMat = GetDarkShadowCloneMaterial();
+            int bakedCount = 0;
+
+            if (sourceRenderers != null)
+            {
+                for (int i = 0; i < sourceRenderers.Count; i++)
+                {
+                    Renderer src = sourceRenderers[i];
+                    if (src == null) continue;
+
+                    Mesh cloneMesh = null;
+                    if (src is SkinnedMeshRenderer smr)
+                    {
+                        cloneMesh = new Mesh();
+                        cloneMesh.name = $"BakedShadow_{src.name}";
+                        smr.BakeMesh(cloneMesh, true);
+                    }
+                    else
+                    {
+                        var mf = src.GetComponent<MeshFilter>();
+                        if (mf != null && mf.sharedMesh != null)
+                        {
+                            cloneMesh = mf.sharedMesh;
+                        }
+                    }
+
+                    if (cloneMesh == null) continue;
+
+                    var partGo = new GameObject($"ShadowPart_{src.name}");
+                    partGo.transform.SetParent(silhouettePivot.transform, false);
+                    partGo.transform.SetPositionAndRotation(src.transform.position, src.transform.rotation);
+                    partGo.transform.localScale = src is SkinnedMeshRenderer ? Vector3.one : src.transform.lossyScale;
+
+                    var outMf = partGo.AddComponent<MeshFilter>();
+                    outMf.sharedMesh = cloneMesh;
+                    if (src is SkinnedMeshRenderer)
+                    {
+                        var cleanup = partGo.AddComponent<TransientBakedMeshOwner>();
+                        cleanup.ownedMesh = cloneMesh;
+                    }
+                    var outMr = partGo.AddComponent<MeshRenderer>();
+                    outMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    outMr.receiveShadows = false;
+
+                    int matCount = Mathf.Max(1, src.sharedMaterials != null ? src.sharedMaterials.Length : 1);
+                    var mats = new Material[matCount];
+                    for (int m = 0; m < matCount; m++) mats[m] = shadowMat;
+                    outMr.sharedMaterials = mats;
+                    bakedCount++;
+                }
+            }
+
+            if (bakedCount == 0)
+            {
+                var fallback = ModelBuilder.CreateArmorMeshPart(
+                    ArmorShape.CuirassBreastplate,
+                    silhouettePivot.transform,
+                    "ShadowCoreFallback",
+                    Vector3.up * 1.15f,
+                    Vector3.one,
+                    shadowMat);
+                fallback.transform.localRotation = Quaternion.identity;
+            }
+
+            // Creeping obsidian shadow pool beneath the clone
+            var pool = ModelBuilder.CreateArmorMeshPart(
+                ArmorShape.FlatCircularDisc,
+                root.transform,
+                "ShadowCloneGroundPool",
+                Vector3.up * 0.045f,
+                new Vector3(1.55f, 1f, 1.55f),
+                GetParticleMat(false));
+            var poolRend = pool.GetComponent<Renderer>();
+            if (poolRend != null)
+            {
+                poolRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                poolRend.receiveShadows = false;
+                var mpb = new MaterialPropertyBlock();
+                Color poolCol = new Color(0.02f, 0.02f, 0.03f, 0.85f);
+                mpb.SetColor("_BaseColor", poolCol);
+                mpb.SetColor("_Color", poolCol);
+                poolRend.SetPropertyBlock(mpb);
+            }
+
+            // Rising dark FBM shadow smoke column coiling around the clone silhouette
+            var smokeGo = new GameObject("ShadowCloneMistVFX");
+            smokeGo.transform.SetParent(root.transform, false);
+            smokeGo.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+            smokeGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            var ps = smokeGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.duration = 0.6f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.52f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.9f, 2.0f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.75f, 1.35f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.025f, 0.025f, 0.035f, 0.88f),
+                new Color(0.09f, 0.09f, 0.12f, 0.75f));
+
+            var em = ps.emission;
+            em.rateOverTime = 36f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, 16) });
+
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Cone;
+            sh.angle = 12f;
+            sh.radius = 0.42f;
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            vel.orbitalZ = 3.6f;
+            vel.radial = -0.35f;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.08f, 0.08f, 0.11f), 0f), new GradientColorKey(new Color(0.015f, 0.015f, 0.02f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.86f, 0.2f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            smokeGo.GetComponent<ParticleSystemRenderer>().sharedMaterial = GetSmokeCloudMat(false);
+            ps.Play();
+
+            return root;
+        }
+
+        /// <summary>
+        /// Dark abyssal detonation for Ninja's Shadow Clone: pitch-black billowing FBM smoke vortex,
+        /// crimson-steel shadow blade streaks, and expanding dark shockwave rings.
+        /// </summary>
+        public static void SpawnDarkShadowDetonation(Vector3 clonePos, float radius = 3.8f)
+        {
+            // 1. Thick pitch-black FBM smoke eruption
+            SpawnShadowSmokeBurst(clonePos, 56);
+
+            // 2. Crisp dark shockwave ring + tight blood-crimson edge ring
+            SpawnShockwaveRing(clonePos, new Color(0.06f, 0.06f, 0.09f, 0.92f), radius * 1.48f, 0.34f);
+            SpawnShockwaveRing(clonePos + Vector3.up * 0.02f, new Color(0.78f, 0.10f, 0.15f, 0.78f), radius * 1.25f, 0.26f);
+
+            // 3. Radial razor-slash shadow & dark-crimson ember streaks bursting outward
+            var slashGo = new GameObject("DarkShadowDetonationSlashesVFX");
+            slashGo.transform.position = clonePos + Vector3.up * 0.95f;
+            var psSlash = slashGo.AddComponent<ParticleSystem>();
+            psSlash.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var sm = psSlash.main;
+            sm.playOnAwake = false;
+            sm.loop = false;
+            sm.duration = 0.42f;
+            sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(9.5f, 17.5f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+            sm.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.84f, 0.10f, 0.14f, 0.92f),
+                new Color(0.48f, 0.52f, 0.62f, 0.85f));
+
+            var se = psSlash.emission;
+            se.rateOverTime = 0f;
+            se.SetBursts(new[] { new ParticleSystem.Burst(0f, 26) });
+
+            var ssh = psSlash.shape;
+            ssh.shapeType = ParticleSystemShapeType.Sphere;
+            ssh.radius = 0.22f;
+
+            var scol = psSlash.colorOverLifetime;
+            scol.enabled = true;
+            var sgrad = new Gradient();
+            sgrad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.95f, 0.18f, 0.22f), 0f), new GradientColorKey(new Color(0.14f, 0.14f, 0.18f), 1f) },
+                new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.65f, 0.45f), new GradientAlphaKey(0f, 1f) });
+            scol.color = sgrad;
+
+            var sPsr = slashGo.GetComponent<ParticleSystemRenderer>();
+            sPsr.renderMode = ParticleSystemRenderMode.Stretch;
+            sPsr.velocityScale = 0.048f;
+            sPsr.lengthScale = 3.8f;
+            sPsr.sharedMaterial = GetParticleMat(true);
+            psSlash.Play();
+            Object.Destroy(slashGo, 0.65f);
+
+            // 4. Ground dark embers & brief crimson-shadow impact flash
+            var flashGo = new GameObject("DarkShadowDetonationLight");
+            flashGo.transform.position = clonePos + Vector3.up * 0.95f;
+            var light = flashGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(0.72f, 0.12f, 0.16f);
+            light.range = 5.0f;
+            light.intensity = 3.6f;
+            light.shadows = LightShadows.None;
+            Object.Destroy(flashGo, 0.14f);
         }
 
         public static void SpawnHitSparks(Vector3 hitPos, Color color, int count = 12)
@@ -620,15 +1038,48 @@ namespace SoloLeveling.Visuals
             SpawnSandDustCloud(worldPos - Vector3.up * 0.9f, 0.7f);
         }
 
-        public static void SpawnShockwaveRing(Vector3 groundPos, Color color, float maxDiameter = 8f, float duration = 0.35f)
+        public static void SpawnShockwaveRing(Vector3 groundPos, Color color, float maxDiameter = 8f, float duration = 0.35f, bool includeDust = true)
         {
-            SpawnSandDustCloud(groundPos, Mathf.Clamp(maxDiameter * 0.25f, 0.9f, 2.2f));
+            if (includeDust)
+            {
+                SpawnSandDustCloud(groundPos, Mathf.Clamp(maxDiameter * 0.22f, 0.75f, 1.9f));
+            }
 
-            var go = ModelBuilder.CreateArmorMeshPart(ArmorShape.FlatCircularDisc, null, "ShockwaveDustRing", groundPos + Vector3.up * 0.08f, Vector3.one * 0.5f, GetParticleMat(false));
+            bool isDarkTone = color.r < 0.25f && color.g < 0.25f && color.b < 0.25f;
+            var go = ModelBuilder.CreateArmorMeshPart(
+                ArmorShape.FlatCircularDisc,
+                null,
+                "ShockwaveDustRing",
+                groundPos + Vector3.up * 0.08f,
+                Vector3.one * 0.5f,
+                GetShockwaveRingMat(additiveGlow: !isDarkTone));
+            var rend = go.GetComponent<Renderer>();
+            if (rend != null)
+            {
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rend.receiveShadows = false;
+                var mpb = new MaterialPropertyBlock();
+                mpb.SetColor("_BaseColor", color);
+                mpb.SetColor("_Color", color);
+                rend.SetPropertyBlock(mpb);
+            }
             var vfx = go.AddComponent<TransientVFX>();
             vfx.duration = duration;
             vfx.startScale = new Vector3(0.6f, 1f, 0.6f);
             vfx.endScale = new Vector3(maxDiameter, 1f, maxDiameter);
+            vfx.baseColor = color;
+            vfx.fadeAlpha = true;
+        }
+
+        private static void DisableMeshShadows(GameObject go)
+        {
+            if (go == null) return;
+            var rend = go.GetComponent<Renderer>();
+            if (rend != null)
+            {
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rend.receiveShadows = false;
+            }
         }
 
         public static void AttachTrail(GameObject projectile, Color color, float startWidth = 0.08f, float time = 0.14f)
@@ -758,6 +1209,7 @@ namespace SoloLeveling.Visuals
                 Vector3.zero,
                 new Vector3(0.22f, 1f, 1.95f),
                 GetParticleMat(additiveGlow: true));
+            DisableMeshShadows(mainCrack);
             var crackAnim = mainCrack.AddComponent<TransientVFX>();
             crackAnim.duration = 0.42f;
             crackAnim.startScale = new Vector3(0.14f, 1f, 0.75f);
@@ -773,6 +1225,7 @@ namespace SoloLeveling.Visuals
                     new Vector3(side * 0.18f, 0.005f, 0.22f),
                     new Vector3(0.09f, 1f, 0.95f),
                     GetParticleMat(additiveGlow: true));
+                DisableMeshShadows(branch);
                 branch.transform.localRotation = Quaternion.Euler(0f, side * 24f, 0f);
                 var bAnim = branch.AddComponent<TransientVFX>();
                 bAnim.duration = 0.36f;
@@ -788,6 +1241,7 @@ namespace SoloLeveling.Visuals
                 bladeGroundPos + Vector3.up * 0.055f,
                 Vector3.one * 0.4f,
                 GetParticleMat(additiveGlow: true));
+            DisableMeshShadows(tightPulse);
             var pulseVfx = tightPulse.AddComponent<TransientVFX>();
             pulseVfx.duration = 0.24f;
             pulseVfx.startScale = new Vector3(0.45f, 1f, 0.45f);

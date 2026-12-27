@@ -44,6 +44,7 @@ namespace SoloLeveling.Player
         private Vector3 _velocity;
         private Vector3 _smoothedPlanarVel;
         private Vector3 _dashDirection;
+        private Vector3 _ninjaDashStartPos;
         private bool _dashBrakingDustSpawned;
         private bool _archerRollTrailDustSpawned;
         private bool _ninjaTeleportPending;
@@ -419,7 +420,21 @@ namespace SoloLeveling.Player
         private GameObject _boarEquippedBowHolder;
         private GameObject _boarEquippedNinjaShurikenHolder;
         private Transform _archerHandLBone;
+        private Transform _archerHandRBone;
         private Renderer _archerDefaultBowRenderer;
+        private Transform _bowStringTopAnchor;
+        private Transform _bowStringBotAnchor;
+        private Transform _bowStringRestMidAnchor;
+        private Transform _bowArrowPassAnchor;
+        private LineRenderer _archerLiveBowstringLine;
+        private Material _archerLiveStringMat;
+        private GameObject _archerDrawnArrow;
+        private Renderer _archerDrawnArrowHeadRend;
+        private Renderer _archerDrawnArrowFletchRend;
+        private float _bowStringTwangTimer;
+        private float _bowStringTwangDuration = 0.22f;
+        private Vector3 _bowLastPullAxis = Vector3.back;
+        private static Material _invisibleBowstringMat;
         private Transform _ninjaHeldShurikenBone;
         private Renderer _ninjaDefaultHeldShurikenRenderer;
         private bool _ninjaBodyVisible = true;
@@ -524,6 +539,8 @@ namespace SoloLeveling.Player
 
                 if (_boarEquippedBowHolder != null)
                     _boarEquippedBowHolder.SetActive(useBoarBow);
+
+                UpdateLiveBowstringAnchors(useBoarBow);
             }
 
             // 3. NINJA (Shadow_Ninja): Gorgoroth Quad-Tusk Star mounted onto Held_Shuriken bone
@@ -559,14 +576,13 @@ namespace SoloLeveling.Player
             if (GetEquippedMainHandId() == "wpn_stormtusk_shuriken")
             {
                 if (_cachedBoarShurikenRes == null)
-                    _cachedBoarShurikenRes = Resources.Load<GameObject>("LootMeshes/Weapon_BoarTuskShuriken_Drop");
+                    _cachedBoarShurikenRes = Resources.Load<GameObject>("EquippedMeshes/Weapon_BoarTuskShuriken_Proj");
                 if (_cachedBoarShurikenRes != null)
                 {
                     var holder = new GameObject("BoarTuskShurikenProj");
                     holder.transform.position = spawnPos;
                     GameObject inst = Instantiate(_cachedBoarShurikenRes, holder.transform, false);
-                    inst.transform.localPosition = Vector3.zero;
-                    inst.transform.localScale = Vector3.one * 0.92f;
+                    inst.transform.localScale = Vector3.one;
                     SoloLeveling.Inventory.WorldLootDrop.ApplyBoarTrophyUrpMaterials(inst);
                     return holder;
                 }
@@ -868,6 +884,7 @@ namespace SoloLeveling.Player
                     {
                         _dashTimer = 0.34f;
                         _dashCdTimer = Mathf.Max(0.75f, (cfg.ninjaDashCooldown + bonuses.dashFlatCooldownPenalty) * (1f - dashCdr));
+                        _ninjaDashStartPos = transform.position;
                         _ninjaTeleportPending = true;
                         _ninjaTeleportTimer = 0.12f;
                         if (bonuses.ambushBuffDuration > 0f) _ninjaAmbushTimer = bonuses.ambushBuffDuration;
@@ -887,7 +904,7 @@ namespace SoloLeveling.Player
                         }
                         if (bonuses.hasShadowDashClone)
                         {
-                            StartCoroutine(NinjaShadowCloneDetonateRoutine(transform.position));
+                            StartCoroutine(NinjaShadowCloneDetonateRoutine(transform.position, transform.rotation));
                         }
                         CombatVFX.SpawnShadowSmokeBurst(transform.position, 44);
                         SetNinjaBodyVisible(false);
@@ -936,6 +953,7 @@ namespace SoloLeveling.Player
                         {
                             _ninjaTeleportPending = false;
                             _cc.Move(_dashDirection * (6.8f + bonuses.shadowBlinkExtraDistance));
+                            CombatVFX.SpawnDarkBlinkTrail(_ninjaDashStartPos, transform.position);
                             CombatVFX.SpawnShadowSmokeBurst(transform.position, 48);
                             SetNinjaBodyVisible(true);
                             if (_activeFbxAnimator != null)
@@ -1143,6 +1161,8 @@ namespace SoloLeveling.Player
             _bowChargeTime = 0f;
             _bowFullChargeCuePlayed = false;
             _archerInstantDrawReady = false;
+            _bowStringTwangTimer = _bowStringTwangDuration;
+            if (_archerDrawnArrow != null) _archerDrawnArrow.SetActive(false);
             if (_activeFbxAnimator != null) _activeFbxAnimator.SetBool(HashIsAiming, false);
 
             bool blightedShot = (chargeT >= 0.92f && bonuses.blightedFullChargeBonus > 0f);
@@ -1171,7 +1191,7 @@ namespace SoloLeveling.Player
                 }
                 if (bonuses.hasShadowEchoArrows)
                 {
-                    PerformRangedAttack(WeaponType.Bow, 2, 7.5f, dmgMult * 0.32f, arrowSpeed * 1.05f, triggerAttackAnim: false, darkTrail: true);
+                    StartCoroutine(ArcherShadowEchoArrowsRoutine(dmgMult * 0.32f, arrowSpeed * 1.05f, pierceCount, markOnHit));
                 }
             }
         }
@@ -1421,7 +1441,7 @@ namespace SoloLeveling.Player
                     float drain = Mathf.Max(1f, stats.maxHP * bonuses.abyssalFinisherHpCostPct);
                     stats.currentHP = Mathf.Max(1f, stats.currentHP - drain);
                 }
-                CombatVFX.SpawnShockwaveRing(origin, new Color(0.58f, 0.22f, 0.90f), 3.4f, 0.24f);
+                CombatVFX.SpawnShockwaveRing(origin, new Color(0.58f, 0.22f, 0.90f), 3.4f, 0.24f, includeDust: false);
             }
 
             bool hitAnything = false;
@@ -1555,8 +1575,11 @@ namespace SoloLeveling.Player
                 else
                 {
                     GameObject starHolder = SpawnActiveNinjaShurikenInstance(spawnPos, "NinjaShurikenProj", 0.42f);
-                    Color trailCol = darkTrail ? new Color(0.68f, 0.20f, 0.95f, 0.88f) : new Color(0.95f, 0.28f, 0.22f, 0.72f);
-                    CombatVFX.AttachTrail(starHolder, trailCol, 0.08f, 0.14f);
+                    bool isBoarStar = GetEquippedMainHandId() == "wpn_stormtusk_shuriken";
+                    Color trailCol = darkTrail
+                        ? new Color(0.68f, 0.20f, 0.95f, 0.88f)
+                        : (isBoarStar ? new Color(1.0f, 0.50f, 0.16f, 0.86f) : new Color(0.95f, 0.28f, 0.22f, 0.72f));
+                    CombatVFX.AttachTrail(starHolder, trailCol, isBoarStar ? 0.11f : 0.08f, isBoarStar ? 0.20f : 0.14f);
                     var proj = starHolder.AddComponent<Projectile>();
                     proj.darkEmpower = darkTrail;
                     float starSpeed = 38f * Mathf.Max(1f, bonuses.shurikenVelocityMult);
@@ -2414,7 +2437,8 @@ namespace SoloLeveling.Player
                     dir = Quaternion.AngleAxis(ang, Vector3.up) * transform.forward;
                 }
                 GameObject starHolder = SpawnActiveNinjaShurikenInstance(spawnPos, "RazorNovaShuriken", 0.40f);
-                CombatVFX.AttachTrail(starHolder, new Color(0.95f, 0.25f, 0.35f, 0.85f), 0.08f, 0.16f);
+                bool isBoarStar = GetEquippedMainHandId() == "wpn_stormtusk_shuriken";
+                CombatVFX.AttachTrail(starHolder, isBoarStar ? new Color(1.0f, 0.50f, 0.16f, 0.88f) : new Color(0.95f, 0.25f, 0.35f, 0.85f), isBoarStar ? 0.11f : 0.08f, isBoarStar ? 0.20f : 0.16f);
                 var proj = starHolder.AddComponent<Projectile>();
                 proj.Launch(dir, dmg, false, WeaponType.Shuriken, 36f, true);
             }
@@ -2463,23 +2487,34 @@ namespace SoloLeveling.Player
             return result;
         }
 
+        private IEnumerator ArcherShadowEchoArrowsRoutine(float echoDmgMult, float echoSpeed, int pierceCount, bool markOnHit)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                yield return new WaitForSeconds(0.09f);
+                if (HunterStats.Instance == null || HunterStats.Instance.activeWeapon != WeaponType.Bow) yield break;
+                PerformRangedAttack(WeaponType.Bow, 1, 0f, echoDmgMult, echoSpeed, triggerAttackAnim: false, darkTrail: true, yawSpreadOffset: 0f, pierceCount: pierceCount, markOnHit: markOnHit);
+            }
+        }
+
         private IEnumerator KnightShadowPulseSingleRoutine(float pulseDamage, float radius)
         {
             yield return new WaitForSeconds(0.18f);
             var stats = HunterStats.Instance;
             if (stats == null) yield break;
-            CombatVFX.SpawnShockwaveRing(transform.position, new Color(0.56f, 0.18f, 0.90f), radius * 1.35f, 0.28f);
+            CombatVFX.SpawnShockwaveRing(transform.position, new Color(0.56f, 0.18f, 0.90f), radius * 1.35f, 0.28f, includeDust: false);
             if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("crit", 0.08f);
 
             stats.IsDarkSkillContext = true;
             try
             {
                 Collider[] hits = Physics.OverlapSphere(transform.position + Vector3.up * 0.8f, radius);
+                var seen = new System.Collections.Generic.HashSet<IDamageable>();
                 foreach (var col in hits)
                 {
                     if (col.CompareTag("Player")) continue;
                     var dmgTarget = col.GetComponentInParent<IDamageable>();
-                    if (dmgTarget != null)
+                    if (dmgTarget != null && seen.Add(dmgTarget))
                     {
                         Vector3 pt = col.ClosestPoint(transform.position);
                         dmgTarget.TakeHit(pulseDamage, false, pt, WeaponType.Melee);
@@ -2493,67 +2528,155 @@ namespace SoloLeveling.Player
             }
         }
 
-        private IEnumerator NinjaShadowCloneDetonateRoutine(Vector3 clonePos)
+        private static bool CanShadowClonePullTarget(IDamageable dmgTarget, out Transform enemyTransform)
         {
-            GameObject cloneMarker = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            cloneMarker.name = "NinjaShadowClone";
-            Destroy(cloneMarker.GetComponent<Collider>());
-            cloneMarker.transform.position = clonePos + Vector3.up * 0.95f;
-            cloneMarker.transform.localScale = new Vector3(0.52f, 0.85f, 0.52f);
-            var rend = cloneMarker.GetComponent<Renderer>();
-            if (rend != null)
+            enemyTransform = null;
+            if (!IsValidAliveKnightLeapTarget(dmgTarget, out Transform tr, out bool isRealEnemy) || !isRealEnemy)
+                return false;
+
+            if (dmgTarget is BoarHealthAndXP boar && (boar.isBoss || boar.rankCategory >= EnemyRankCategory.MiniBoss))
+                return false;
+            if (dmgTarget is SoloLeveling.World.MonsterEnemy monster && monster.isUltimateBoss)
+                return false;
+
+            enemyTransform = tr;
+            return true;
+        }
+
+        private IEnumerator NinjaShadowCloneDetonateRoutine(Vector3 clonePos, Quaternion cloneRot)
+        {
+            GameObject cloneRoot = CombatVFX.SpawnDarkShadowCloneVFX(clonePos, cloneRot, _ninjaBodyRenderers);
+            Transform silhouettePivot = cloneRoot != null ? cloneRoot.transform.Find("SilhouettePivot") : null;
+
+            const float fuseDuration = 0.55f;
+            const float pullRadius = 6.5f;
+            const float detonateRadius = 5.2f;
+
+            float elapsed = 0f;
+            var pullSet = new System.Collections.Generic.HashSet<IDamageable>();
+
+            while (elapsed < fuseDuration)
             {
-                var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.10f, 0.06f, 0.16f, 1f));
-                if (mat.HasProperty("_EmissionColor"))
+                float dt = Time.deltaTime;
+                elapsed += dt;
+
+                // Smooth dark gravity pull drawing non-boss enemies inward toward the clone
+                Collider[] pullCols = Physics.OverlapSphere(clonePos + Vector3.up * 0.8f, pullRadius);
+                pullSet.Clear();
+                for (int i = 0; i < pullCols.Length; i++)
                 {
-                    mat.EnableKeyword("_EMISSION");
-                    mat.SetColor("_EmissionColor", new Color(0.58f, 0.20f, 0.90f) * 1.6f);
+                    if (pullCols[i].CompareTag("Player")) continue;
+                    var dmgTarget = pullCols[i].GetComponentInParent<IDamageable>();
+                    if (dmgTarget == null || !pullSet.Add(dmgTarget)) continue;
+                    if (!CanShadowClonePullTarget(dmgTarget, out Transform enemyTr)) continue;
+
+                    Vector3 toClone = clonePos - enemyTr.position;
+                    toClone.y = 0f;
+                    float dist = toClone.magnitude;
+                    if (dist > 1.25f)
+                    {
+                        float step = Mathf.Min(dist - 1.25f, 4.2f * dt);
+                        Vector3 nextPos = enemyTr.position + (toClone / dist) * step;
+                        nextPos.y = SoloLeveling.World.WorldHeightField.GetHeight(nextPos.x, nextPos.z);
+                        enemyTr.position = nextPos;
+                    }
                 }
-                rend.sharedMaterial = mat;
+
+                if (silhouettePivot != null)
+                {
+                    float u = Mathf.Clamp01(elapsed / fuseDuration);
+                    if (u < 0.82f)
+                    {
+                        float sway = Mathf.Sin(elapsed * 32f) * 0.025f;
+                        silhouettePivot.localPosition = new Vector3(sway, -0.05f * u, 0f);
+                        silhouettePivot.localScale = Vector3.one * (1f + 0.03f * Mathf.Sin(elapsed * 22f));
+                    }
+                    else
+                    {
+                        float implodeT = (u - 0.82f) / 0.18f;
+                        float s = Mathf.Lerp(1.0f, 0.20f, implodeT * implodeT);
+                        silhouettePivot.localScale = new Vector3(s, Mathf.Lerp(1f, 1.20f, implodeT), s);
+                    }
+                }
+                yield return null;
             }
 
-            yield return new WaitForSeconds(0.45f);
-            if (cloneMarker != null) Destroy(cloneMarker);
+            if (cloneRoot != null) Destroy(cloneRoot);
 
-            CombatVFX.SpawnShadowSmokeBurst(clonePos, 52);
-            CombatVFX.SpawnShockwaveRing(clonePos, new Color(0.62f, 0.22f, 0.92f), 5.2f, 0.30f);
-            if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("shuriken", 0.12f);
+            CombatVFX.SpawnDarkShadowDetonation(clonePos, detonateRadius);
+            if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.08f, 0.13f);
 
             var stats = HunterStats.Instance;
-            if (stats == null) yield break;
-
-            var bonuses = stats.SkillBonuses;
-            if (bonuses.ninjaCloneVenomAndMp)
+            if (stats == null)
             {
-                stats.currentMP = Mathf.Min(stats.maxMP, stats.currentMP + 3f * stats.Balance.globalPlayerSustainMultiplier);
+                if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("shuriken", 0.12f);
+                yield break;
             }
 
-            float dmg = stats.GetShurikenDamage() * 0.85f;
+            var bonuses = stats.SkillBonuses;
+            float baseBlastDmg = stats.GetShurikenDamage() * 1.65f;
+            int hitCount = 0;
+            bool anyCrit = false;
+
             stats.IsDarkSkillContext = true;
             try
             {
-                Collider[] hits = Physics.OverlapSphere(clonePos + Vector3.up * 0.9f, 3.8f);
+                Collider[] hits = Physics.OverlapSphere(clonePos + Vector3.up * 0.9f, detonateRadius);
                 var seen = new System.Collections.Generic.HashSet<IDamageable>();
                 foreach (var col in hits)
                 {
                     if (col.CompareTag("Player")) continue;
                     var dmgTarget = col.GetComponentInParent<IDamageable>();
-                    if (dmgTarget != null && seen.Add(dmgTarget))
+                    if (dmgTarget == null || !seen.Add(dmgTarget)) continue;
+                    if (!IsValidAliveKnightLeapTarget(dmgTarget, out Transform targetTr, out _)) continue;
+
+                    hitCount++;
+                    bool crit = Random.value < stats.GetCritChance();
+                    if (crit) anyCrit = true;
+                    float dmg = baseBlastDmg * (crit ? stats.GetCritMultiplier() : 1f);
+                    Vector3 pt = col.ClosestPoint(clonePos + Vector3.up * 0.9f);
+                    dmgTarget.TakeHit(dmg, crit, pt, WeaponType.Shuriken);
+                    stats.OnSkillTreeHitFeedback(WeaponType.Shuriken, crit);
+
+                    // Shadow blast ruptures enemy armor lightly and applies Sovereign Venom if unlocked
+                    EnemyStatusDebuff.GetOrAdd(dmgTarget)?.ApplySunder(3.5f, 0.08f, 0.20f);
+                    if (bonuses.ninjaCloneVenomAndMp)
                     {
-                        Vector3 pt = col.ClosestPoint(clonePos);
-                        dmgTarget.TakeHit(dmg, false, pt, WeaponType.Shuriken);
-                        if (bonuses.ninjaCloneVenomAndMp)
-                        {
-                            EnemyStatusDebuff.GetOrAdd(dmgTarget)?.ApplyVenom(dmgTarget, dmg * 0.45f, 3.0f);
-                        }
-                        CombatVFX.SpawnHitSparks(pt, new Color(0.74f, 0.28f, 1.0f), 6);
+                        EnemyStatusDebuff.GetOrAdd(dmgTarget)?.ApplyVenom(dmgTarget, stats.GetShurikenDamage() * 0.65f, 3.0f);
                     }
+
+                    // Brief blast knockback on normal enemies
+                    if (CanShadowClonePullTarget(dmgTarget, out _) && targetTr != null)
+                    {
+                        Vector3 away = targetTr.position - clonePos;
+                        away.y = 0f;
+                        if (away.sqrMagnitude > 0.01f)
+                        {
+                            Vector3 pushed = targetTr.position + away.normalized * 0.65f;
+                            pushed.y = SoloLeveling.World.WorldHeightField.GetHeight(pushed.x, pushed.z);
+                            targetTr.position = pushed;
+                        }
+                    }
+
+                    CombatVFX.SpawnHitSparks(pt, crit ? new Color(1.0f, 0.35f, 0.28f) : new Color(0.84f, 0.12f, 0.16f), crit ? 12 : 8);
                 }
             }
             finally
             {
                 stats.IsDarkSkillContext = false;
+            }
+
+            if (bonuses.ninjaCloneVenomAndMp && hitCount > 0)
+            {
+                float mpGain = Mathf.Min(12f, hitCount * 4f) * stats.Balance.globalPlayerSustainMultiplier;
+                stats.currentMP = Mathf.Min(stats.maxMP, stats.currentMP + mpGain);
+                RestoreShurikenAmmo(1);
+                stats.NotifyStatsChanged();
+            }
+
+            if (ProceduralSFX.Instance != null)
+            {
+                ProceduralSFX.Instance.Play(anyCrit ? "crit" : "shuriken", 0.14f);
             }
         }
 
@@ -2611,6 +2734,7 @@ namespace SoloLeveling.Player
             _archerThighL = _archerShinL = _archerFootL = null;
             _archerThighR = _archerShinR = _archerFootR = null;
             _archerHandLBone = null;
+            _archerHandRBone = null;
             _archerDefaultBowRenderer = null;
             if (_archerInstance == null) return;
 
@@ -2620,6 +2744,7 @@ namespace SoloLeveling.Player
                 {
                     case "Hips": _archerHips = t; break;
                     case "Hand_L": _archerHandLBone = t; break;
+                    case "Hand_R": _archerHandRBone = t; break;
                     case "Thigh_L": _archerThighL = t; break;
                     case "Shin_L": _archerShinL = t; break;
                     case "Foot_L": _archerFootL = t; break;
@@ -2634,7 +2759,281 @@ namespace SoloLeveling.Player
                 if (r.name == "Archer_Bow")
                 {
                     _archerDefaultBowRenderer = r;
+                    HideStaticBowstringSubmesh(r);
                     break;
+                }
+            }
+
+            EnsureArcherLiveBowstringBuilt();
+            UpdateLiveBowstringAnchors(GetEquippedMainHandId() == "wpn_stormtusk_bow");
+        }
+
+        private static void HideStaticBowstringSubmesh(Renderer bowRenderer)
+        {
+            if (bowRenderer == null) return;
+            if (_invisibleBowstringMat == null)
+            {
+                Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+                _invisibleBowstringMat = new Material(sh) { name = "Archer_InvisibleStaticString" };
+                if (_invisibleBowstringMat.HasProperty("_Surface")) _invisibleBowstringMat.SetFloat("_Surface", 1f);
+                if (_invisibleBowstringMat.HasProperty("_SrcBlend")) _invisibleBowstringMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (_invisibleBowstringMat.HasProperty("_DstBlend")) _invisibleBowstringMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if (_invisibleBowstringMat.HasProperty("_ZWrite")) _invisibleBowstringMat.SetFloat("_ZWrite", 0f);
+                _invisibleBowstringMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                _invisibleBowstringMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                Color clearCol = new Color(0f, 0f, 0f, 0f);
+                if (_invisibleBowstringMat.HasProperty("_BaseColor")) _invisibleBowstringMat.SetColor("_BaseColor", clearCol);
+                if (_invisibleBowstringMat.HasProperty("_Color")) _invisibleBowstringMat.SetColor("_Color", clearCol);
+            }
+
+            Material[] mats = bowRenderer.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] != null && mats[i].name.IndexOf("BowString", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    mats[i] = _invisibleBowstringMat;
+                    changed = true;
+                }
+            }
+            if (changed) bowRenderer.sharedMaterials = mats;
+        }
+
+        private void EnsureArcherLiveBowstringBuilt()
+        {
+            if (_archerHandLBone == null || _archerLiveBowstringLine != null) return;
+
+            Transform CreateAnchor(string n)
+            {
+                var g = new GameObject(n);
+                g.transform.SetParent(_archerHandLBone, false);
+                return g.transform;
+            }
+
+            _bowStringTopAnchor = CreateAnchor("BowStringTopAnchor");
+            _bowStringBotAnchor = CreateAnchor("BowStringBotAnchor");
+            _bowStringRestMidAnchor = CreateAnchor("BowStringRestMidAnchor");
+            _bowArrowPassAnchor = CreateAnchor("BowArrowPassAnchor");
+
+            var lineGo = new GameObject("ArcherLiveBowstring");
+            lineGo.transform.SetParent(_archerHandLBone, false);
+            _archerLiveBowstringLine = lineGo.AddComponent<LineRenderer>();
+            _archerLiveBowstringLine.positionCount = 3;
+            _archerLiveBowstringLine.startWidth = 0.012f;
+            _archerLiveBowstringLine.endWidth = 0.012f;
+            _archerLiveBowstringLine.numCapVertices = 2;
+            _archerLiveBowstringLine.numCornerVertices = 2;
+            _archerLiveBowstringLine.useWorldSpace = true;
+            _archerLiveBowstringLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _archerLiveBowstringLine.receiveShadows = false;
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            _archerLiveStringMat = new Material(sh) { name = "ArcherLiveBowstring_Mat" };
+            _archerLiveBowstringLine.sharedMaterial = _archerLiveStringMat;
+
+            // Live Nocked Arrow visual (shown only while drawing/aiming a bow!)
+            _archerDrawnArrow = new GameObject("ArcherDrawnArrowVisual");
+            _archerDrawnArrow.transform.SetParent(_archerInstance.transform, false);
+
+            Material shaftMat = weaponWoodMat != null ? weaponWoodMat : _archerLiveStringMat;
+            Material headMat = weaponMetalMat != null ? weaponMetalMat : _archerLiveStringMat;
+
+            var shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            shaft.name = "DrawnArrowShaft";
+            Destroy(shaft.GetComponent<Collider>());
+            shaft.transform.SetParent(_archerDrawnArrow.transform, false);
+            shaft.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            shaft.transform.localPosition = new Vector3(0f, 0f, 0.37f);
+            shaft.transform.localScale = new Vector3(0.016f, 0.37f, 0.016f);
+            shaft.GetComponent<Renderer>().sharedMaterial = shaftMat;
+
+            var tip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            tip.name = "DrawnArrowHead";
+            Destroy(tip.GetComponent<Collider>());
+            tip.transform.SetParent(_archerDrawnArrow.transform, false);
+            tip.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            tip.transform.localPosition = new Vector3(0f, 0f, 0.76f);
+            tip.transform.localScale = new Vector3(0.036f, 0.012f, 0.068f);
+            _archerDrawnArrowHeadRend = tip.GetComponent<Renderer>();
+            _archerDrawnArrowHeadRend.sharedMaterial = new Material(headMat);
+
+            var fletch = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fletch.name = "DrawnArrowFletch";
+            Destroy(fletch.GetComponent<Collider>());
+            fletch.transform.SetParent(_archerDrawnArrow.transform, false);
+            fletch.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            fletch.transform.localPosition = new Vector3(0f, 0f, 0.045f);
+            fletch.transform.localScale = new Vector3(0.042f, 0.042f, 0.085f);
+            _archerDrawnArrowFletchRend = fletch.GetComponent<Renderer>();
+            Shader unlitSh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            _archerDrawnArrowFletchRend.sharedMaterial = new Material(unlitSh);
+
+            _archerDrawnArrow.SetActive(false);
+        }
+
+        private void UpdateLiveBowstringAnchors(bool useBoarBow)
+        {
+            if (_bowStringTopAnchor == null || _bowStringBotAnchor == null || _bowStringRestMidAnchor == null || _bowArrowPassAnchor == null)
+                return;
+
+            if (useBoarBow)
+            {
+                // Exact tip & riser shelf coordinates measured from Weapon_BoarTuskBow_Equipped in Unity Hand_L space
+                _bowStringTopAnchor.localPosition = new Vector3(-0.011f, -0.200f, -0.643f);
+                _bowStringBotAnchor.localPosition = new Vector3(-0.011f, -0.200f, 0.619f);
+                _bowStringRestMidAnchor.localPosition = new Vector3(-0.011f, -0.200f, -0.012f);
+                _bowArrowPassAnchor.localPosition = new Vector3(-0.011f, 0.095f, -0.012f);
+            }
+            else
+            {
+                // Exact tip & grip shelf coordinates measured from Archer_Bow in Unity Hand_L space
+                _bowStringTopAnchor.localPosition = new Vector3(0.021f, -0.109f, -0.577f);
+                _bowStringBotAnchor.localPosition = new Vector3(0.018f, -0.056f, 0.600f);
+                _bowStringRestMidAnchor.localPosition = new Vector3(0.020f, -0.082f, 0.011f);
+                _bowArrowPassAnchor.localPosition = new Vector3(0.018f, 0.082f, 0.011f);
+            }
+
+            if (_archerLiveBowstringLine != null)
+            {
+                _archerLiveBowstringLine.startWidth = useBoarBow ? 0.013f : 0.010f;
+                _archerLiveBowstringLine.endWidth = useBoarBow ? 0.013f : 0.010f;
+            }
+        }
+
+        private void UpdateArcherLiveBowstringAndArrow()
+        {
+            if (_archerLiveBowstringLine == null || _bowStringTopAnchor == null || _bowStringBotAnchor == null || _bowStringRestMidAnchor == null)
+                return;
+
+            // Hide live bowstring during SkillQ if desired? Keep active on bow! Just turn off if bow itself hidden
+            Vector3 topWorld = _bowStringTopAnchor.position;
+            Vector3 botWorld = _bowStringBotAnchor.position;
+            Vector3 restMidWorld = _bowStringRestMidAnchor.position;
+            Vector3 arrowPassWorld = _bowArrowPassAnchor != null ? _bowArrowPassAnchor.position : (restMidWorld + _archerHandLBone.up * 0.20f);
+
+            Vector3 backDrawDir = (restMidWorld - arrowPassWorld);
+            if (backDrawDir.sqrMagnitude > 1e-5f)
+            {
+                backDrawDir.Normalize();
+                _bowLastPullAxis = backDrawDir;
+            }
+            else
+            {
+                backDrawDir = _bowLastPullAxis;
+            }
+
+            bool isBoarBow = GetEquippedMainHandId() == "wpn_stormtusk_bow";
+            float drawStrength = 0f;
+            float fullChargeRatio = 0f;
+
+            if (_isBowAiming && _archerHandRBone != null)
+            {
+                var stats = HunterStats.Instance;
+                float equipAtkSpd = stats != null ? stats.GetEffectiveAttackSpeedMultiplier() : 1f;
+                var bonuses = stats != null ? stats.SkillBonuses : default;
+                float chargeMult = Mathf.Max(0.75f, bonuses.bowChargeSpeedMult) * equipAtkSpd;
+                if (_archerInstantDrawReady && bonuses.archerRollInstantDraw) chargeMult *= 1.38f;
+                float fullChargeDur = 0.85f / Mathf.Min(1.85f, chargeMult);
+
+                // Smoothly lock string onto right hand as fingers reach up, then pull taut with full charge!
+                drawStrength = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_bowChargeTime - 0.04f) / 0.19f));
+                fullChargeRatio = Mathf.Clamp01(_bowChargeTime / Mathf.Max(0.20f, fullChargeDur));
+            }
+            else if (_bowStringTwangTimer > 0f)
+            {
+                _bowStringTwangTimer = Mathf.Max(0f, _bowStringTwangTimer - Time.deltaTime);
+            }
+
+            Vector3 nockWorld = restMidWorld;
+            if (drawStrength > 0.001f && _archerHandRBone != null)
+            {
+                Vector3 handFingerPos = _archerHandRBone.position + _archerHandRBone.forward * 0.025f - _archerHandRBone.up * 0.03f;
+                float alongPull = Vector3.Dot(handFingerPos - restMidWorld, backDrawDir);
+                float minPull = 0.08f + fullChargeRatio * 0.38f;
+                Vector3 pulledHandTarget = (alongPull < minPull)
+                    ? (handFingerPos + backDrawDir * (minPull - alongPull))
+                    : (handFingerPos + backDrawDir * (fullChargeRatio * 0.055f));
+
+                nockWorld = Vector3.Lerp(restMidWorld, pulledHandTarget, drawStrength);
+
+                // Subtle bowstring tension tremor when held at 100% full charge
+                if (fullChargeRatio >= 0.96f)
+                {
+                    nockWorld += _archerHandLBone.right * (Mathf.Sin(Time.time * 68f) * 0.0035f);
+                }
+            }
+            else if (_bowStringTwangTimer > 0f)
+            {
+                float u = 1f - Mathf.Clamp01(_bowStringTwangTimer / _bowStringTwangDuration);
+                float damp = (1f - u) * (1f - u);
+                float wave = Mathf.Sin(u * Mathf.PI * 6.5f) * 0.055f * damp;
+                nockWorld = restMidWorld + backDrawDir * wave;
+            }
+
+            _archerLiveBowstringLine.SetPosition(0, topWorld);
+            _archerLiveBowstringLine.SetPosition(1, nockWorld);
+            _archerLiveBowstringLine.SetPosition(2, botWorld);
+
+            if (_archerLiveStringMat != null)
+            {
+                Color baseStr = isBoarBow ? new Color(0.98f, 0.78f, 0.42f) : new Color(0.84f, 0.78f, 0.62f);
+                Color chargedGlow = isBoarBow ? new Color(1.0f, 0.50f, 0.14f) : new Color(0.45f, 1.0f, 0.55f);
+                Color activeCol = Color.Lerp(baseStr, Color.Lerp(baseStr, Color.white, 0.35f), fullChargeRatio);
+                if (_archerLiveStringMat.HasProperty("_BaseColor")) _archerLiveStringMat.SetColor("_BaseColor", activeCol);
+                if (_archerLiveStringMat.HasProperty("_Color")) _archerLiveStringMat.SetColor("_Color", activeCol);
+                if (_archerLiveStringMat.HasProperty("_EmissionColor"))
+                {
+                    float emMult = isBoarBow ? Mathf.Lerp(0.9f, 2.5f, fullChargeRatio) : Mathf.Lerp(0f, 1.8f, fullChargeRatio);
+                    if (emMult > 0.02f)
+                    {
+                        _archerLiveStringMat.EnableKeyword("_EMISSION");
+                        _archerLiveStringMat.SetColor("_EmissionColor", chargedGlow * emMult);
+                    }
+                    else
+                    {
+                        _archerLiveStringMat.DisableKeyword("_EMISSION");
+                        _archerLiveStringMat.SetColor("_EmissionColor", Color.black);
+                    }
+                }
+            }
+
+            if (_archerDrawnArrow != null)
+            {
+                bool showArrow = _isBowAiming && drawStrength > 0.22f && Vector3.Distance(arrowPassWorld, nockWorld) > 0.12f;
+                if (_archerDrawnArrow.activeSelf != showArrow)
+                    _archerDrawnArrow.SetActive(showArrow);
+
+                if (showArrow)
+                {
+                    Vector3 aimForward = (arrowPassWorld - nockWorld).normalized;
+                    _archerDrawnArrow.transform.position = nockWorld;
+                    _archerDrawnArrow.transform.rotation = Quaternion.LookRotation(aimForward, _archerHandLBone.right);
+
+                    if (_archerDrawnArrowFletchRend != null && _archerDrawnArrowFletchRend.sharedMaterial != null)
+                    {
+                        Color fletchCol = isBoarBow ? new Color(1.0f, 0.48f, 0.14f) : new Color(0.28f, 0.85f, 0.36f);
+                        var fm = _archerDrawnArrowFletchRend.sharedMaterial;
+                        if (fm.HasProperty("_BaseColor")) fm.SetColor("_BaseColor", fletchCol);
+                        if (fm.HasProperty("_Color")) fm.SetColor("_Color", fletchCol);
+                    }
+                    if (_archerDrawnArrowHeadRend != null && _archerDrawnArrowHeadRend.sharedMaterial != null)
+                    {
+                        Color tipGlow = isBoarBow ? new Color(1.0f, 0.56f, 0.18f) : new Color(0.55f, 1.0f, 0.65f);
+                        var hm = _archerDrawnArrowHeadRend.sharedMaterial;
+                        if (hm.HasProperty("_EmissionColor"))
+                        {
+                            if (fullChargeRatio >= 0.85f)
+                            {
+                                hm.EnableKeyword("_EMISSION");
+                                hm.SetColor("_EmissionColor", tipGlow * Mathf.Lerp(0.4f, 2.6f, (fullChargeRatio - 0.85f) / 0.15f));
+                            }
+                            else
+                            {
+                                hm.DisableKeyword("_EMISSION");
+                                hm.SetColor("_EmissionColor", Color.black);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2643,6 +3042,8 @@ namespace SoloLeveling.Player
         {
             if (_activeClass != HeroClassType.Archer || _archerInstance == null || !_archerInstance.activeInHierarchy)
                 return;
+
+            UpdateArcherLiveBowstringAndArrow();
 
             if (_archerAirPoseWeight <= 0.001f || _archerThighL == null || _archerShinL == null || _archerThighR == null || _archerShinR == null)
                 return;

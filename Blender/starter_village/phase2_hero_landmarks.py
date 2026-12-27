@@ -42,7 +42,7 @@ import sys
 import bpy
 import bmesh
 import numpy as np
-from mathutils import Vector, Euler
+from mathutils import Vector, Euler, Matrix
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -70,9 +70,9 @@ def build_dragon_skeleton_bridge(coll, mats):
     bridge_rot_z = math.atan2(-bridge_dir.x, bridge_dir.y)
     half_span = (p_nth - p_vil).length * 0.5  # ~15.98m (31.95m main gorge span!)
 
-    z_vil = sv.sample_height(p_vil.x, p_vil.y)  # ~1.55m
-    z_nth = sv.sample_height(p_nth.x, p_nth.y)  # ~1.75m
-    z_apex = 4.15
+    z_vil = max(1.36, sv.sample_height(p_vil.x, p_vil.y) + 0.08)  # ~1.36m
+    z_nth = max(1.26, sv.sample_height(p_nth.x, p_nth.y) + 0.36)  # ~1.26m (gentle ramp onto low North bank!)
+    z_apex = 3.95
 
     def local_to_world_xy(lx, ly):
         cs, sn = math.cos(bridge_rot_z), math.sin(bridge_rot_z)
@@ -81,20 +81,20 @@ def build_dragon_skeleton_bridge(coll, mats):
     def spine_walk_z(y_local):
         """
         Continuous smooth bone causeway profile:
-          - For y in [-half_span .. +half_span]: gentle parabolic arch peaking at z_apex=4.15m (max slope < 13 deg!).
-          - For |y| > half_span (up to +-5.8m into banks): plunges smoothly INTO the terrain earth (-0.45m below ground at ends)
-            so the bone spine is 100% buried & anchored with zero floating lip!
+          - For y in [-half_span .. +half_span]: graceful parabolic arch peaking at z_apex=3.95m (max slope < 12 deg!).
+          - For |y| > half_span (up to +-5.8m into banks): slopes smoothly INTO the terrain earth (-0.28m below ground at ends)
+            so both bridgeheads anchor flush into the dirt roads with zero step or floating lip!
         """
         if y_local < -half_span:
             t_b = min(1.0, (-half_span - y_local) / 5.8)
             wx, wy = local_to_world_xy(0.0, y_local)
             gz = sv.sample_height(wx, wy)
-            return float(z_vil * (1.0 - t_b) + (gz - 0.42) * t_b)
+            return float(z_vil * (1.0 - t_b) + (gz - 0.28) * t_b)
         if y_local > half_span:
             t_b = min(1.0, (y_local - half_span) / 5.8)
             wx, wy = local_to_world_xy(0.0, y_local)
             gz = sv.sample_height(wx, wy)
-            return float(z_nth * (1.0 - t_b) + (gz - 0.42) * t_b)
+            return float(z_nth * (1.0 - t_b) + (gz - 0.28) * t_b)
         u = (y_local + half_span) / (2.0 * half_span)
         lin_z = z_vil * (1.0 - u) + z_nth * u
         arch = 4.0 * u * (1.0 - u) * (z_apex - 0.5 * (z_vil + z_nth))
@@ -192,45 +192,168 @@ def build_dragon_skeleton_bridge(coll, mats):
                 ]
                 parts.append(sv.loft_curve_tube(f"DB_BoneCurb_{vi}_{int(sx)}", curb_pts, [0.22, 0.14, 0.04], segs=7, mat=m_bone))
 
-    # C. Firm Bank Anchoring Anatomy & Grounding Boulders (Village Pelvic Girdle + Buried Tail; North Shoulder Girdle)
-    # 1) Village Bank (-Y): Colossal Pelvic Ilium Hip-Crests & Curling Caudal Tail half-buried in earth & boulders!
+    # C. Grounded Stone Bridgehead Abutments, River Gorge Masonry Piers & Ventral Keel Arch
+    # 1) Continuous Ventral Sternum / Keel Arch cradling the entire spine from bank to bank (eliminates mid-air look!)
+    keel_stations = []
+    n_keel = 26
+    for ki in range(n_keel + 1):
+        ky = -16.8 + 33.6 * (ki / float(n_keel))
+        kz = spine_walk_z(ky)
+        arch_depth = 1.05 + 0.35 * math.cos((ky / 16.8) * math.pi * 0.5)
+        keel_stations.append({
+            "center": (0.0, ky, kz - arch_depth * 0.55),
+            "u_axis": (1.0, 0.0, 0.0),
+            "v_axis": (0.0, 0.0, 1.0),
+            "ru": 1.38,
+            "rv": arch_depth * 0.52,
+        })
+    keel_obj = sv.loft_stations("DB_SternumKeelArch", keel_stations, segs=12, mat=m_bone)
+    sv.add_modifiers(keel_obj, bevel_width=0.03, weighted_normal=True)
+    parts.append(keel_obj)
+
+    # 2) Twin pairs of Deep-Rooted Mossy Stone River Piers (shoreline banks +-13.2m & mid-river piers +-6.2m)
+    #    Rising solidly from riverbed z=-5.0m up to cradle the dragon spine & ventral centrum!
+    pier_specs = [
+        # (y_center, half_w_top, half_w_bot, half_len_top, half_len_bot, has_rib_braces)
+        (-13.2, 2.55, 3.85, 2.25, 3.25, False),
+        ( -6.2, 1.95, 3.05, 1.35, 2.25, True),
+        (  6.2, 1.95, 3.05, 1.35, 2.25, True),
+        ( 13.2, 2.55, 3.85, 2.25, 3.25, False),
+    ]
+    for p_idx, (py_c, hw_t, hw_b, hl_t, hl_b, add_braces) in enumerate(pier_specs):
+        spine_z = spine_walk_z(py_c)
+        top_z = spine_z - 0.58
+        bot_z = -5.05
+        n_rings = 7
+        pier_stations = []
+        for ri in range(n_rings):
+            ft = ri / float(n_rings - 1)
+            pz = bot_z + (top_z - bot_z) * ft
+            cap_flange = 1.06 if ri == n_rings - 1 else 1.0
+            ru = (hw_b * (1.0 - ft) + hw_t * ft) * cap_flange
+            rv = (hl_b * (1.0 - ft) + hl_t * ft) * cap_flange
+            if ri == 0:
+                ru *= 1.10
+                rv *= 1.10
+            pier_stations.append({
+                "center": (0.0, py_c, pz),
+                "u_axis": (1.0, 0.0, 0.0),
+                "v_axis": (0.0, 1.0, 0.0),
+                "ru": ru,
+                "rv": rv,
+            })
+
+        def masonry_pier_profile(theta, s_i, _ex, idx=p_idx):
+            st = math.sin(theta)
+            ct = math.cos(theta)
+            # Squared stone-pier silhouette with rugged rocky corners so it reads as monumental carved rock!
+            sq = (abs(ct) ** 4 + abs(st) ** 4) ** (-0.25)
+            sq = min(1.24, sq)
+            wob = 1.0 + 0.06 * math.sin(theta * 5.0 + idx * 1.3 + s_i * 0.9)
+            return sq * wob, sq * wob, 0.0, 0.0
+
+        pier_obj = sv.loft_stations(
+            f"DB_RiverGorgePier_{p_idx}", pier_stations, segs=16, mat=m_rock, profile_fn=masonry_pier_profile
+        )
+        sv.add_modifiers(pier_obj, bevel_width=0.04, bevel_segs=1, weighted_normal=True)
+        parts.append(pier_obj)
+
+        # Heavy Curved Stone Collar hugging ONLY the ventral bone underside (stays strictly below walkable vertebrae!)
+        collar_pts = [
+            (-hw_t * 0.95, py_c, top_z - 0.85),
+            (-hw_t * 0.55, py_c, top_z - 0.08),
+            ( 0.0,         py_c, top_z + 0.02),
+            ( hw_t * 0.55, py_c, top_z - 0.08),
+            ( hw_t * 0.95, py_c, top_z - 0.85),
+        ]
+        parts.append(sv.loft_curve_tube(f"DB_PierCollar_{p_idx}", collar_pts, [0.40, 0.48, 0.52, 0.48, 0.40], segs=10, mat=m_rock))
+
+        if add_braces:
+            # Continuous Heavy Ventral Bone Buttresses curving cleanly OUTSIDE the pier rock wall into submerged stone shoulders!
+            for sx in (-1.0, 1.0):
+                brace_pts = [
+                    (sx * 1.45, py_c, spine_z - 0.45),
+                    (sx * 2.55, py_c, spine_z - 1.55),
+                    (sx * 2.95, py_c, sv.WATER_LEVEL - 0.25),
+                    (sx * 3.10, py_c, -3.45),
+                ]
+                br_obj = sv.loft_curve_tube(f"DB_PierRibBrace_{p_idx}_{int(sx)}", brace_pts, [0.44, 0.36, 0.32, 0.26], segs=9, mat=m_bone)
+                sv.add_modifiers(br_obj, subsurf=1)
+                parts.append(br_obj)
+
+    # 3) Symmetrical Grounded Stone Causeway Aprons at BOTH Banks (South y=-20.8..-13.2 & North y=+13.2..+20.8)
+    #    Cradles the bone vertebrae from underneath down to riverbed/bank depth (-4.85m) without poking through bone top!
+    for end_tag, y_a, y_b in (("South", -20.8, -13.2), ("North", 13.2, 20.8)):
+        apron_st = []
+        n_ap = 8
+        for ai in range(n_ap + 1):
+            ft = ai / float(n_ap)
+            ay = y_a + (y_b - y_a) * ft
+            az = spine_walk_z(ay)
+            top_ap = az - 0.44
+            bot_ap = -4.85
+            mid_z = 0.5 * (top_ap + bot_ap)
+            half_h = 0.5 * (top_ap - bot_ap)
+            taper = 0.90 + 0.14 * math.sin(ft * math.pi)
+            apron_st.append({
+                "center": (0.0, ay, mid_z),
+                "u_axis": (1.0, 0.0, 0.0),
+                "v_axis": (0.0, 0.0, 1.0),
+                "ru": 2.32 * taper,
+                "rv": half_h,
+            })
+
+        def causeway_profile(theta, _s_i, _ex):
+            ct = math.cos(theta)
+            st = math.sin(theta)
+            # Broad flat road-bed top, sturdy battered masonry sides widening slightly at base
+            w_scale = 1.0 + 0.24 * max(0.0, -st)
+            h_scale = 1.0 if st >= 0.0 else 1.02
+            sq = (abs(ct) ** 6 + abs(st) ** 6) ** (-1.0 / 6.0)
+            return min(1.16, sq) * w_scale, min(1.12, sq) * h_scale, 0.0, 0.0
+
+        ap_obj = sv.loft_stations(f"DB_AbutmentApron_{end_tag}", apron_st, segs=16, mat=m_rock, profile_fn=causeway_profile)
+        sv.add_modifiers(ap_obj, bevel_width=0.04, bevel_segs=1, weighted_normal=True)
+        parts.append(ap_obj)
+
+    # 4) Village Bank (-Y): Colossal Pelvic Ilium Hip-Crests & Curling Caudal Tail anchored cleanly on flanks
     for sx in (-1.0, 1.0):
         ilium_pts = [
-            (sx * 1.4, -half_span - 0.5, z_vil - 0.45),
-            (sx * 3.4, -half_span - 1.8, z_vil + 0.45),
-            (sx * 4.8, -half_span - 3.4, z_vil + 0.85),
+            (sx * 1.6, -half_span - 0.5, z_vil - 0.45),
+            (sx * 3.5, -half_span - 1.8, z_vil + 0.40),
+            (sx * 4.8, -half_span - 3.4, z_vil + 0.80),
             (sx * 4.4, -half_span - 5.2, z_vil - 0.55),
             (sx * 3.2, -half_span - 6.4, z_vil - 1.65),
         ]
-        il_obj = sv.loft_curve_tube(f"DB_PelvicIlium_{int(sx)}", ilium_pts, [0.62, 0.88, 0.95, 0.72, 0.45], segs=10, mat=m_bone)
+        il_obj = sv.loft_curve_tube(f"DB_PelvicIlium_{int(sx)}", ilium_pts, [0.62, 0.86, 0.92, 0.72, 0.45], segs=10, mat=m_bone)
         sv.add_modifiers(il_obj, subsurf=1)
         parts.append(il_obj)
 
-    # Half-buried Caudal Tail sweeping to the right (+X > 3.0m, completely clear of the approach road!)
+    # Half-buried Caudal Tail sweeping to the right (+X >= 2.5m, completely clear of the approach road!)
     tail_pts = [
-        (1.6, -half_span - 2.8, z_vil - 0.55),
-        (3.8, -half_span - 4.8, z_vil - 0.18),
-        (6.4, -half_span - 5.8, z_vil + 0.15),
-        (8.8, -half_span - 5.2, z_vil + 0.35),
-        (10.4, -half_span - 3.6, z_vil + 0.75),
-        (11.0, -half_span - 1.8, z_vil + 1.25),
+        (2.4, -half_span - 2.6, z_vil - 0.45),
+        (4.4, -half_span - 4.6, z_vil - 0.15),
+        (6.8, -half_span - 5.6, z_vil + 0.15),
+        (9.0, -half_span - 5.0, z_vil + 0.35),
+        (10.5, -half_span - 3.4, z_vil + 0.72),
+        (11.1, -half_span - 1.6, z_vil + 1.20),
     ]
-    tail_obj = sv.loft_curve_tube("DB_BuriedCaudalTail", tail_pts, [0.68, 0.54, 0.40, 0.28, 0.16, 0.04], segs=10, mat=m_bone)
+    tail_obj = sv.loft_curve_tube("DB_BuriedCaudalTail", tail_pts, [0.66, 0.52, 0.38, 0.26, 0.15, 0.04], segs=10, mat=m_bone)
     sv.add_modifiers(tail_obj, subsurf=1)
     parts.append(tail_obj)
 
-    # 2) Deep-Rooted Natural Mossy Cliff Boulders anchoring BOTH bridge abutments (ZERO flat bottom cut or floating halves!)
+    # 5) Symmetrical Deep-Rooted Natural Mossy Cliff Boulders anchoring BOTH bridgeheads cleanly around x=0
     anchor_rock_specs = [
-        # Village abutment flanking boulders (strictly outside +-2.0m clear walkway, rooted deep into gorge bank & riverbed!)
-        (-4.1, -half_span + 0.6, 2.0, 2.3, 2.1),
-        (4.1, -half_span + 0.6, 2.0, 2.3, 2.1),
-        (-4.4, -half_span - 2.3, 2.2, 2.1, 1.7),
-        (4.4, -half_span - 2.3, 2.2, 2.1, 1.7),
-        # North abutment flanking boulders (clear of exit road & rooted all the way down into the gorge bank!)
-        (-4.2, half_span - 0.5, 2.1, 2.4, 2.2),
-        (4.2, half_span - 0.5, 2.1, 2.4, 2.2),
-        (-4.6, half_span + 2.5, 2.3, 2.2, 1.8),
-        (4.6, half_span + 2.5, 2.3, 2.2, 1.8),
+        # Village abutment flanking boulders (symmetrical +-3.95m, rooted all the way to riverbed -4.8m!)
+        (-3.95, -half_span + 0.8, 1.85, 2.2, 1.9),
+        ( 3.95, -half_span + 0.8, 1.85, 2.2, 1.9),
+        (-4.25, -half_span - 2.2, 2.05, 2.0, 1.5),
+        ( 4.25, -half_span - 2.2, 2.05, 2.0, 1.5),
+        # North abutment flanking boulders (symmetrical +-3.95m, rooted deep into bank & riverbed!)
+        (-3.95, half_span - 0.8, 1.90, 2.2, 1.9),
+        ( 3.95, half_span - 0.8, 1.90, 2.2, 1.9),
+        (-4.35, half_span + 2.2, 2.10, 2.1, 1.6),
+        ( 4.35, half_span + 2.2, 2.10, 2.1, 1.6),
     ]
     for r_i, (rx_c, ry_c, rsx, rsy, rsz) in enumerate(anchor_rock_specs):
         bm_r = bmesh.new()
@@ -246,7 +369,6 @@ def build_dragon_skeleton_bridge(coll, mats):
                 if pr > dv:
                     p -= nv * ((pr - dv) * 0.72)
             wob = 1.0 + 0.11 * math.sin(p.x * 3.6 + r_i) * math.cos(p.y * 3.1 - r_i)
-            # Taper base slightly inward as it plunges deep underground so rock silhouette is 100% organic with ZERO flat cut!
             root_taper = 1.0 - 0.16 * max(0.0, -p.z)
             lx = rx_c + p.x * rsx * wob * root_taper
             ly = ry_c + p.y * rsy * wob * root_taper
@@ -254,12 +376,10 @@ def build_dragon_skeleton_bridge(coll, mats):
             local_gz = sv.sample_height(wx_v, wy_v)
 
             if p.z >= 0.0:
-                # Upper sculpted rock dome emerging naturally above bank surface
-                vz = max(center_gz, local_gz) - 0.20 + (p.z * rsz * wob)
+                vz = max(center_gz, local_gz) - 0.12 + (p.z * rsz * wob)
             else:
-                # Lower root plunges continuously below BOTH local sloped bank AND riverbed (-4.6m) so never cut or floating!
-                deep_floor = min(local_gz, center_gz, sv.WATER_LEVEL - 1.85) - 1.45
-                top_anchor = max(center_gz, local_gz) - 0.20
+                deep_floor = min(local_gz, center_gz, sv.WATER_LEVEL - 1.95) - 1.55
+                top_anchor = max(center_gz, local_gz) - 0.12
                 vz = top_anchor + p.z * max(rsz * 1.35, (top_anchor - deep_floor))
             v.co = Vector((lx, ly, vz))
 
@@ -267,74 +387,68 @@ def build_dragon_skeleton_bridge(coll, mats):
         sv.add_modifiers(ro, bevel_width=0.035, bevel_segs=1, weighted_normal=True)
         parts.append(ro)
 
-    # D. Colossal Ribcage Cathedral Arches over the River Gorge (9 pairs = 18 giant ribs!)
+    # D. Colossal Ribcage Cathedral Arches (anchored cleanly into Spine Costal Sockets — ZERO floating rib ends or sticks!)
     rib_ys = [-10.0, -7.5, -5.0, -2.5, 0.0, 2.5, 5.0, 7.5, 10.0]
     for r_idx, ry in enumerate(rib_ys):
         dz = spine_walk_z(ry)
-        arch_s = 0.74 + 0.32 * math.cos((ry / 11.2) * math.pi * 0.5)
+        arch_s = 0.76 + 0.30 * math.cos((ry / 11.2) * math.pi * 0.5)
         for sx in (-1.0, 1.0):
-            w_max = 5.6 + 1.2 * arch_s
-            h_max = 6.0 + 2.2 * arch_s
-            tip_ang = math.radians(77.0 + (4.0 if r_idx % 2 == 0 else -4.0))
+            w_max = 5.4 + 1.1 * arch_s
+            h_max = 5.8 + 2.0 * arch_s
+            tip_ang = math.radians(78.0 + (3.5 if r_idx % 2 == 0 else -3.5))
             rib_pts, rib_rads = [], []
-            for ki in range(12):
+            # Point 0 anchors solidly INSIDE the spine ventral centrum / keel arch!
+            rib_pts.append((sx * 1.25, ry, dz - 0.42))
+            rib_rads.append(0.50 * arch_s)
+            for ki in range(1, 12):
                 ft = ki / 11.0
-                ang = math.radians(-28.0) * (1.0 - ft) + tip_ang * ft
-                rx_p = sx * (1.25 * (1.0 - ft) ** 2 + w_max * math.cos(ang) * (1.0 - 0.10 * ft))
-                rz_p = (dz - 0.65) + h_max * (math.sin(ang) + 0.24) * 0.84
-                ry_p = ry - 0.35 * math.sin(ft * math.pi) + 0.16 * ft
+                # Smooth rising sweep from ang=0 deg (horizontal out of spine costal socket) up to ~78 deg cathedral apex!
+                ang = tip_ang * ft
+                rx_p = sx * (1.25 + (w_max - 1.25) * math.sin(ang * 0.92 + 0.14) * (1.0 - 0.16 * ft))
+                rz_p = (dz - 0.42) + h_max * (math.sin(ang) ** 1.08) * 0.88
+                ry_p = ry - 0.28 * math.sin(ft * math.pi) + 0.12 * ft
                 rib_pts.append((rx_p, ry_p, rz_p))
-                rib_rads.append((0.48 * (1.0 - 0.83 * (ft ** 1.25)) + 0.05) * arch_s)
+                rib_rads.append((0.46 * (1.0 - 0.84 * (ft ** 1.25)) + 0.05) * arch_s)
             rib_o = sv.loft_curve_tube(f"DB_GiantRib_{r_idx}_{int(sx)}", rib_pts, rib_rads, segs=10, mat=m_bone)
             sv.add_modifiers(rib_o, subsurf=1)
             parts.append(rib_o)
 
-            # Deep Ventral Sternal Ribs plunging right down into the river canyon & water (-4.5m) so bridge is anchored in gorge!
-            spur_pts = [
-                (sx * 3.1, ry - 0.15, dz - 1.15),
-                (sx * 5.0, ry - 0.35, dz - 2.85),
-                (sx * 6.4, ry - 0.55, -2.40),
-                (sx * 7.2, ry - 0.70, -4.60),
-            ]
-            sp_o = sv.loft_curve_tube(f"DB_GorgeAnchorRib_{r_idx}_{int(sx)}", spur_pts, [0.32, 0.25, 0.18, 0.12], segs=8, mat=m_bone)
-            sv.add_modifiers(sp_o, subsurf=1)
-            parts.append(sp_o)
-
-    # E. SPECTACULAR UNFOLDED DRAGON WING SKELETONS ('Scheletul aripilor') ON BOTH SIDES!
-    # Anchored at thoracic shoulder sockets (y = +4.2m, x = +-2.4m), spreading 21m wide on left (-X) and right (+X)!
-    sh_y = 4.2
-    sh_z = spine_walk_z(sh_y) - 0.35
+    # E. CENTERED SPECTACULAR UNFOLDED DRAGON WING SKELETONS ON BOTH SIDES!
+    #    Centered over the river gorge (sh_y = +0.8m) and mounted OUTSIDE the ribcage (x = +-3.6m)
+    #    so they never poke inside the ribs or stab awkwardly into the water!
+    sh_y = 0.8
+    sh_z = spine_walk_z(sh_y)
     for sx in (-1.0, 1.0):
-        # 1) Massive Flared Scapula (Shoulder Blade) plate hugging upper ribcage
+        # 1) Massive Flared Scapula (Shoulder Blade) mounting smoothly outside the ribcage walls
         scap_pts = [
-            (sx * 1.9, sh_y - 2.2, sh_z + 0.3),
-            (sx * 3.4, sh_y - 0.6, sh_z + 1.4),
-            (sx * 3.8, sh_y + 1.4, sh_z + 2.1),
+            (sx * 2.1, sh_y - 1.8, sh_z - 0.25),
+            (sx * 3.8, sh_y - 0.4, sh_z + 0.85),
+            (sx * 4.4, sh_y + 1.2, sh_z + 1.75),
         ]
-        scap = sv.loft_curve_tube(f"DB_WingScapula_{int(sx)}", scap_pts, [0.52, 0.78, 0.62], segs=10, mat=m_bone)
+        scap = sv.loft_curve_tube(f"DB_WingScapula_{int(sx)}", scap_pts, [0.46, 0.72, 0.58], segs=10, mat=m_bone)
         sv.add_modifiers(scap, subsurf=1)
         parts.append(scap)
 
-        # 2) Heavy Wing Humerus sweeping outward, backward & upward
-        shoulder_pt = (sx * 3.6, sh_y + 0.8, sh_z + 1.8)
-        elbow_pt = (sx * 9.8, sh_y - 2.6, sh_z + 5.6)
-        hum_mid = (sx * 6.7, sh_y - 1.1, sh_z + 3.4)
-        hum = sv.loft_curve_tube(f"DB_WingHumerus_{int(sx)}", [shoulder_pt, hum_mid, elbow_pt], [0.64, 0.50, 0.58], segs=11, mat=m_bone)
+        # 2) Heavy Wing Humerus sweeping outward, slightly back & boldly upward
+        shoulder_pt = (sx * 4.2, sh_y + 0.8, sh_z + 1.55)
+        elbow_pt = (sx * 10.2, sh_y - 2.2, sh_z + 5.25)
+        hum_mid = (sx * 7.2, sh_y - 0.8, sh_z + 3.25)
+        hum = sv.loft_curve_tube(f"DB_WingHumerus_{int(sx)}", [shoulder_pt, hum_mid, elbow_pt], [0.60, 0.48, 0.55], segs=11, mat=m_bone)
         sv.add_modifiers(hum, subsurf=1)
         parts.append(hum)
 
         # Elbow olecranon bone spike
         parts.append(sv.loft_curve_tube(
             f"DB_WingElbowSpur_{int(sx)}",
-            [elbow_pt, (sx * 10.6, sh_y - 3.9, sh_z + 5.1), (sx * 11.1, sh_y - 4.8, sh_z + 4.5)],
-            [0.36, 0.20, 0.04], segs=8, mat=m_bone,
+            [elbow_pt, (sx * 11.0, sh_y - 3.4, sh_z + 4.75), (sx * 11.5, sh_y - 4.3, sh_z + 4.15)],
+            [0.34, 0.19, 0.04], segs=8, mat=m_bone,
         ))
 
-        # 3) Dual Forearm Wing Bones (Radius + Ulna) sweeping dramatically upward & forward to the high Carpal Wrist!
-        wrist_pt = (sx * 16.5, sh_y + 3.4, sh_z + 11.4)
-        rad_mid = (sx * 13.0, sh_y + 0.5, sh_z + 8.8)
-        uln_mid = (sx * 13.4, sh_y - 0.2, sh_z + 8.3)
-        for b_tag, m_pt, r0, r1 in (("Radius", rad_mid, 0.36, 0.34), ("Ulna", uln_mid, 0.40, 0.36)):
+        # 3) Dual Forearm Wing Bones (Radius + Ulna) sweeping upward & forward to the Carpal Wrist!
+        wrist_pt = (sx * 16.2, sh_y + 2.8, sh_z + 10.6)
+        rad_mid = (sx * 13.1, sh_y + 0.4, sh_z + 8.2)
+        uln_mid = (sx * 13.5, sh_y - 0.2, sh_z + 7.7)
+        for b_tag, m_pt, r0, r1 in (("Radius", rad_mid, 0.35, 0.33), ("Ulna", uln_mid, 0.39, 0.35)):
             fa = sv.loft_curve_tube(f"DB_Wing{b_tag}_{int(sx)}", [elbow_pt, m_pt, wrist_pt], [r0, r0 * 0.85, r1], segs=10, mat=m_bone)
             sv.add_modifiers(fa, subsurf=1)
             parts.append(fa)
@@ -342,25 +456,24 @@ def build_dragon_skeleton_bridge(coll, mats):
         # 4) Hooked Carpal Wing-Thumb Talon at the apex wrist joint!
         thumb_pts = [
             wrist_pt,
-            (sx * 17.4, sh_y + 5.2, sh_z + 12.6),
-            (sx * 17.8, sh_y + 6.6, sh_z + 12.1),
-            (sx * 17.5, sh_y + 7.4, sh_z + 11.0),
+            (sx * 17.0, sh_y + 4.4, sh_z + 11.8),
+            (sx * 17.4, sh_y + 5.7, sh_z + 11.4),
+            (sx * 17.1, sh_y + 6.5, sh_z + 10.4),
         ]
-        parts.append(sv.loft_curve_tube(f"DB_WingThumbClaw_{int(sx)}", thumb_pts, [0.34, 0.24, 0.14, 0.03], segs=8, mat=m_bone))
+        parts.append(sv.loft_curve_tube(f"DB_WingThumbClaw_{int(sx)}", thumb_pts, [0.32, 0.22, 0.13, 0.03], segs=8, mat=m_bone))
 
-        # 5) 4 Colossal Arching Wing-Finger Phalanges fanning out dramatically over the river gorge!
+        # 5) 4 Colossal Arching Wing-Finger Phalanges soaring cleanly ABOVE the water (swept high & wide like open wings!)
         finger_specs = [
-            # (mid1_xyz, mid2_xyz, tip_xyz, base_r)
-            ((sx * 20.8, sh_y + 2.4, sh_z + 10.8), (sx * 23.8, sh_y - 0.6, sh_z + 6.2), (sx * 24.8, sh_y - 3.6, -2.2), 0.44),
-            ((sx * 20.0, sh_y - 1.2, sh_z + 9.5),  (sx * 22.4, sh_y - 5.4, sh_z + 4.6), (sx * 23.0, sh_y - 8.8, -2.4), 0.40),
-            ((sx * 18.4, sh_y - 3.8, sh_z + 8.1),  (sx * 19.8, sh_y - 8.8, sh_z + 3.2), (sx * 20.0, sh_y - 12.8, -2.4), 0.36),
-            ((sx * 15.8, sh_y - 5.4, sh_z + 6.5),  (sx * 16.4, sh_y - 10.4, sh_z + 2.1), (sx * 16.0, sh_y - 14.4, -2.2), 0.31),
+            ((sx * 20.5, sh_y + 2.0, sh_z + 10.6), (sx * 23.6, sh_y - 0.6, sh_z + 7.4), (sx * 25.0, sh_y - 3.2,  4.8), 0.42),
+            ((sx * 19.6, sh_y - 1.2, sh_z +  9.4), (sx * 22.0, sh_y - 4.8, sh_z + 6.0), (sx * 23.0, sh_y - 8.2,  3.8), 0.38),
+            ((sx * 18.0, sh_y - 3.6, sh_z +  8.0), (sx * 19.6, sh_y - 7.8, sh_z + 4.8), (sx * 20.0, sh_y - 11.4, 3.0), 0.34),
+            ((sx * 15.6, sh_y - 5.0, sh_z +  6.4), (sx * 16.4, sh_y - 9.2, sh_z + 3.6), (sx * 16.2, sh_y - 12.8, 2.4), 0.29),
         ]
         for f_idx, (m1, m2, tip, br) in enumerate(finger_specs):
             f_obj = sv.loft_curve_tube(
                 f"DB_WingFinger_{int(sx)}_{f_idx}",
                 [wrist_pt, m1, m2, tip],
-                [br, br * 0.80, br * 0.54, 0.09],
+                [br, br * 0.80, br * 0.54, 0.07],
                 segs=10,
                 mat=m_bone,
             )
@@ -456,8 +569,8 @@ def build_dragon_skeleton_bridge(coll, mats):
             (sx * 2.55, sk_base_y + 0.4, sk_base_z - 0.45),
             (sx * 3.15, sk_base_y + 1.4, z_nth + 2.85),
             (sx * 3.20, sk_base_y + 3.0, z_nth + 1.05),
-            (sx * 2.85, sk_base_y + 5.0, z_nth - 0.25),
-            (sx * 2.35, sk_base_y + 6.4, z_nth - 0.65),
+            (sx * 2.85, sk_base_y + 5.0, z_nth - 0.55),
+            (sx * 2.35, sk_base_y + 6.4, z_nth - 1.15),
         ]
         mo = sv.loft_curve_tube(f"DB_LowerMandible_{int(sx)}", mand_pts, [0.62, 0.56, 0.52, 0.44, 0.30], segs=10, mat=m_bone)
         sv.add_modifiers(mo, subsurf=1)
@@ -914,42 +1027,246 @@ def build_mage_tower_and_stairs(coll, mats):
     m_arcane = mats["ArcaneCrystalGlow"]
 
     parts = []
-    drum_st = [
-        {"center": (0, 0, -0.55), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 4.05, "rv": 4.05},
-        {"center": (0, 0, 0.95), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 3.78, "rv": 3.78},
-        {"center": (0, 0, 4.65), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 3.25, "rv": 3.25},
+
+    # 1. Hollow Lower Sanctum Wall (C-arc from +X doorway jamb around back to -X doorway jamb, z=-0.55..3.45m)
+    #    giving a spacious 7.7m-diameter (r=3.85m), 5.2m-tall enterable interior with a 2.30m wide open doorway at -Y!
+    door_half_w = 1.15
+    door_top_z = 3.42
+    r_in = 3.85
+    wall_levels = [
+        (-0.55, 4.72),
+        ( 0.26, 4.62),
+        ( 1.95, 4.50),
+        ( 3.42, 4.38),
+    ]
+    n_arc = 28
+    bm_wall = bmesh.new()
+    in_rings = []
+    out_rings = []
+    for wz, r_out in wall_levels:
+        ang_in = math.asin(min(0.95, door_half_w / r_in))
+        ang_out = math.asin(min(0.95, door_half_w / r_out))
+        t_in0 = -math.pi * 0.5 + ang_in
+        t_in1 = math.pi * 1.5 - ang_in
+        t_out0 = -math.pi * 0.5 + ang_out
+        t_out1 = math.pi * 1.5 - ang_out
+
+        ir = []
+        orr = []
+        for ai in range(n_arc + 1):
+            ft = ai / float(n_arc)
+            ti = t_in0 + (t_in1 - t_in0) * ft
+            to = t_out0 + (t_out1 - t_out0) * ft
+            ir.append(bm_wall.verts.new((math.cos(ti) * r_in, math.sin(ti) * r_in, wz)))
+            orr.append(bm_wall.verts.new((math.cos(to) * r_out, math.sin(to) * r_out, wz)))
+        in_rings.append(ir)
+        out_rings.append(orr)
+
+    for li in range(len(wall_levels) - 1):
+        ir0, ir1 = in_rings[li], in_rings[li + 1]
+        or0, or1 = out_rings[li], out_rings[li + 1]
+        for ai in range(n_arc):
+            # Outer wall face (outward normal)
+            bm_wall.faces.new((or0[ai], or0[ai + 1], or1[ai + 1], or1[ai]))
+            # Inner sanctum wall face (inward normal facing chamber center)
+            bm_wall.faces.new((ir0[ai + 1], ir0[ai], ir1[ai], ir1[ai + 1]))
+        # Right & Left doorway vertical stone jamb reveal faces
+        bm_wall.faces.new((ir0[0], or0[0], or1[0], ir1[0]))
+        bm_wall.faces.new((or0[-1], ir0[-1], ir1[-1], or1[-1]))
+
+    # Top lintel ring cap & bottom sill ring cap
+    for ai in range(n_arc):
+        bm_wall.faces.new((out_rings[-1][ai], out_rings[-1][ai + 1], in_rings[-1][ai + 1], in_rings[-1][ai]))
+        bm_wall.faces.new((in_rings[0][ai], in_rings[0][ai + 1], out_rings[0][ai + 1], out_rings[0][ai]))
+
+    bmesh.ops.recalc_face_normals(bm_wall, faces=bm_wall.faces)
+    lower_shell = sv.new_mesh_object("MT_SanctumLowerWalls", bm_wall, mat=m_stone)
+    sv.add_modifiers(lower_shell, bevel_width=0.018, weighted_normal=True)
+    parts.append(lower_shell)
+
+    # 2. Upper Tower Drum (z=3.38m -> 12.15m) + Interior Sanctum Ceiling Slab closing overhead at z=5.45m
+    upper_st = [
+        {"center": (0, 0, 3.38),  "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 4.38, "rv": 4.38},
+        {"center": (0, 0, 5.45),  "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 4.18, "rv": 4.18},
+        {"center": (0, 0, 6.75),  "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 3.25, "rv": 3.25},
         {"center": (0, 0, 12.15), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 2.88, "rv": 2.88},
     ]
-    shaft = sv.loft_stations("MT_Shaft", drum_st, segs=16, mat=m_stone)
-    sv.add_modifiers(shaft, bevel_width=0.02, weighted_normal=True)
-    parts.append(shaft)
+    upper_shaft = sv.loft_stations("MT_UpperShaft", upper_st, segs=18, mat=m_stone)
+    sv.add_modifiers(upper_shaft, bevel_width=0.02, weighted_normal=True)
+    parts.append(upper_shaft)
 
+    # Walkable Stone Sanctum Floor + Smooth Doorway Threshold Slab (z = 0.26m flush with top step!)
+    parts.append(sv.loft_stations("MT_SanctumFloor", [
+        {"center": (0, 0, -0.55), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 4.25, "rv": 4.25},
+        {"center": (0, 0,  0.26), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 4.25, "rv": 4.25},
+    ], segs=24, mat=m_stone))
+    parts.append(sv.make_oriented_box("MT_DoorThreshold", (0.0, -4.05, 0.08), (2.75, 1.35, 0.36), mat=m_fstone, bevel=0.02))
+
+    # 3. 6 Exterior Buttresses rotated at 0, 60, 120, 180, 240, 300 deg (240 & 300 frame the -Y doorway cleanly!)
     for bi in range(6):
-        ang = math.radians(30.0 + bi * 60.0)
+        ang = math.radians(bi * 60.0)
         parts.append(sv.make_oriented_box(
-            f"MT_Buttress_{bi}", (math.cos(ang) * 3.62, math.sin(ang) * 3.62, 2.15), (0.82, 1.18, 4.85),
+            f"MT_Buttress_{bi}", (math.cos(ang) * 4.38, math.sin(ang) * 4.38, 2.35), (0.86, 1.24, 5.25),
             rot_deg=(0, 0, math.degrees(ang) + 90), taper_top=0.68, mat=m_fstone, bevel=0.025
         ))
 
-    for rz, rr in ((4.65, 3.40), (8.50, 3.18), (12.15, 3.06)):
+    # Central Two-Tier Octagonal Dais inside the Sanctum (holds the 5-Emerald Stone Monolith!)
+    parts.append(sv.loft_stations("MT_SanctumDais_0", [
+        {"center": (0, 0, 0.24), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 1.68, "rv": 1.68},
+        {"center": (0, 0, 0.40), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 1.56, "rv": 1.56},
+    ], segs=8, mat=m_fstone))
+    parts.append(sv.loft_stations("MT_SanctumDais_1", [
+        {"center": (0, 0, 0.38), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 1.22, "rv": 1.22},
+        {"center": (0, 0, 0.56), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 1.12, "rv": 1.12},
+    ], segs=8, mat=m_fstone))
+
+    for rz, rr in ((5.50, 4.30), (8.50, 3.22), (12.15, 3.06)):
         parts.append(sv.loft_stations(f"MT_Ring_{rz:.1f}", [
             {"center": (0, 0, rz - 0.16), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": rr, "rv": rr},
             {"center": (0, 0, rz + 0.16), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": rr * 0.98, "rv": rr * 0.98},
         ], segs=16, mat=m_fstone))
 
+    # Front Entrance Steps climbing cleanly up to threshold z = 0.26m
     for si in range(3):
-        parts.append(sv.make_oriented_box(f"MT_Step_{si}", (0.0, -3.82 - si * 0.40, 0.11 + (2 - si) * 0.12), (2.45 + si * 0.26, 0.58, 0.24), mat=m_fstone))
-    parts.append(sv.make_oriented_box("MT_DoorFrame", (0.0, -3.38, 1.65), (2.35, 0.78, 3.05), mat=m_fstone, bevel=0.03))
-    parts.extend(sv.build_arched_door("MT_Door", -3.76, 0.34, 1.44, 2.50, m_oak, m_iron, m_stone))
-    hood = sv.build_pitched_layered_roof("MT_Hood", 2.4, 1.2, 3.12, 3.95, overhang=0.30, courses=4, mat_shingle=m_roof, mat_timber=m_oak)
+        parts.append(sv.make_oriented_box(
+            f"MT_Step_{si}", (0.0, -4.62 - si * 0.46, 0.04 + (2 - si) * 0.08), (2.85 + si * 0.28, 0.62, 0.22), mat=m_fstone
+        ))
+
+    # Open Stone Portal Frame + Arched Voussoir Header + Twin Oak Doors ALWAYS SWUNG WIDE OPEN INWARD!
+    for sx in (-1.0, 1.0):
+        parts.append(sv.make_oriented_box(f"MT_PortalJamb_{int(sx)}", (sx * 1.42, -4.22, 1.85), (0.58, 0.98, 3.32), mat=m_fstone, bevel=0.03))
+    parts.append(sv.make_oriented_box("MT_PortalHeader", (0.0, -4.18, 3.68), (3.42, 1.06, 0.56), mat=m_fstone, bevel=0.03))
+
+    # Twin Heavy Oak-and-Iron Double Door Leaves permanently swung open ~115 deg inward inside the sanctum!
+    for sx in (-1.0, 1.0):
+        door_yaw = sx * -115.0
+        hinge_x = sx * 1.12
+        hinge_y = -3.72
+        rad = math.radians(door_yaw)
+        # Swing leaf center from hinge inward toward chamber flanking wall
+        leaf_cx = hinge_x + (-sx) * math.cos(rad) * 0.56
+        leaf_cy = hinge_y + abs(math.sin(rad)) * 0.56
+        parts.append(sv.make_oriented_box(
+            f"MT_OpenDoorLeaf_{int(sx)}", (leaf_cx, leaf_cy, 1.76), (1.12, 0.11, 3.00),
+            rot_deg=(0, 0, door_yaw), mat=m_oak, bevel=0.012
+        ))
+        for hz in (0.78, 1.76, 2.74):
+            parts.append(sv.make_oriented_box(
+                f"MT_OpenDoorHinge_{int(sx)}_{hz:.1f}", (leaf_cx, leaf_cy, hz), (0.96, 0.14, 0.09),
+                rot_deg=(0, 0, door_yaw), mat=m_iron, bevel=0.004
+            ))
+
+    hood = sv.build_pitched_layered_roof("MT_Hood", 3.4, 1.35, 3.92, 4.82, overhang=0.30, courses=4, mat_shingle=m_roof, mat_timber=m_oak)
     for p in hood:
-        p.location.y -= 3.80
+        p.location.y -= 4.25
     parts.extend(hood)
 
-    # Oriel Window + Lancet Windows
+    # Helper: Pointed-Arch Gothic Mage Window oriented outward along local angle `ang_rad` (or +X/+Y/-X/-Y)
+    def add_gothic_window(prefix, wx, wy, wz, yaw_rad, width, height, frame_mat, glass_mat, add_tracery=True, arch_depth=0.18):
+        # Local frame: +Y = outward normal, X = horizontal across window, Z = vertical up
+        rot_z = Matrix.Rotation(yaw_rad, 3, "Z")
+        base_pos = Vector((wx, wy, wz))
+
+        def place_win_part(suffix, lx, ly, lz, sx, sy, sz, mat, tilt_y=0.0):
+            p = base_pos + (rot_z @ Vector((lx, ly, lz)))
+            o = sv.make_oriented_box(
+                f"{prefix}_{suffix}",
+                tuple(p),
+                (sx, sy, sz),
+                rot_deg=(0.0, tilt_y, math.degrees(yaw_rad)),
+                mat=mat,
+                bevel=0.008,
+            )
+            parts.append(o)
+
+        rect_h = height * 0.62
+        arch_h = height * 0.38
+        hw = width * 0.50
+
+        # 1) Carved projecting stone/oak windowsill & chamfered jambs
+        place_win_part("Sill", 0.0, arch_depth * 0.55, -height * 0.50 - 0.04, width + 0.28, arch_depth + 0.14, 0.11, frame_mat)
+        place_win_part("Apron", 0.0, arch_depth * 0.30, -height * 0.50 - 0.13, width + 0.12, arch_depth * 0.7, 0.09, frame_mat)
+        place_win_part("JambL", -hw - 0.05, arch_depth * 0.32, -height * 0.50 + rect_h * 0.50, 0.12, arch_depth, rect_h + 0.04, frame_mat)
+        place_win_part("JambR",  hw + 0.05, arch_depth * 0.32, -height * 0.50 + rect_h * 0.50, 0.12, arch_depth, rect_h + 0.04, frame_mat)
+
+        # 2) Pointed Gothic Arch Hood (left & right curving stone/oak ribs meeting at apex keystone)
+        spring_z = -height * 0.50 + rect_h
+        apex_z = height * 0.50
+        n_seg = 4
+        for side_s in (-1.0, 1.0):
+            pts = []
+            for k in range(n_seg + 1):
+                t = k / float(n_seg)
+                ax = side_s * hw * (1.0 - t * t * 0.96)
+                az = spring_z + arch_h * math.sin(t * math.pi * 0.5)
+                pts.append((ax, az))
+            for k in range(n_seg):
+                x0, z0 = pts[k]
+                x1, z1 = pts[k + 1]
+                p0 = base_pos + (rot_z @ Vector((x0 + side_s * 0.05, arch_depth * 0.34, z0)))
+                p1 = base_pos + (rot_z @ Vector((x1 + side_s * 0.03, arch_depth * 0.34, z1)))
+                parts.append(sv.make_beam_between(
+                    f"{prefix}_Arch_{int(side_s)}_{k}", tuple(p0), tuple(p1),
+                    0.12, arch_depth * 0.92, mat=frame_mat, bevel=0.008
+                ))
+        place_win_part("Keystone", 0.0, arch_depth * 0.42, apex_z + 0.04, 0.13, arch_depth + 0.05, 0.16, frame_mat)
+
+        # 3) Recessed pointed-arch stained-glass pane fitted cleanly inside the jambs & arch
+        bm_glass = bmesh.new()
+        profile = [
+            (-hw + 0.02, -height * 0.50 + 0.02),
+            ( hw - 0.02, -height * 0.50 + 0.02),
+        ]
+        for k in range(n_seg + 1):
+            t = k / float(n_seg)
+            ax = (hw - 0.02) * (1.0 - t * t * 0.96)
+            az = spring_z + (arch_h - 0.02) * math.sin(t * math.pi * 0.5)
+            profile.append((ax, az))
+        for k in range(n_seg - 1, -1, -1):
+            t = k / float(n_seg)
+            ax = -(hw - 0.02) * (1.0 - t * t * 0.96)
+            az = spring_z + (arch_h - 0.02) * math.sin(t * math.pi * 0.5)
+            profile.append((ax, az))
+
+        vf = [bm_glass.verts.new((px, 0.01, pz)) for px, pz in profile]
+        vb = [bm_glass.verts.new((px, 0.06, pz)) for px, pz in profile]
+        bm_glass.faces.new(vf)
+        bm_glass.faces.new(list(reversed(vb)))
+        for k in range(len(profile)):
+            nk = (k + 1) % len(profile)
+            bm_glass.faces.new((vf[k], vf[nk], vb[nk], vb[k]))
+        bmesh.ops.transform(bm_glass, matrix=rot_z.to_4x4(), verts=bm_glass.verts)
+        bmesh.ops.translate(bm_glass, vec=base_pos, verts=bm_glass.verts)
+        bmesh.ops.recalc_face_normals(bm_glass, faces=bm_glass.faces)
+        glass_obj = sv.new_mesh_object(f"{prefix}_Pane", bm_glass, mat=glass_mat)
+        parts.append(glass_obj)
+
+        # 4) Forged-iron Gothic mullions, transoms & rose-tracery ring across the pane
+        if add_tracery:
+            # Central vertical mullion & springer transom bar
+            place_win_part("MullionC", 0.0, 0.075, -0.02, 0.042, 0.06, height * 0.92, m_iron)
+            place_win_part("TransomS", 0.0, 0.075, spring_z, width * 0.94, 0.06, 0.042, m_iron)
+            if width >= 0.72:
+                place_win_part("MullionL", -hw * 0.48, 0.072, -height * 0.50 + rect_h * 0.5, 0.030, 0.05, rect_h * 0.96, m_iron)
+                place_win_part("MullionR",  hw * 0.48, 0.072, -height * 0.50 + rect_h * 0.5, 0.030, 0.05, rect_h * 0.96, m_iron)
+            # Horizontal glazing bars dividing lower panes cleanly
+            for f_bar in (0.28, 0.58):
+                bz = -height * 0.50 + rect_h * f_bar
+                place_win_part(f"Bar_{f_bar:.2f}", 0.0, 0.072, bz, width * 0.92, 0.045, 0.028, m_iron)
+            # Rose-tracery octagonal iron medallion centered in upper pointed arch head
+            rose_z = spring_z + arch_h * 0.42
+            rose_r = min(hw * 0.44, arch_h * 0.36)
+            for rk in range(6):
+                ra0 = math.radians(rk * 60.0)
+                ra1 = math.radians((rk + 1) * 60.0)
+                rp0 = base_pos + (rot_z @ Vector((math.cos(ra0) * rose_r, 0.08, rose_z + math.sin(ra0) * rose_r)))
+                rp1 = base_pos + (rot_z @ Vector((math.cos(ra1) * rose_r, 0.08, rose_z + math.sin(ra1) * rose_r)))
+                parts.append(sv.make_beam_between(f"{prefix}_Rose_{rk}", tuple(rp0), tuple(rp1), 0.024, 0.04, mat=m_iron, bevel=0.003))
+
+    # Oriel Projecting Bay Window (+X): Gothic Arched Bay Window with warm candlelight & wrought-iron tracery
     parts.append(sv.make_beam_between("MT_OrielCorb", (2.75, 0.0, 5.80), (3.75, 0.0, 7.10), 0.50, 0.50, mat=m_fstone))
     parts.append(sv.make_oriented_box("MT_OrielBody", (3.45, 0.0, 8.55), (1.28, 1.82, 2.68), mat=m_plaster, bevel=0.02))
-    parts.extend(sv.build_recessed_window("MT_OrielWin", (4.08, 0.0, 8.62), "+X", 1.05, 1.38, m_oak, m_glow))
+    add_gothic_window("MT_OrielWin", 4.07, 0.0, 8.66, math.radians(-90.0), 0.92, 1.56, m_oak, m_glow, add_tracery=True, arch_depth=0.16)
     or_roof = sv.build_pitched_layered_roof("MT_OrielRoof", 1.48, 1.95, 9.88, 10.85, overhang=0.28, courses=4, mat_shingle=m_roof, mat_timber=m_oak)
     for p in or_roof:
         p.location.x += 3.45
@@ -964,12 +1281,28 @@ def build_mage_tower_and_stairs(coll, mats):
         {"center": (0, 0, 15.05), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 3.58, "rv": 3.58},
     ], segs=12, mat=m_plaster))
 
+    # Upper Observatory Gallery: Pointed-Arch Gothic Windows with oak/iron tracery replacing plain blue slabs
     for ci in range(12):
         ca = (2.0 * math.pi * ci) / 12.0
         parts.append(sv.make_oriented_box(f"MT_GPost_{ci}", (math.cos(ca) * 3.66, math.sin(ca) * 3.66, 13.65), (0.24, 0.24, 2.85), rot_deg=(0, 0, math.degrees(ca) + 90), mat=m_oak))
         if ci % 2 == 0:
             ma = ca + math.pi / 12.0
-            parts.append(sv.make_oriented_box(f"MT_GWin_{ci}", (math.cos(ma) * 3.60, math.sin(ma) * 3.60, 13.70), (1.05, 0.15, 1.48), rot_deg=(0, 0, math.degrees(ma) + 90), mat=m_arcane, bevel=0.01))
+            add_gothic_window(
+                f"MT_GWin_{ci}",
+                math.cos(ma) * 3.51, math.sin(ma) * 3.51, 13.68,
+                ma - math.pi * 0.5,
+                0.90, 1.62, m_oak, m_glow, add_tracery=True, arch_depth=0.14
+            )
+
+    # Slender Gothic Lancet Windows around the upper stone shaft (seated cleanly above MT_Ring_8.5 with zero overlap)
+    for li, l_deg in enumerate((25.0, 115.0, 210.0, 315.0)):
+        la = math.radians(l_deg)
+        add_gothic_window(
+            f"MT_ShaftLancet_{li}",
+            math.cos(la) * 2.97, math.sin(la) * 2.97, 9.92,
+            la - math.pi * 0.5,
+            0.52, 1.36, m_fstone, m_glow, add_tracery=True, arch_depth=0.25
+        )
 
     for ti in range(4):
         f0, f1 = ti / 4.0, (ti + 1.15) / 4.0
@@ -983,31 +1316,194 @@ def build_mage_tower_and_stairs(coll, mats):
         pa = math.radians(45.0 + pi * 90.0)
         dx, dy = math.cos(pa), math.sin(pa)
         parts.append(sv.loft_curve_tube(f"MT_Prong_{pi}", [
-            (dx * 2.20, dy * 2.20, 16.30), (dx * 2.55, dy * 2.55, 17.55), (dx * 2.08, dy * 2.08, 19.05), (dx * 1.05, dy * 1.05, 20.35)
-        ], [0.38, 0.30, 0.21, 0.09], segs=8, mat=m_fstone))
+            (dx * 2.20, dy * 2.20, 16.30), (dx * 2.55, dy * 2.55, 17.55), (dx * 2.08, dy * 2.08, 19.05), (dx * 1.18, dy * 1.18, 20.45)
+        ], [0.38, 0.30, 0.21, 0.10], segs=8, mat=m_fstone))
 
-    parts.append(sv.loft_stations("MT_Orb", [
-        {"center": (0, 0, orb_cz - 1.42), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 0.20, "rv": 0.20},
-        {"center": (0, 0, orb_cz - 0.75), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 0.90, "rv": 0.90},
-        {"center": (0, 0, orb_cz), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 1.14, "rv": 1.14},
-        {"center": (0, 0, orb_cz + 0.75), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 0.90, "rv": 0.90},
-        {"center": (0, 0, orb_cz + 1.42), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 0.20, "rv": 0.20},
-    ], segs=14, mat=m_arcane))
+    # Carved Spire Stone Chalice / Cradle Seat directly below the living rotating blue sphere (18.45m)
+    parts.append(sv.loft_stations("MT_SpireChalice", [
+        {"center": (0, 0, 16.20), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 1.65, "rv": 1.65},
+        {"center": (0, 0, 16.58), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 1.12, "rv": 1.12},
+        {"center": (0, 0, 16.82), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 1.38, "rv": 1.38},
+        {"center": (0, 0, 16.92), "u_axis": (1, 0, 0), "v_axis": (0, 1, 0), "ru": 0.92, "rv": 0.92},
+    ], segs=12, mat=m_fstone))
+    parts.append(sv.make_oriented_box("MT_SpireIronRing", (0.0, 0.0, 16.84), (2.78, 2.78, 0.14), mat=m_iron, bevel=0.02))
 
-    for ri, tilt_deg in enumerate((26.0, -32.0)):
-        bm_r = bmesh.new()
-        n_rs = 24
-        r_ast = 1.52 + ri * 0.16
-        rv0 = [bm_r.verts.new((math.cos(2 * math.pi * k / n_rs) * r_ast, math.sin(2 * math.pi * k / n_rs) * r_ast, -0.05)) for k in range(n_rs)]
-        rv1 = [bm_r.verts.new((math.cos(2 * math.pi * k / n_rs) * r_ast, math.sin(2 * math.pi * k / n_rs) * r_ast, 0.05)) for k in range(n_rs)]
-        for k in range(n_rs):
-            nk = (k + 1) % n_rs
-            bm_r.faces.new((rv0[k], rv0[nk], rv1[nk], rv1[k]))
-        bmesh.ops.transform(bm_r, matrix=Euler((math.radians(tilt_deg), math.radians(18.0 * (1 if ri == 0 else -1)), 0.0), "XYZ").to_matrix().to_4x4(), verts=bm_r.verts)
-        bmesh.ops.translate(bm_r, vec=Vector((0.0, 0.0, orb_cz)), verts=bm_r.verts)
-        ro = sv.new_mesh_object(f"MT_Astro_{ri}", bm_r, mat=m_iron)
-        sv.add_modifiers(ro, solidify=0.055, bevel_width=0.008)
-        parts.append(ro)
+    # Concealed 2cm anchor preserving ArcaneCrystalGlow at slot 7; actual dynamic rotating blue orb + astrolabe rings spawn in Unity!
+    parts.append(sv.make_oriented_box("MT_ArcaneSlotAnchor", (0.0, 0.0, 15.60), (0.03, 0.03, 0.03), mat=m_arcane))
+
+    # Interior Sanctum Pilasters + Warm Wall Sconces + Arcane Wall Rune Panels
+    # (Placed after Oriel/Gallery so material slot order remains identical 0..7)
+    for pi in range(5):
+        ang = math.radians(-30.0 + pi * 60.0)
+        px = math.cos(ang) * 3.68
+        py = math.sin(ang) * 3.68
+        parts.append(sv.make_oriented_box(
+            f"MT_InnerPilaster_{pi}", (px, py, 1.95), (0.44, 0.44, 3.45),
+            rot_deg=(0, 0, math.degrees(ang) + 90), mat=m_fstone, bevel=0.02
+        ))
+        sx_s = math.cos(ang) * 3.42
+        sy_s = math.sin(ang) * 3.42
+        parts.append(sv.make_oriented_box(
+            f"MT_InnerSconceArm_{pi}", (sx_s, sy_s, 2.25), (0.14, 0.28, 0.14),
+            rot_deg=(0, 0, math.degrees(ang) + 90), mat=m_iron
+        ))
+        parts.append(sv.make_oriented_box(
+            f"MT_InnerSconceGlow_{pi}", (sx_s, sy_s, 2.42), (0.20, 0.20, 0.26),
+            rot_deg=(0, 0, math.degrees(ang) + 90), mat=m_glow, bevel=0.01
+        ))
+
+    for ri in range(4):
+        ang = math.radians(0.0 + ri * 60.0)
+        add_gothic_window(
+            f"MT_InnerGothicWin_{ri}",
+            math.cos(ang) * 3.84, math.sin(ang) * 3.84, 2.08,
+            ang + math.pi * 0.5,
+            0.78, 1.54, m_fstone, m_glow, add_tracery=True, arch_depth=0.16
+        )
+
+    # ------------------------------------------------------------------
+    # SCULPTED ORGANIC SANCTUARY STONE WITH 5 LAID-FLAT EMERALD CRADLES
+    # ------------------------------------------------------------------
+    # Tilted flat top plane centered at (0, 0, 1.20) pitched +18 deg toward -Y doorway
+    altar_origin = Vector((0.0, 0.0, 1.20))
+    tilt_rad = math.radians(18.0)
+    rot_altar = Euler((tilt_rad, 0.0, 0.0), "XYZ").to_matrix()
+    altar_normal = (rot_altar @ Vector((0.0, 0.0, 1.0))).normalized()
+
+    def to_altar_world(u, v, h=0.0):
+        return altar_origin + (rot_altar @ Vector((u, v, h)))
+
+    # 1) Organic fractured ritual boulder sculpted from high-detail icosphere and cleaved flat on top
+    bm_rock = bmesh.new()
+    bmesh.ops.create_icosphere(bm_rock, subdivisions=3, radius=1.0)
+    for vtx in bm_rock.verts:
+        nx, ny, nz = vtx.co.x, vtx.co.y, vtx.co.z
+        # Elongate into broad natural stone mass (wide X, deep Y, heavy waist height)
+        p = Vector((nx * 1.04, ny * 0.86, nz * 0.56))
+        # Deterministic organic crags, stratified ridges & rough-hewn facets
+        ridge = (
+            0.105 * math.sin(nx * 4.3 + ny * 2.1 + 0.7) * math.cos(nz * 3.8 - nx * 1.5)
+            + 0.065 * math.cos(ny * 6.4 - nx * 3.7)
+            + 0.040 * math.sin((nx + ny + nz) * 8.5)
+        )
+        side_bulge = max(0.0, 1.0 - abs(nz)) * 0.08 * math.cos(math.atan2(ny, nx) * 5.0 + 0.4)
+        p += p.normalized() * (ridge + side_bulge)
+        p.z += 0.90  # Center mass between dais top (0.56) and sliced crown (~1.28)
+        # Anchor bottom solidly inside dais (no floating underside)
+        if p.z < 0.52:
+            p.z = 0.52
+        # Cleave & plane the upper face into a gently-sloped laid-flat stone altar table (h <= 0.0)
+        rel = p - altar_origin
+        h_above = rel.dot(altar_normal)
+        if h_above > -0.02:
+            # Slightly domed bevel rim toward edges, clean flat carved table in center
+            radial_table = math.sqrt((rel.x / 0.92) ** 2 + (rel.y / 0.74) ** 2)
+            max_h = 0.0 if radial_table < 0.82 else -0.045 * (radial_table - 0.82)
+            if h_above > max_h:
+                p -= altar_normal * (h_above - max_h)
+        vtx.co = p
+    bmesh.ops.recalc_face_normals(bm_rock, faces=bm_rock.faces)
+    rock_obj = sv.new_mesh_object("MT_SanctumBoulder", bm_rock, mat=m_fstone)
+    sv.add_modifiers(rock_obj, bevel_width=0.012, weighted_normal=True)
+    parts.append(rock_obj)
+
+    # 2) Flanking natural base anchor stones wedged around the boulder base on MT_SanctumDais_1
+    for ai in range(7):
+        aa = math.radians(ai * (360.0 / 7.0) + 18.0)
+        dist_r = 0.84 + 0.10 * math.sin(ai * 2.1)
+        bm_sub = bmesh.new()
+        bmesh.ops.create_icosphere(bm_sub, subdivisions=2, radius=0.26)
+        for vtx in bm_sub.verts:
+            vtx.co.x *= 1.18 + 0.15 * math.sin(ai + vtx.co.y * 3.0)
+            vtx.co.y *= 0.95 + 0.12 * math.cos(ai * 1.7 + vtx.co.x * 3.5)
+            vtx.co.z *= 0.68
+            vtx.co += vtx.co.normalized() * (0.04 * math.sin(vtx.co.x * 7.0 + vtx.co.y * 5.0))
+        bmesh.ops.recalc_face_normals(bm_sub, faces=bm_sub.faces)
+        sub_obj = sv.new_mesh_object(f"MT_AltarWedgeRock_{ai}", bm_sub, mat=m_stone)
+        sub_obj.location = (math.cos(aa) * dist_r, math.sin(aa) * dist_r * 0.82, 0.60)
+        sub_obj.rotation_euler = (0.12 * math.sin(ai), 0.14 * math.cos(ai), aa)
+        parts.append(sub_obj)
+
+    # 3) Forged dark-iron ritual clamps pinning the boulder to the dais
+    for ci, c_ang_deg in enumerate((42.0, 138.0, 222.0, 318.0)):
+        ca = math.radians(c_ang_deg)
+        p_bot_c = (math.cos(ca) * 1.02, math.sin(ca) * 0.84, 0.54)
+        p_top_c = (math.cos(ca) * 0.86, math.sin(ca) * 0.70, 0.98)
+        parts.append(sv.make_beam_between(f"MT_AltarClamp_{ci}", p_bot_c, p_top_c, 0.11, 0.08, mat=m_iron, bevel=0.01))
+
+    # 4) Central carved stone & iron focal medallion + 5 deeply chiseled laid-flat emerald cradles
+    hub_u, hub_v = 0.0, -0.22
+
+    # Hexagonal recessed stone-and-iron focal hub
+    bm_hub = bmesh.new()
+    for k in range(8):
+        ka = math.radians(k * 45.0)
+        bm_hub.verts.new((math.cos(ka) * 0.165, math.sin(ka) * 0.165, -0.015))
+        bm_hub.verts.new((math.cos(ka) * 0.145, math.sin(ka) * 0.145, 0.026))
+    bm_hub.verts.ensure_lookup_table()
+    for k in range(8):
+        nk = (k + 1) % 8
+        bm_hub.faces.new((bm_hub.verts[k * 2], bm_hub.verts[nk * 2], bm_hub.verts[nk * 2 + 1], bm_hub.verts[k * 2 + 1]))
+    bm_hub.faces.new([bm_hub.verts[k * 2 + 1] for k in range(8)])
+    bmesh.ops.transform(bm_hub, matrix=rot_altar.to_4x4(), verts=bm_hub.verts)
+    bmesh.ops.translate(bm_hub, vec=to_altar_world(hub_u, hub_v, 0.0), verts=bm_hub.verts)
+    bmesh.ops.recalc_face_normals(bm_hub, faces=bm_hub.faces)
+    hub_obj = sv.new_mesh_object("MT_AltarFocalMedallion", bm_hub, mat=m_iron)
+    sv.add_modifiers(hub_obj, bevel_width=0.005)
+    parts.append(hub_obj)
+
+    socket_uv = [
+        (-0.54, -0.14),
+        (-0.29,  0.14),
+        ( 0.00,  0.29),
+        ( 0.29,  0.14),
+        ( 0.54, -0.14),
+    ]
+    for si, (su, sv_coord) in enumerate(socket_uv):
+        du = su - hub_u
+        dv = sv_coord - hub_v
+        dlen = max(0.01, math.hypot(du, dv))
+        ux, vx = du / dlen, dv / dlen
+        # Stop conduit bar cleanly at medallion edge & outside socket rim (never crossing inside socket!)
+        p_hub_edge = to_altar_world(hub_u + ux * 0.135, hub_v + vx * 0.135, 0.006)
+        p_sock_rim = to_altar_world(su - ux * 0.148, sv_coord - vx * 0.148, 0.006)
+        parts.append(sv.make_beam_between(
+            f"MT_AltarConduit_{si}", tuple(p_hub_edge), tuple(p_sock_rim),
+            0.032, 0.020, mat=m_iron, bevel=0.004
+        ))
+
+        # Deeply recessed hexagonal stone cradle ring (thick chiseled rim at h=+0.036, sunken socket pit at h=-0.016)
+        bm_cradle = bmesh.new()
+        r_base, r_rim, r_well = 0.168, 0.142, 0.098
+        v_bot_o, v_top_o, v_top_i, v_pit = [], [], [], []
+        for k in range(6):
+            ka = math.radians(k * 60.0)
+            v_bot_o.append(bm_cradle.verts.new((math.cos(ka) * r_base, math.sin(ka) * r_base, -0.028)))
+            v_top_o.append(bm_cradle.verts.new((math.cos(ka) * r_rim, math.sin(ka) * r_rim, 0.036)))
+            v_top_i.append(bm_cradle.verts.new((math.cos(ka) * r_well, math.sin(ka) * r_well, 0.026)))
+            v_pit.append(bm_cradle.verts.new((math.cos(ka) * (r_well * 0.88), math.sin(ka) * (r_well * 0.88), -0.012)))
+        for k in range(6):
+            nk = (k + 1) % 6
+            bm_cradle.faces.new((v_bot_o[k], v_bot_o[nk], v_top_o[nk], v_top_o[k]))
+            bm_cradle.faces.new((v_top_o[k], v_top_o[nk], v_top_i[nk], v_top_i[k]))
+            bm_cradle.faces.new((v_top_i[k], v_top_i[nk], v_pit[nk], v_pit[k]))
+        bm_cradle.faces.new(v_pit)
+        bmesh.ops.transform(bm_cradle, matrix=rot_altar.to_4x4(), verts=bm_cradle.verts)
+        bmesh.ops.translate(bm_cradle, vec=to_altar_world(su, sv_coord, 0.0), verts=bm_cradle.verts)
+        bmesh.ops.recalc_face_normals(bm_cradle, faces=bm_cradle.faces)
+        cradle_obj = sv.new_mesh_object(f"MT_SocketStoneCollar_{si}", bm_cradle, mat=m_stone)
+        sv.add_modifiers(cradle_obj, bevel_width=0.005)
+        parts.append(cradle_obj)
+
+        # 6 tapered forged-iron claw prongs curving inward around the rim of each emerald well
+        for pk in range(6):
+            pka = math.radians(pk * 60.0)
+            p_c0 = to_altar_world(su + math.cos(pka) * 0.138, sv_coord + math.sin(pka) * 0.138, 0.022)
+            p_c1 = to_altar_world(su + math.cos(pka) * 0.108, sv_coord + math.sin(pka) * 0.108, 0.072)
+            parts.append(sv.make_beam_between(
+                f"MT_SocketIronClaw_{si}_{pk}", tuple(p_c0), tuple(p_c1),
+                0.024, 0.020, mat=m_iron, bevel=0.004
+            ))
 
     tx, ty = -60.8, 22.2
     tz = sv.sample_height(tx, ty)
