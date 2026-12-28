@@ -27,6 +27,7 @@ namespace SoloLeveling.Player
         public GameObject archerPrefab;
         public GameObject ninjaPrefab;
         public GameObject ninjaShurikenPrefab;
+        public GameObject ninjaGiantShurikenPrefab;
 
         [Header("Movement")]
         public float gravity = -24f;
@@ -94,7 +95,14 @@ namespace SoloLeveling.Player
         private float _archerSkillQLockTimer;
         private bool _isKnightLeapingR;
         private bool _isKnightWhirlwindingQ;
+        private bool _isNinjaThrowingGiantR;
+        private bool _backShurikenTemporarilyGone;
         private Coroutine _knightLeapSlamRoutine;
+        private Coroutine _ninjaGiantRRoutine;
+        private Coroutine _ninjaBackShurikenRestoreRoutine;
+        private Renderer _ninjaBackShurikenRenderer;
+        private Transform _ninjaHandRBone;
+        private GameObject _activeHandGiantShuriken;
         private int _bowShotCounter;
         private int _meleeHitCounter;
         private bool _cutsceneLocked;
@@ -111,6 +119,7 @@ namespace SoloLeveling.Player
         private static readonly int HashIsAiming = Animator.StringToHash("IsAiming");
         private static readonly int HashIsReloading = Animator.StringToHash("IsReloading");
         private static readonly int HashSkillQ = Animator.StringToHash("SkillQ");
+        private static readonly int HashSkillR = Animator.StringToHash("SkillR");
 
         public float SkillQReadyRemaining => Mathf.Max(0f, _skillQCdTimer);
         public float SkillRReadyRemaining => Mathf.Max(0f, _skillRCdTimer);
@@ -129,14 +138,27 @@ namespace SoloLeveling.Player
             get
             {
                 var stats = HunterStats.Instance;
-                bool isKnightMelee = stats != null
-                    ? stats.activeWeapon == WeaponType.Melee
-                    : _activeClass == HeroClassType.Knight;
-                float baseCd = stats != null
-                    ? (isKnightMelee ? stats.Balance.knightLeapSlamRCooldown : stats.Balance.skillRBaseCooldown)
-                    : skillRCooldown;
+                WeaponType activeWeapon = stats != null
+                    ? stats.activeWeapon
+                    : (_activeClass == HeroClassType.Knight ? WeaponType.Melee : (_activeClass == HeroClassType.Ninja ? WeaponType.Shuriken : WeaponType.Bow));
+                float baseCd;
+                float minCd;
+                if (activeWeapon == WeaponType.Melee)
+                {
+                    baseCd = stats != null ? stats.Balance.knightLeapSlamRCooldown : skillRCooldown;
+                    minCd = 5.5f;
+                }
+                else if (activeWeapon == WeaponType.Shuriken)
+                {
+                    baseCd = stats != null ? stats.Balance.ninjaGiantShurikenRCooldown : skillRCooldown;
+                    minCd = 6.0f;
+                }
+                else
+                {
+                    baseCd = stats != null ? stats.Balance.skillRBaseCooldown : skillRCooldown;
+                    minCd = 8.0f;
+                }
                 float cdr = stats != null ? stats.GetEffectiveCooldownReduction(stats.SkillBonuses.skillRCooldownReductionPct) : 0f;
-                float minCd = isKnightMelee ? 5.5f : 8.0f;
                 return Mathf.Max(minCd, baseCd * (1f - cdr));
             }
         }
@@ -146,8 +168,11 @@ namespace SoloLeveling.Player
             {
                 var stats = HunterStats.Instance;
                 if (stats == null) return 14f;
-                bool isKnightMelee = stats.activeWeapon == WeaponType.Melee;
-                float baseMp = isKnightMelee ? stats.Balance.knightLeapSlamRMpCost : stats.Balance.skillRBaseMpCost;
+                float baseMp = stats.activeWeapon == WeaponType.Melee
+                    ? stats.Balance.knightLeapSlamRMpCost
+                    : (stats.activeWeapon == WeaponType.Shuriken
+                        ? stats.Balance.ninjaGiantShurikenRMpCost
+                        : stats.Balance.skillRBaseMpCost);
                 return stats.GetEffectiveMpCost(baseMp);
             }
         }
@@ -166,6 +191,7 @@ namespace SoloLeveling.Player
             if (locked)
             {
                 CancelKnightLeapSlamIfActive();
+                CancelNinjaGiantShurikenRIfActive();
                 _isGuarding = false;
                 _isNinjaAiming = false;
                 _dashTimer = 0f;
@@ -344,6 +370,7 @@ namespace SoloLeveling.Player
         public void ApplyHeroClassVisual(HeroClassType heroClass)
         {
             CancelKnightLeapSlamIfActive();
+            CancelNinjaGiantShurikenRIfActive();
             _isKnightWhirlwindingQ = false;
             _activeClass = heroClass;
             _ninjaTeleportPending = false;
@@ -408,6 +435,7 @@ namespace SoloLeveling.Player
         private void TeleportToRespawn()
         {
             CancelKnightLeapSlamIfActive();
+            CancelNinjaGiantShurikenRIfActive();
             _isKnightWhirlwindingQ = false;
             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.ClearLockOn();
             _cc.enabled = false;
@@ -848,13 +876,13 @@ namespace SoloLeveling.Player
             if (_archerRollBuffTimer > 0f) moveSpeed *= (1f + bonuses.rollBuffMoveSpeed);
             if (isWalking) moveSpeed *= walkSpeedMultiplier;
             if (_isGuarding) moveSpeed *= 0.55f * Mathf.Max(1f, bonuses.guardMoveSpeedMult);
-            else if (_archerSkillQLockTimer > 0f) moveSpeed *= 0.35f;
+            else if (_archerSkillQLockTimer > 0f || _isNinjaThrowingGiantR) moveSpeed *= 0.35f;
             else if (_isBowAiming) moveSpeed *= 0.50f * Mathf.Max(1f, bonuses.bowAimMoveMult);
             else if (_isNinjaAiming) moveSpeed *= 0.78f;
             if (_attackCdTimer > 0.12f) moveSpeed *= 0.62f;
 
             if (_dashCdTimer > 0f) _dashCdTimer -= Time.deltaTime;
-            if (kb.leftShiftKey.wasPressedThisFrame && _dashCdTimer <= 0f)
+            if (kb.leftShiftKey.wasPressedThisFrame && _dashCdTimer <= 0f && !_isNinjaThrowingGiantR)
             {
                 var stats = HunterStats.Instance;
                 var cfg = stats != null ? stats.Balance : GameBalanceConfig.Instance;
@@ -1227,8 +1255,8 @@ namespace SoloLeveling.Player
 
             if (kb != null && kb.rKey.wasPressedThisFrame && HunterStats.Instance.IsSkillRUnlocked() && _skillRCdTimer <= 0f)
             {
-                bool isKnightMelee = HunterStats.Instance.activeWeapon == WeaponType.Melee;
-                if (isKnightMelee)
+                WeaponType activeWeapon = HunterStats.Instance.activeWeapon;
+                if (activeWeapon == WeaponType.Melee)
                 {
                     // Block during another active skill, dash, guard, or external knockback without consuming MP/CD
                     if (_isKnightLeapingR || _isKnightWhirlwindingQ || _dashTimer > 0f || _isGuarding || _externalKnockbackTimer > 0f)
@@ -1242,6 +1270,26 @@ namespace SoloLeveling.Player
                         CancelBowAim();
                         _skillRCdTimer = ActiveSkillRCooldown;
                         PerformKnightLeapSlamR();
+                        return;
+                    }
+                    FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.1f, "LOW MP", new Color(0.65f, 0.82f, 0.92f), 20);
+                    if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("block", 0.04f);
+                    return;
+                }
+
+                if (activeWeapon == WeaponType.Shuriken)
+                {
+                    if (_isNinjaThrowingGiantR || _dashTimer > 0f || _externalKnockbackTimer > 0f)
+                    {
+                        return;
+                    }
+
+                    float ninjaRMpCost = ActiveSkillRMpCost;
+                    if (HunterStats.Instance.TrySpendMP(ninjaRMpCost))
+                    {
+                        CancelBowAim();
+                        _skillRCdTimer = ActiveSkillRCooldown;
+                        PerformNinjaGiantShurikenR();
                         return;
                     }
                     FloatingTextManager.SpawnText(transform.position + Vector3.up * 2.1f, "LOW MP", new Color(0.65f, 0.82f, 0.92f), 20);
@@ -1510,35 +1558,56 @@ namespace SoloLeveling.Player
 
         private void PerformRangedAttack(WeaponType wType, int count, float spreadAngleDeg, float dmgMultiplier, float customBowSpeed = 46f, bool triggerAttackAnim = true, bool darkTrail = false, float yawSpreadOffset = 0f, int pierceCount = 0, bool markOnHit = false, bool forceCrit = false)
         {
-            if (playerCamera == null) return;
+            Camera activeCam = playerCamera != null ? playerCamera : Camera.main;
+            if (activeCam == null) return;
+            if (playerCamera == null) playerCamera = activeCam;
             OrientForAttack();
 
             if (rigAnimator != null && rigAnimator.enabled) rigAnimator.TriggerAttack(0, wType, 0.30f);
             if (triggerAttackAnim && _activeFbxAnimator != null) _activeFbxAnimator.SetTrigger(HashAttack);
 
             Transform locked = ThirdPersonCamera.Instance != null ? ThirdPersonCamera.Instance.LockedTarget : null;
+            Vector3 spawnPos;
             Vector3 aimPoint;
-            if (locked != null)
+
+            if (wType == WeaponType.Bow)
             {
-                aimPoint = locked.position + Vector3.up * 1.25f;
+                if (locked != null)
+                {
+                    aimPoint = locked.position + Vector3.up * 1.25f;
+                }
+                else
+                {
+                    aimPoint = activeCam.transform.position + activeCam.transform.forward * 65f;
+                    float minCamHitDist = Vector3.Distance(activeCam.transform.position, transform.position) + 0.5f;
+                    RaycastHit[] camHits = Physics.RaycastAll(activeCam.transform.position, activeCam.transform.forward, 95f, ~0, QueryTriggerInteraction.Ignore);
+                    float bestDist = float.MaxValue;
+                    for (int h = 0; h < camHits.Length; h++)
+                    {
+                        if (camHits[h].distance < minCamHitDist || camHits[h].distance >= bestDist) continue;
+                        if (camHits[h].collider.CompareTag("Player") || camHits[h].collider.transform.IsChildOf(transform)) continue;
+                        bestDist = camHits[h].distance;
+                        aimPoint = camHits[h].point;
+                    }
+                }
+
+                spawnPos = transform.position + Vector3.up * 1.44f + transform.forward * 0.85f + transform.right * 0.14f;
             }
             else
             {
-                aimPoint = playerCamera.transform.position + playerCamera.transform.forward * 65f;
-                float minCamHitDist = Vector3.Distance(playerCamera.transform.position, transform.position) + 0.5f;
-                RaycastHit[] camHits = Physics.RaycastAll(playerCamera.transform.position, playerCamera.transform.forward, 95f, ~0, QueryTriggerInteraction.Ignore);
-                float bestDist = float.MaxValue;
-                for (int h = 0; h < camHits.Length; h++)
+                spawnPos = transform.position + Vector3.up * 1.42f + transform.forward * 0.68f + transform.right * 0.16f;
+                if (locked != null)
                 {
-                    if (camHits[h].distance < minCamHitDist || camHits[h].distance >= bestDist) continue;
-                    if (camHits[h].collider.CompareTag("Player") || camHits[h].collider.transform.IsChildOf(transform)) continue;
-                    bestDist = camHits[h].distance;
-                    aimPoint = camHits[h].point;
+                    aimPoint = locked.position + Vector3.up * 1.25f;
+                }
+                else
+                {
+                    aimPoint = ComputeShurikenAimPoint(activeCam, ref spawnPos);
                 }
             }
 
-            Vector3 spawnPos = transform.position + Vector3.up * 1.44f + transform.forward * 0.85f + transform.right * 0.14f;
-            Vector3 baseDir = (aimPoint - spawnPos).normalized;
+            Vector3 toAim = aimPoint - spawnPos;
+            Vector3 baseDir = toAim.sqrMagnitude > 0.0001f ? toAim.normalized : activeCam.transform.forward;
 
             var stats = HunterStats.Instance;
             var bonuses = stats.SkillBonuses;
@@ -1582,10 +1651,133 @@ namespace SoloLeveling.Player
                     CombatVFX.AttachTrail(starHolder, trailCol, isBoarStar ? 0.11f : 0.08f, isBoarStar ? 0.20f : 0.14f);
                     var proj = starHolder.AddComponent<Projectile>();
                     proj.darkEmpower = darkTrail;
-                    float starSpeed = 38f * Mathf.Max(1f, bonuses.shurikenVelocityMult);
+                    float starSpeed = 48f * Mathf.Max(1f, bonuses.shurikenVelocityMult);
                     proj.Launch(dir, dmg, crit, WeaponType.Shuriken, starSpeed, true);
                 }
             }
+        }
+
+        private static bool IsValidShurikenAimTarget(IDamageable dmg)
+        {
+            if (dmg == null) return false;
+            if (dmg is BoarHealthAndXP boar && boar.IsDead) return false;
+            if (dmg is SoloLeveling.World.WitchFlyingHatMinion hat && hat.IsDead) return false;
+            if (dmg is SoloLeveling.Training.ThrownAppleTarget apple && apple.IsHit) return false;
+            if (dmg is SoloLeveling.Training.TrainingTarget target && target.IsHit) return false;
+            return true;
+        }
+
+        private Vector3 ComputeShurikenAimPoint(Camera activeCam, ref Vector3 spawnPos)
+        {
+            Ray aimRay = activeCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            Vector3 throwPlaneOrigin = transform.position + Vector3.up * 1.35f;
+            const float maxAimDistance = 95f;
+
+            float bestSolidDist = maxAimDistance;
+            bool hasSolidHit = false;
+            Vector3 bestSolidPoint = aimRay.origin + aimRay.direction * 24f;
+
+            float bestDmgDist = float.MaxValue;
+            Collider bestDmgCol = null;
+            Vector3 bestDmgPoint = Vector3.zero;
+
+            RaycastHit[] camHits = Physics.RaycastAll(aimRay.origin, aimRay.direction, maxAimDistance, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < camHits.Length; i++)
+            {
+                Collider col = camHits[i].collider;
+                if (col == null) continue;
+                if (col.CompareTag("Player") || col.transform.IsChildOf(transform)) continue;
+
+                var dmg = col.GetComponentInParent<IDamageable>();
+                if (col.isTrigger && dmg == null) continue;
+                if (dmg != null && !IsValidShurikenAimTarget(dmg)) continue;
+
+                if (Vector3.Dot(camHits[i].point - throwPlaneOrigin, aimRay.direction) <= 0.25f) continue;
+
+                float d = camHits[i].distance;
+                if (dmg != null)
+                {
+                    if (d < bestDmgDist)
+                    {
+                        bestDmgDist = d;
+                        bestDmgCol = col;
+                        bestDmgPoint = camHits[i].point;
+                    }
+                }
+                else if (d < bestSolidDist)
+                {
+                    bestSolidDist = d;
+                    hasSolidHit = true;
+                    bestSolidPoint = camHits[i].point;
+                }
+            }
+
+            Vector3 chosenAimPoint;
+            if (bestDmgCol != null && bestDmgDist <= bestSolidDist + 0.05f)
+            {
+                chosenAimPoint = bestDmgPoint;
+            }
+            else
+            {
+                // Forgiving spherecast along the center crosshair ray for small or moving targets (apples, discs, flying minions)
+                float sphereLimit = Mathf.Min(bestSolidDist + 0.05f, 65f);
+                RaycastHit[] sphereHits = Physics.SphereCastAll(aimRay.origin, 0.24f, aimRay.direction, sphereLimit, ~0, QueryTriggerInteraction.Collide);
+                float bestPerpDistSq = float.MaxValue;
+                float bestAssistRayDist = float.MaxValue;
+                Collider bestAssistCol = null;
+                Vector3 bestAssistPoint = Vector3.zero;
+
+                for (int i = 0; i < sphereHits.Length; i++)
+                {
+                    Collider col = sphereHits[i].collider;
+                    if (col == null) continue;
+                    if (col.CompareTag("Player") || col.transform.IsChildOf(transform)) continue;
+
+                    var dmg = col.GetComponentInParent<IDamageable>();
+                    if (!IsValidShurikenAimTarget(dmg)) continue;
+
+                    float hitDist = sphereHits[i].distance;
+                    Vector3 refOnRay = aimRay.origin + aimRay.direction * Mathf.Max(0.5f, hitDist);
+                    Vector3 pt = hitDist <= 0.0001f ? col.ClosestPoint(refOnRay) : sphereHits[i].point;
+
+                    if (Vector3.Dot(pt - throwPlaneOrigin, aimRay.direction) <= 0.25f) continue;
+
+                    Vector3 toPt = pt - aimRay.origin;
+                    float along = Vector3.Dot(toPt, aimRay.direction);
+                    float perpSq = (toPt - aimRay.direction * along).sqrMagnitude;
+
+                    if (perpSq < bestPerpDistSq - 0.001f || (Mathf.Abs(perpSq - bestPerpDistSq) <= 0.001f && along < bestAssistRayDist))
+                    {
+                        bestPerpDistSq = perpSq;
+                        bestAssistRayDist = along;
+                        bestAssistCol = col;
+                        Vector3 center = col.bounds.center;
+                        float inwardPull = col.bounds.extents.sqrMagnitude <= 1.2f ? 0.35f : 0.12f;
+                        bestAssistPoint = Vector3.Lerp(pt, center, inwardPull);
+                    }
+                }
+
+                if (bestAssistCol != null)
+                {
+                    chosenAimPoint = bestAssistPoint;
+                }
+                else if (hasSolidHit)
+                {
+                    chosenAimPoint = bestSolidPoint;
+                }
+                else
+                {
+                    chosenAimPoint = aimRay.origin + aimRay.direction * 24f;
+                }
+            }
+
+            // Close-range guard: if target is almost touching the Ninja's chest, pull spawnPos back to shoulder
+            if (Vector3.Dot(chosenAimPoint - spawnPos, aimRay.direction) < 0.35f)
+            {
+                spawnPos = transform.position + Vector3.up * 1.42f + transform.right * 0.16f;
+            }
+
+            return chosenAimPoint;
         }
 
         private void PerformWeaponSkillQ()
@@ -2684,7 +2876,9 @@ namespace SoloLeveling.Player
         {
             _ninjaBodyRenderers.Clear();
             _ninjaDefaultHeldShurikenRenderer = null;
+            _ninjaBackShurikenRenderer = null;
             _ninjaHeldShurikenBone = null;
+            _ninjaHandRBone = null;
             if (_ninjaInstance == null) return;
 
             Transform fallbackHandR = null;
@@ -2693,6 +2887,7 @@ namespace SoloLeveling.Player
                 if (t.name == "Held_Shuriken") _ninjaHeldShurikenBone = t;
                 else if (t.name == "Hand_R") fallbackHandR = t;
             }
+            _ninjaHandRBone = fallbackHandR != null ? fallbackHandR : _ninjaHeldShurikenBone;
             if (_ninjaHeldShurikenBone == null) _ninjaHeldShurikenBone = fallbackHandR;
 
             foreach (Renderer r in _ninjaInstance.GetComponentsInChildren<Renderer>(true))
@@ -2706,6 +2901,11 @@ namespace SoloLeveling.Player
                 if (r.name == "Ninja_Held_Shuriken")
                 {
                     _ninjaDefaultHeldShurikenRenderer = r;
+                    continue;
+                }
+                if (r.name == "Ninja_Back_Shuriken")
+                {
+                    _ninjaBackShurikenRenderer = r;
                     continue;
                 }
                 _ninjaBodyRenderers.Add(r);
@@ -2723,9 +2923,210 @@ namespace SoloLeveling.Player
 
             bool useBoarShuriken = GetEquippedMainHandId() == "wpn_stormtusk_shuriken";
             if (_ninjaDefaultHeldShurikenRenderer != null)
-                _ninjaDefaultHeldShurikenRenderer.enabled = visible && !useBoarShuriken;
+                _ninjaDefaultHeldShurikenRenderer.enabled = visible && !useBoarShuriken && !_isNinjaThrowingGiantR;
             if (_boarEquippedNinjaShurikenHolder != null)
-                _boarEquippedNinjaShurikenHolder.SetActive(visible && useBoarShuriken);
+                _boarEquippedNinjaShurikenHolder.SetActive(visible && useBoarShuriken && !_isNinjaThrowingGiantR);
+            if (_ninjaBackShurikenRenderer != null)
+                _ninjaBackShurikenRenderer.enabled = visible && !_backShurikenTemporarilyGone;
+        }
+
+        private GameObject SpawnGiantNinjaShurikenInstance(Vector3 spawnPos, string instanceName, float uniformScale)
+        {
+            if (ninjaGiantShurikenPrefab != null)
+            {
+                GameObject s = Instantiate(ninjaGiantShurikenPrefab, spawnPos, Quaternion.identity);
+                s.name = instanceName;
+                s.transform.localScale = Vector3.one * uniformScale;
+                return s;
+            }
+
+            GameObject fallback = SpawnActiveNinjaShurikenInstance(spawnPos, instanceName, 0.31f * uniformScale);
+            if (ninjaShurikenPrefab != null)
+                fallback.transform.localScale = Vector3.one * (1.85f * uniformScale);
+            return fallback;
+        }
+
+        private void CancelNinjaGiantShurikenRIfActive()
+        {
+            if (_ninjaGiantRRoutine != null)
+            {
+                StopCoroutine(_ninjaGiantRRoutine);
+                _ninjaGiantRRoutine = null;
+            }
+            if (_ninjaBackShurikenRestoreRoutine != null)
+            {
+                StopCoroutine(_ninjaBackShurikenRestoreRoutine);
+                _ninjaBackShurikenRestoreRoutine = null;
+            }
+            if (_activeHandGiantShuriken != null)
+            {
+                Destroy(_activeHandGiantShuriken);
+                _activeHandGiantShuriken = null;
+            }
+            _isNinjaThrowingGiantR = false;
+            _backShurikenTemporarilyGone = false;
+            SetNinjaBodyVisible(_ninjaBodyVisible);
+        }
+
+        private void PerformNinjaGiantShurikenR()
+        {
+            if (_ninjaGiantRRoutine != null) StopCoroutine(_ninjaGiantRRoutine);
+            if (_ninjaBackShurikenRestoreRoutine != null)
+            {
+                StopCoroutine(_ninjaBackShurikenRestoreRoutine);
+                _ninjaBackShurikenRestoreRoutine = null;
+            }
+            if (_activeHandGiantShuriken != null)
+            {
+                Destroy(_activeHandGiantShuriken);
+                _activeHandGiantShuriken = null;
+            }
+
+            _isShurikenReloading = false;
+            _shurikenReloadTimer = 0f;
+            if (_activeFbxAnimator != null) _activeFbxAnimator.SetBool(HashIsReloading, false);
+
+            _bufferedClickTimer = 0f;
+            _ninjaGiantRRoutine = StartCoroutine(NinjaGiantShurikenRRoutine());
+        }
+
+        private IEnumerator NinjaGiantShurikenRRoutine()
+        {
+            var stats = HunterStats.Instance;
+            if (stats == null) yield break;
+
+            var cfg = stats.Balance;
+            var bonuses = stats.SkillBonuses;
+            // Synced to Ninja_GiantShuriken_R (frames 0..40 @ 30fps, speed 1.35x -> ~0.99s):
+            // Grab at frame 10 (~0.25s), Forward release at frame 23 (~0.57s), Recovery at ~0.92s
+            const float grabWait = 0.25f;
+            const float windupToReleaseWait = 0.32f;
+            const float recoverWait = 0.34f;
+
+            _isNinjaThrowingGiantR = true;
+            _backShurikenTemporarilyGone = false;
+            _attackCdTimer = Mathf.Max(_attackCdTimer, 0.90f);
+            SetNinjaBodyVisible(_ninjaBodyVisible);
+
+            Camera cam = playerCamera != null ? playerCamera : Camera.main;
+            if (cam != null)
+            {
+                Vector3 fwd = cam.transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude > 0.001f)
+                    transform.rotation = Quaternion.LookRotation(fwd.normalized);
+            }
+
+            if (_activeFbxAnimator != null)
+                _activeFbxAnimator.SetTrigger(HashSkillR);
+
+            if (ProceduralSFX.Instance != null)
+                ProceduralSFX.Instance.Play("swing", 0.10f);
+
+            // Phase 1: Reach hand over right shoulder onto the Giant Shuriken strapped on back
+            yield return new WaitForSeconds(grabWait);
+            if (stats.activeWeapon != WeaponType.Shuriken) { CancelNinjaGiantShurikenRIfActive(); yield break; }
+
+            _backShurikenTemporarilyGone = true;
+            SetNinjaBodyVisible(_ninjaBodyVisible);
+
+            if (_ninjaHandRBone != null)
+            {
+                _activeHandGiantShuriken = SpawnGiantNinjaShurikenInstance(_ninjaHandRBone.position, "NinjaHandGiantShuriken", 1.0f);
+                _activeHandGiantShuriken.transform.SetParent(_ninjaHandRBone, false);
+                _activeHandGiantShuriken.transform.localPosition = new Vector3(0.0f, 0.08f, 0.02f);
+                _activeHandGiantShuriken.transform.localRotation = Quaternion.Euler(12f, 0f, 90f);
+                CombatVFX.SpawnHitSparks(_ninjaHandRBone.position, new Color(0.98f, 0.24f, 0.22f), 8);
+            }
+            if (ProceduralSFX.Instance != null)
+                ProceduralSFX.Instance.Play("shuriken", 0.16f);
+
+            // Phase 2: Pull the giant shuriken free & whip around into explosive forward throw
+            yield return new WaitForSeconds(windupToReleaseWait);
+            if (stats.activeWeapon != WeaponType.Shuriken) { CancelNinjaGiantShurikenRIfActive(); yield break; }
+
+            cam = playerCamera != null ? playerCamera : Camera.main;
+            Transform locked = ThirdPersonCamera.Instance != null ? ThirdPersonCamera.Instance.LockedTarget : null;
+            Vector3 spawnPos = _activeHandGiantShuriken != null
+                ? _activeHandGiantShuriken.transform.position
+                : (transform.position + Vector3.up * 1.40f + transform.forward * 0.72f + transform.right * 0.18f);
+
+            // Guard against wall clipping: ensure release point sits cleanly forward of chest height
+            Vector3 fallbackShoulder = transform.position + Vector3.up * 1.40f + transform.forward * 0.65f + transform.right * 0.16f;
+            if ((spawnPos - transform.position).sqrMagnitude < 0.1f) spawnPos = fallbackShoulder;
+
+            Vector3 aimPoint;
+            if (locked != null)
+            {
+                aimPoint = locked.position + Vector3.up * 1.25f;
+            }
+            else if (cam != null)
+            {
+                aimPoint = ComputeShurikenAimPoint(cam, ref spawnPos);
+            }
+            else
+            {
+                aimPoint = spawnPos + transform.forward * 24f;
+            }
+
+            Vector3 toAim = aimPoint - spawnPos;
+            Vector3 dir = toAim.sqrMagnitude > 0.0001f ? toAim.normalized : transform.forward;
+            Vector3 planarDir = new Vector3(dir.x, 0f, dir.z);
+            if (planarDir.sqrMagnitude > 0.001f)
+                transform.rotation = Quaternion.LookRotation(planarDir.normalized);
+
+            if (_activeHandGiantShuriken != null)
+            {
+                Destroy(_activeHandGiantShuriken);
+                _activeHandGiantShuriken = null;
+            }
+
+            bool ambushActive = _ninjaAmbushTimer > 0f;
+            float rawCrit = stats.GetCritChance() + (ambushActive ? bonuses.ambushBonusCrit : 0f);
+            float critChance = GameBalanceConfig.ApplySoftCap(rawCrit, cfg.critChanceSoftCap, cfg.critChanceHardCap);
+            bool crit = Random.value < Mathf.Clamp01(critChance);
+            float ambushMult = ambushActive ? Mathf.Min(1f + bonuses.ambushBonusDamageMult, cfg.maxSituationalDamageMultiplier) : 1f;
+            float giantDmg = stats.GetShurikenDamage()
+                           * cfg.ninjaGiantShurikenRDamageMult
+                           * (1f + bonuses.skillRDamageBonus)
+                           * ambushMult
+                           * (crit ? stats.GetCritMultiplier() : 1f);
+
+            GameObject projObj = SpawnGiantNinjaShurikenInstance(spawnPos, "NinjaGiantShurikenProj", 1.24f);
+            CombatVFX.AttachTrail(projObj, new Color(1.0f, 0.18f, 0.22f, 0.96f), 0.34f, 0.28f);
+            CombatVFX.SpawnHitSparks(spawnPos, new Color(1.0f, 0.32f, 0.24f), 14);
+
+            var proj = projObj.AddComponent<Projectile>();
+            proj.isGiantShuriken = true;
+            proj.darkEmpower = true;
+            proj.remainingPierces = cfg.ninjaGiantShurikenRPierces;
+            proj.giantImpactAoERadius = cfg.ninjaGiantShurikenRSplashRadius + bonuses.skillRRadiusBonus;
+            proj.giantImpactAoEDamage = giantDmg * 0.42f;
+            proj.lifeTime = 2.8f;
+            proj.Launch(dir, giantDmg, crit, WeaponType.Shuriken, cfg.ninjaGiantShurikenRSpeed, true);
+
+            if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.TriggerShake(0.11f, 0.18f);
+            if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("crit", 0.04f);
+
+            yield return new WaitForSeconds(recoverWait);
+            _isNinjaThrowingGiantR = false;
+            _ninjaGiantRRoutine = null;
+            SetNinjaBodyVisible(_ninjaBodyVisible);
+
+            _ninjaBackShurikenRestoreRoutine = StartCoroutine(RestoreNinjaBackShurikenAfterThrowRoutine(1.45f));
+        }
+
+        private IEnumerator RestoreNinjaBackShurikenAfterThrowRoutine(float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            _backShurikenTemporarilyGone = false;
+            _ninjaBackShurikenRestoreRoutine = null;
+            SetNinjaBodyVisible(_ninjaBodyVisible);
+
+            if (_ninjaInstance != null && _ninjaInstance.activeInHierarchy && _ninjaBackShurikenRenderer != null)
+            {
+                CombatVFX.SpawnHitSparks(_ninjaBackShurikenRenderer.bounds.center, new Color(0.95f, 0.22f, 0.22f), 7);
+            }
         }
 
         private void CacheArcherBones()

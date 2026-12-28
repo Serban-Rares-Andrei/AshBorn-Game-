@@ -22,6 +22,8 @@ namespace SoloLeveling.Training
         private Vector3 _origin;
         private float _phase;
         private Transform _player;
+        private bool _hit;
+        public bool IsHit => _hit;
 
         private void Start()
         {
@@ -53,6 +55,9 @@ namespace SoloLeveling.Training
 
         public void TakeHit(float damage, bool isCrit, Vector3 hitPoint, WeaponType weapon)
         {
+            if (_hit) return;
+            _hit = true;
+
             CombatVFX.SpawnHitSparks(transform.position, new Color(0.95f, 0.78f, 0.35f), 8);
             FloatingTextManager.SpawnText(transform.position + Vector3.up * 0.3f, isCrit ? "+2" : "+1", new Color(0.92f, 0.82f, 0.48f), 19);
 
@@ -161,7 +166,7 @@ namespace SoloLeveling.Training
             var root = new GameObject("BullseyeTarget");
             root.transform.position = center + offset;
             var hitSphere = root.AddComponent<SphereCollider>();
-            hitSphere.radius = diameter * 0.54f;
+            hitSphere.radius = mode == RangeMode.Archery ? diameter * 0.54f : diameter * 0.62f;
 
             ModelBuilder.CreateArmorMeshPart(
                 ArmorShape.FlatCircularDisc,

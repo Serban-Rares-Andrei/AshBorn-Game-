@@ -103,17 +103,39 @@ namespace SoloLeveling.World
 
         public static void TryAttachToMageTower()
         {
-            GameObject tower = GameObject.Find("Hero_Mage_Tower");
-            if (tower == null) return;
+            Transform uprightTower = DragonBridgeColliderHelper.FindUprightObject("Hero_Mage_Tower");
+            if (uprightTower == null) return;
 
-            if (tower.GetComponent<MageTowerSanctumAltar>() == null)
+            // Remove any misplaced component attached to a rotated child FBX mesh with the same name
+            foreach (MageTowerSanctumAltar existing in uprightTower.GetComponentsInChildren<MageTowerSanctumAltar>(true))
             {
-                tower.AddComponent<MageTowerSanctumAltar>();
+                if (existing != null && existing.transform != uprightTower)
+                {
+                    if (Application.isPlaying) Destroy(existing);
+                    else DestroyImmediate(existing);
+                }
+            }
+
+            if (uprightTower.GetComponent<MageTowerSanctumAltar>() == null)
+            {
+                uprightTower.gameObject.AddComponent<MageTowerSanctumAltar>();
             }
         }
 
         private void Awake()
         {
+            // Safety guard: never run on the -90 deg X-rotated child FBX named Hero_Mage_Tower
+            Transform uprightRoot = DragonBridgeColliderHelper.ResolveUprightRoot(transform);
+            if (uprightRoot != null && uprightRoot != transform)
+            {
+                if (uprightRoot.GetComponent<MageTowerSanctumAltar>() == null)
+                {
+                    uprightRoot.gameObject.AddComponent<MageTowerSanctumAltar>();
+                }
+                Destroy(this);
+                return;
+            }
+
             EnsureSanctumBuilt();
         }
 
@@ -206,6 +228,7 @@ namespace SoloLeveling.World
             ClearPromptIfNeeded();
 
             int totalPlaced = CountSocketed();
+            SecondBridgeGateController.UnlockAndOpenGate(playCutscene: true);
             Vector3 burstPos = _socketMounts[slotIdx] != null
                 ? _socketMounts[slotIdx].position
                 : _stoneFxRoot.position + Vector3.up * 0.25f;
@@ -221,12 +244,6 @@ namespace SoloLeveling.World
 
             StartCoroutine(PulseSocketInsertionRoutine(slotIdx));
 
-            FloatingTextManager.SpawnText(
-                burstPos + Vector3.up * 0.35f,
-                $"+1 EMERALD ({totalPlaced}/5)",
-                new Color(0.28f, 1f, 0.56f),
-                21);
-
             if (HunterStats.Instance != null)
             {
                 HunterStats.Instance.availableStatPoints += 1;
@@ -238,13 +255,6 @@ namespace SoloLeveling.World
                     CombatVFX.SpawnShockwaveRing(
                         transform.TransformPoint(AltarPlaneToTowerLocal(0f, 0f, -0.58f)),
                         emeraldVfxCol, 6.2f, 0.50f);
-                    HunterStats.Instance.NotifySystem(
-                        "PIATRA SANCTUARULUI ESTE COMPLETĂ (5/5)! Puterea celor 5 Emeralde s-a trezit! (+1 Punct Atribut & +30 Essence)");
-                }
-                else
-                {
-                    HunterStats.Instance.NotifySystem(
-                        $"Ai așezat {BossEmeraldLabels[slotIdx]} în Piatra Sanctuarului ({totalPlaced}/5)! (+1 Punct Atribut & +30 Essence)");
                 }
             }
         }

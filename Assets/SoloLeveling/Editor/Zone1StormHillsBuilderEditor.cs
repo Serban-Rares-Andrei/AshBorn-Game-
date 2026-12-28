@@ -657,12 +657,17 @@ namespace SoloLeveling.Editor
             return mesh;
         }
 
+        public static void RefreshWestRiverWaterMeshAsset()
+        {
+            SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_WestRiverWaterMesh.asset", GenerateWestRiverWaterMesh());
+        }
+
         private static Mesh GenerateWestRiverWaterMesh()
         {
-            // Seamless continuation of StarterVillage_Water_LakeAndRiver (Y = -1.45m) from X = 138.0 to X = 240.0
+            // Seamless continuation of StarterVillage_Water_LakeAndRiver (Y = -1.45m) from X = 139.95 to X = 240.0
             const int segsX = 48;
             const int segsAcross = 16;
-            const float startX = 138.2f;
+            const float startX = 139.95f;
             const float endX = 240.0f;
             const float halfSpanZ = 18.5f;
 
@@ -678,6 +683,7 @@ namespace SoloLeveling.Editor
                 float tx = (float)i / segsX;
                 float x = Mathf.Lerp(startX, endX, tx);
                 float centerZ = SamplePolylineZAtX(StormHillsHeightField.WestRiverExtensionPolyline, x);
+                float seamWaveWeight = 1.0f - StormHillsHeightField.Smoothstep(140.0f, 147.5f, x);
 
                 for (int j = 0; j < vz; j++)
                 {
@@ -686,7 +692,8 @@ namespace SoloLeveling.Editor
                     float z = centerZ + offsetZ;
                     int idx = i * vz + j;
 
-                    verts[idx] = new Vector3(x, StormHillsHeightField.WaterLevelY, z);
+                    float starterWave = 0.025f * Mathf.Sin((-x) * 0.35f + (-z) * 0.28f);
+                    verts[idx] = new Vector3(x, StormHillsHeightField.WaterLevelY + starterWave * seamWaveWeight, z);
                     uvs[idx] = new Vector2(x * 0.08f, z * 0.08f);
 
                     // Match StylizedWaterURP vertex color channels:

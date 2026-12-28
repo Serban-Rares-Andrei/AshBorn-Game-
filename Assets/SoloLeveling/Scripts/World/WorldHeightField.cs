@@ -56,7 +56,7 @@ namespace SoloLeveling.World
         {
             if (IsStarterVillageScene())
             {
-                minXZ = new Vector2(-136.0f, -332.0f);
+                minXZ = new Vector2(-554.0f, -574.0f);
                 maxXZ = new Vector2(234.0f, 136.0f);
             }
             else
@@ -110,6 +110,10 @@ namespace SoloLeveling.World
             if (IsStarterVillageScene() && StormHillsHeightField.IsInStormHillsCombatZone(spawnPos))
             {
                 return StormHillsHeightField.ClampBoarInZone1(desiredPos, spawnPos, out hitBarrier);
+            }
+            if (IsStarterVillageScene() && (Zone2FrostlandsHeightField.IsInFrostlandsCombatZone(spawnPos) || Zone2FrostlandsHeightField.IsInFrostlandsCombatZone(desiredPos)))
+            {
+                return Zone2FrostlandsHeightField.ClampEntityInZone2(desiredPos, spawnPos, out hitBarrier);
             }
 
             hitBarrier = false;
@@ -342,6 +346,10 @@ namespace SoloLeveling.World
                 if (StormHillsHeightField.IsInExtensionDomain(unityX, unityZ))
                 {
                     return StormHillsHeightField.GetHeight(unityX, unityZ, GetStarterVillageHeight);
+                }
+                if (Zone2FrostlandsHeightField.IsInExtensionDomain(unityX, unityZ))
+                {
+                    return Zone2FrostlandsHeightField.GetHeight(unityX, unityZ, GetStarterVillageHeight);
                 }
                 return GetStarterVillageHeight(bx, by);
             }

@@ -1143,6 +1143,60 @@ namespace SoloLeveling.Visuals
         }
 
         /// <summary>
+        /// High-impact Crimson & Shadow Chakra Burst when Ninja's [R] Giant Back-Shuriken cleaves or detonates.
+        /// </summary>
+        public static void SpawnNinjaGiantShurikenImpact(Vector3 impactPos, Vector3 flightDir, bool isCrit)
+        {
+            Vector3 groundPos = impactPos;
+            groundPos.y = SoloLeveling.World.WorldHeightField.GetHeight(impactPos.x, impactPos.z) + 0.05f;
+            if (Mathf.Abs(impactPos.y - groundPos.y) <= 2.4f)
+            {
+                SpawnShockwaveRing(groundPos, new Color(0.95f, 0.14f, 0.18f, 0.88f), isCrit ? 6.8f : 5.4f, 0.34f, false);
+                SpawnShockwaveRing(groundPos + Vector3.up * 0.02f, new Color(0.08f, 0.04f, 0.09f, 0.90f), isCrit ? 5.2f : 4.2f, 0.28f, false);
+            }
+
+            SpawnHitSparks(impactPos, isCrit ? new Color(1.0f, 0.82f, 0.28f) : new Color(1.0f, 0.24f, 0.24f), isCrit ? 18 : 13);
+
+            var slashGo = new GameObject("NinjaGiantShurikenSlashBurst");
+            slashGo.transform.position = impactPos;
+            var ps = slashGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 0.25f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.14f, 0.26f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(9f, 18f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.18f);
+            main.startColor = isCrit ? new Color(1f, 0.65f, 0.24f, 1f) : new Color(1f, 0.18f, 0.22f, 1f);
+
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(isCrit ? 22 : 16)) });
+
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Sphere;
+            sh.radius = 0.25f;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(1f, 0.88f, 0.72f), 0f), new GradientColorKey(new Color(0.95f, 0.14f, 0.20f), 0.45f), new GradientColorKey(new Color(0.16f, 0.04f, 0.08f), 1f) },
+                new[] { new GradientAlphaKey(0.98f, 0f), new GradientAlphaKey(0.70f, 0.4f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            var psr = slashGo.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Stretch;
+            psr.velocityScale = 0.06f;
+            psr.lengthScale = 3.8f;
+            psr.sharedMaterial = GetParticleMat(additiveGlow: true);
+            ps.Play();
+            Object.Destroy(slashGo, 0.55f);
+        }
+
+        /// <summary>
         /// Concentrated Single-Target Two-Handed Overhead Axe Slam Impact VFX:
         ///   1) Vertical downward steel/amber guillotine cleave streak,
         ///   2) Focused directional ground fissure scar + tight sub-blade compression pulse (not a wide AoE ring),

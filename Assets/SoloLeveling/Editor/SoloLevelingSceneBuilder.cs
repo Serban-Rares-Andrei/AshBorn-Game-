@@ -359,9 +359,9 @@ namespace SoloLeveling.Editor
             RenderSettings.ambientGroundColor = new Color(0.55f, 0.46f, 0.35f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.86f, 0.79f, 0.68f);
-            RenderSettings.fogStartDistance = 115f;
-            RenderSettings.fogEndDistance = 340f;
+            RenderSettings.fogColor = new Color(0.90f, 0.81f, 0.66f);
+            RenderSettings.fogStartDistance = 125f;
+            RenderSettings.fogEndDistance = 580f;
 
             var lightObj = GameObject.Find("Directional Light");
             if (lightObj != null)
@@ -473,7 +473,7 @@ namespace SoloLeveling.Editor
                 cam.fieldOfView = 47f;
                 cam.allowHDR = true;
                 cam.allowMSAA = true;
-                cam.farClipPlane = 360f;
+                cam.farClipPlane = 900f;
                 var camData = cam.GetComponent<UniversalAdditionalCameraData>();
                 if (camData == null) camData = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
                 camData.renderPostProcessing = true;

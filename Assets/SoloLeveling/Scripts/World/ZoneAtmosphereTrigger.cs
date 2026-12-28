@@ -25,9 +25,9 @@ namespace SoloLeveling.World
         [Range(0.1f, 1.0f)] public float stormShadowStrength = 0.62f;
 
         [Header("Storm Fog Settings")]
-        public Color stormFogColor = new Color(0.19f, 0.24f, 0.33f, 1f);
-        public float stormFogStartDistance = 28f;
-        public float stormFogEndDistance = 148f;
+        public Color stormFogColor = new Color(0.21f, 0.26f, 0.36f, 1f);
+        public float stormFogStartDistance = 36f;
+        public float stormFogEndDistance = 340f;
 
         [Header("Storm Ambient (Trilight)")]
         public Color stormAmbientSky = new Color(0.32f, 0.40f, 0.56f, 1f);

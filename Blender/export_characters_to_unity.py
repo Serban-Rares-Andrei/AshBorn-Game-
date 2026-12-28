@@ -29,8 +29,8 @@ CONFIGS = {
     "Ninja.blend": {
         "fbx_name": "Shadow_Ninja.fbx",
         "armature": "Shadow_Ninja_Armature",
-        "meshes": ["Shadow_Ninja", "Ninja_Held_Shuriken", "Ninja_Smoke_Origin", "Ninja_Smoke_Arrival"],
-        "actions": ["Ninja_Idle", "Ninja_Walk", "Ninja_Run", "Ninja_Throw_Shuriken", "Ninja_Dash_Teleport_Unity", "Ninja_Jump_Flip", "Ninja_Reload_Shuriken"],
+        "meshes": ["Shadow_Ninja", "Ninja_Back_Shuriken", "Ninja_Held_Shuriken", "Ninja_Smoke_Origin", "Ninja_Smoke_Arrival"],
+        "actions": ["Ninja_Idle", "Ninja_Walk", "Ninja_Run", "Ninja_Throw_Shuriken", "Ninja_Dash_Teleport_Unity", "Ninja_Jump_Flip", "Ninja_Reload_Shuriken", "Ninja_GiantShuriken_R"],
     },
     "Bow.blend": {
         "fbx_name": "Medieval_Bow.fbx",

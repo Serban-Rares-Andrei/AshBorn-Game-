@@ -28,6 +28,7 @@ namespace SoloLeveling.Editor
         public const string NinjaFbxPath = ExportsFolder + "/Shadow_Ninja.fbx";
         public const string BowFbxPath = ExportsFolder + "/Medieval_Bow.fbx";
         public const string ShurikenFbxPath = ExportsFolder + "/Ninja_Shuriken.fbx";
+        public const string GiantShurikenFbxPath = ExportsFolder + "/Ninja_Giant_Shuriken.fbx";
         public const string WizardFbxPath = ExportsFolder + "/Wizard_NPC.fbx";
 
         public const string ArcherControllerPath = AnimFolder + "/ArcherAnimator.controller";
@@ -39,6 +40,7 @@ namespace SoloLeveling.Editor
         public const string NinjaPrefabPath = PrefabFolder + "/Shadow_Ninja.prefab";
         public const string BowPrefabPath = PrefabFolder + "/Medieval_Bow.prefab";
         public const string ShurikenPrefabPath = PrefabFolder + "/Ninja_Shuriken.prefab";
+        public const string GiantShurikenPrefabPath = PrefabFolder + "/Ninja_Giant_Shuriken.prefab";
         public const string WizardPrefabPath = PrefabFolder + "/Wizard_NPC.prefab";
 
         static CharacterClassesSetupEditor()
@@ -65,8 +67,13 @@ namespace SoloLeveling.Editor
             bool needArcher = AssetDatabase.LoadAssetAtPath<GameObject>(ArcherPrefabPath) == null
                               || archerCtrlAsset == null
                               || !archerHasUpperBodyAim;
+            var ninjaCtrlAsset = AssetDatabase.LoadAssetAtPath<AnimatorController>(NinjaControllerPath);
+            bool ninjaHasSkillR = ninjaCtrlAsset != null
+                && Array.Exists(ninjaCtrlAsset.parameters, p => p.name == "SkillR");
             bool needNinja = AssetDatabase.LoadAssetAtPath<GameObject>(NinjaPrefabPath) == null
-                             || AssetDatabase.LoadAssetAtPath<AnimatorController>(NinjaControllerPath) == null;
+                             || ninjaCtrlAsset == null
+                             || !ninjaHasSkillR
+                             || (AssetDatabase.LoadAssetAtPath<GameObject>(GiantShurikenPrefabPath) == null && File.Exists(GiantShurikenFbxPath));
             bool needShuriken = AssetDatabase.LoadAssetAtPath<GameObject>(ShurikenPrefabPath) == null;
             bool needWizard = AssetDatabase.LoadAssetAtPath<GameObject>(WizardPrefabPath) == null
                               || AssetDatabase.LoadAssetAtPath<AnimatorController>(WizardControllerPath) == null
@@ -119,6 +126,7 @@ namespace SoloLeveling.Editor
                     new ClipSpec("Ninja_Dash_Teleport_Unity", "Ninja_Dash_Teleport_Unity", false),
                     new ClipSpec("Ninja_Jump_Flip", "Ninja_Jump_Flip", false),
                     new ClipSpec("Ninja_Reload_Shuriken", "Ninja_Reload_Shuriken", false),
+                    new ClipSpec("Ninja_GiantShuriken_R", "Ninja_GiantShuriken_R", false),
                 });
                 var ninjaClips = LoadClips(NinjaFbxPath);
                 var ninjaCtrl = BuildCharacterAnimatorController(
@@ -156,6 +164,12 @@ namespace SoloLeveling.Editor
                 BuildSimplePrefab(ShurikenFbxPath, ShurikenPrefabPath, "Ninja_Shuriken", mats);
             }
 
+            if (File.Exists(GiantShurikenFbxPath))
+            {
+                ConfigureModelImporter(GiantShurikenFbxPath, mats, Array.Empty<ClipSpec>());
+                BuildSimplePrefab(GiantShurikenFbxPath, GiantShurikenPrefabPath, "Ninja_Giant_Shuriken", mats);
+            }
+
             // 4. Grand Magician NPC
             if (File.Exists(WizardFbxPath))
             {
@@ -184,12 +198,14 @@ namespace SoloLeveling.Editor
             GameObject archerPref = AssetDatabase.LoadAssetAtPath<GameObject>(ArcherPrefabPath);
             GameObject ninjaPref = AssetDatabase.LoadAssetAtPath<GameObject>(NinjaPrefabPath);
             GameObject shurikenPref = AssetDatabase.LoadAssetAtPath<GameObject>(ShurikenPrefabPath);
+            GameObject giantShurikenPref = AssetDatabase.LoadAssetAtPath<GameObject>(GiantShurikenPrefabPath);
 
             foreach (var hc in UnityEngine.Object.FindObjectsByType<HunterController>())
             {
                 if (archerPref != null) hc.archerPrefab = archerPref;
                 if (ninjaPref != null) hc.ninjaPrefab = ninjaPref;
                 if (shurikenPref != null) hc.ninjaShurikenPrefab = shurikenPref;
+                if (giantShurikenPref != null) hc.ninjaGiantShurikenPrefab = giantShurikenPref;
                 EditorUtility.SetDirty(hc);
             }
         }
@@ -735,6 +751,35 @@ namespace SoloLeveling.Editor
                 AddExit(stJump, stIdle, 0.85f, 0.10f);
             }
 
+            if (clips.TryGetValue("Ninja_GiantShuriken_R", out var cSkillR))
+            {
+                controller.AddParameter("SkillR", AnimatorControllerParameterType.Trigger);
+                AnimatorState stSkillR = sm.AddState("Ninja_GiantShuriken_R", new Vector3(260, 360, 0));
+                stSkillR.motion = cSkillR;
+                stSkillR.speed = 1.35f;
+                var anySkillR = sm.AddAnyStateTransition(stSkillR);
+                anySkillR.hasExitTime = false;
+                anySkillR.duration = 0.05f;
+                anySkillR.canTransitionToSelf = false;
+                anySkillR.AddCondition(AnimatorConditionMode.If, 0f, "SkillR");
+
+                var skillRToRun = stSkillR.AddTransition(stRun);
+                skillRToRun.hasExitTime = true;
+                skillRToRun.exitTime = 0.88f;
+                skillRToRun.duration = 0.08f;
+                skillRToRun.hasFixedDuration = true;
+                skillRToRun.AddCondition(AnimatorConditionMode.Greater, 4.2f, "Speed");
+
+                var skillRToWalk = stSkillR.AddTransition(stWalk);
+                skillRToWalk.hasExitTime = true;
+                skillRToWalk.exitTime = 0.88f;
+                skillRToWalk.duration = 0.08f;
+                skillRToWalk.hasFixedDuration = true;
+                skillRToWalk.AddCondition(AnimatorConditionMode.Greater, 0.15f, "Speed");
+
+                AddExit(stSkillR, stIdle, 0.90f, 0.10f);
+            }
+
             if (clips.TryGetValue("Ninja_Reload_Shuriken", out var cReload))
             {
                 var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>("Assets/SoloLeveling/Animations/NinjaUpperBodyMask.mask");
@@ -870,7 +915,8 @@ namespace SoloLeveling.Editor
             GameObject wizardPref = AssetDatabase.LoadAssetAtPath<GameObject>(WizardPrefabPath);
             if (wizardPref == null) return;
 
-            GameObject tower = GameObject.Find("Hero_Mage_Tower");
+            Transform towerTf = SoloLeveling.World.DragonBridgeColliderHelper.FindUprightObject("Hero_Mage_Tower");
+            GameObject tower = towerTf != null ? towerTf.gameObject : null;
             Vector3 towerPos = tower != null ? tower.transform.position : new Vector3(60.8f, 5.55f, -22.2f);
             Vector3 towerFwd = tower != null ? Vector3.ProjectOnPlane(tower.transform.forward, Vector3.up).normalized : new Vector3(-0.787f, 0f, 0.617f);
             Vector3 towerRight = Vector3.Cross(Vector3.up, towerFwd).normalized;

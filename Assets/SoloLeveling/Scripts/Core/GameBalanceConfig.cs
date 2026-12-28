@@ -227,6 +227,20 @@ namespace SoloLeveling.Core
         [Tooltip("Peak vertical jump height in meters during the overhead hang-time apex.")]
         [Range(1.2f, 3.8f)] public float knightLeapSlamRArcHeight = 2.15f;
 
+        [Header("Ninja [R] — Giant Back-Shuriken (High-Damage Piercing Throw)")]
+        [Tooltip("Dedicated tactical cooldown for Ninja's [R] Giant Back-Shuriken (before soft-capped CDR).")]
+        [Min(4f)] public float ninjaGiantShurikenRCooldown = 12.5f;
+        [Tooltip("Base Mana cost for Ninja's [R] Giant Back-Shuriken.")]
+        [Min(1f)] public float ninjaGiantShurikenRMpCost = 16.0f;
+        [Tooltip("High primary Shuriken Damage multiplier (~320% of GetShurikenDamage()) when hitting enemies.")]
+        [Range(1.8f, 5.0f)] public float ninjaGiantShurikenRDamageMult = 3.20f;
+        [Tooltip("Flight speed in m/s for the hurled Giant Back-Shuriken.")]
+        [Range(24f, 70f)] public float ninjaGiantShurikenRSpeed = 42.0f;
+        [Tooltip("Number of enemies the Giant Back-Shuriken slices through before its final detonation.")]
+        [Range(0, 5)] public int ninjaGiantShurikenRPierces = 2;
+        [Tooltip("Crimson chakra burst radius around main/final impact.")]
+        [Range(1.5f, 6.0f)] public float ninjaGiantShurikenRSplashRadius = 3.2f;
+
         // =====================================================================
         // 5. SUSTAIN, REGEN, LIFESTEAL & POTION COOLDOWNS
         // =====================================================================

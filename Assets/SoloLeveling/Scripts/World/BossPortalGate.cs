@@ -33,6 +33,7 @@ namespace SoloLeveling.World
     public class BossPortalGate : MonoBehaviour
     {
         public const string EmeraldItemId = "mat_witch_emerald";
+        private const string DefaultBossUniqueKey = "boar_monarch_gorgoroth";
 
         [Header("Boss & Portal References")]
         public GameObject boarBossPrefab;
@@ -177,6 +178,8 @@ namespace SoloLeveling.World
             if (_hookedPlayerRespawn || HunterStats.Instance == null) return;
             HunterStats.Instance.OnPlayerRespawned += HandlePlayerRespawned;
             _hookedPlayerRespawn = true;
+            if (!_specialBossRewardsClaimed && HunterStats.Instance.HasClaimedFirstBossReward(DefaultBossUniqueKey))
+                _specialBossRewardsClaimed = true;
         }
 
         private void Update()
@@ -820,9 +823,23 @@ namespace SoloLeveling.World
 
             if (_spawnedBossHealth != null)
             {
-                _spawnedBossHealth.deferDeathDissolveForCutscene = true;
+                _spawnedBossHealth.deferDeathDissolveForCutscene = !HasSeenVictoryCutscene(_spawnedBossHealth);
                 _spawnedBossHealth.OnBoarDied += HandleBossDefeated;
             }
+        }
+
+        private static string ResolveBossUniqueKey(BoarHealthAndXP bossHealth)
+        {
+            return bossHealth != null && !string.IsNullOrEmpty(bossHealth.bossUniqueKey)
+                ? bossHealth.bossUniqueKey
+                : DefaultBossUniqueKey;
+        }
+
+        private bool HasSeenVictoryCutscene(BoarHealthAndXP bossHealth = null)
+        {
+            string bossKey = ResolveBossUniqueKey(bossHealth);
+            return _specialBossRewardsClaimed
+                || (HunterStats.Instance != null && HunterStats.Instance.HasClaimedFirstBossReward(bossKey));
         }
 
         private void UnhookBossEvents()
@@ -844,7 +861,35 @@ namespace SoloLeveling.World
                 _cutsceneRoutine = null;
             }
             CleanupDeathCutsceneProps();
-            _cutsceneRoutine = StartCoroutine(PlayBossDeathAndMagicianCutsceneRoutine(deadBoss));
+
+            string bossKey = ResolveBossUniqueKey(deadBoss);
+            bool alreadySeenVictoryCutscene = HasSeenVictoryCutscene(deadBoss);
+
+            if (alreadySeenVictoryCutscene)
+            {
+                // From the 2nd defeat onward, skip the Magician cutscene and let the boss die,
+                // dissolve into XP orbs, and drop normal boss loot directly.
+                if (deadBoss != null)
+                    deadBoss.deferDeathDissolveForCutscene = false;
+
+                if (_isCutscenePlaying)
+                {
+                    _isCutscenePlaying = false;
+                    if (HunterController.Instance != null)
+                        HunterController.Instance.SetCutsceneLock(false);
+                    if (ThirdPersonCamera.Instance != null)
+                        ThirdPersonCamera.Instance.ReleaseCutsceneImmediate();
+                }
+
+                ClearPromptIfNeeded();
+                RestoreSummitMonsters(isVictory: true);
+                HunterStats.Instance?.NotifySystem("VICTORIE! L-ai învins din nou pe Gorgoroth! (Itemele speciale ale boss-ului se obțin doar la prima înfrângere.)");
+                return;
+            }
+
+            _specialBossRewardsClaimed = true;
+            HunterStats.Instance?.MarkFirstBossRewardClaimed(bossKey);
+            _cutsceneRoutine = StartCoroutine(PlayBossDeathAndMagicianCutsceneRoutine(deadBoss, grantSpecialFirstKillLoot: true));
         }
 
         private void CleanupDeathCutsceneProps()
@@ -877,7 +922,7 @@ namespace SoloLeveling.World
         //   5. Magician walks up and says: "Încă mai am nevoie de tine."
         //   6. Seamless curved zoom-out back behind character + Boss XP awarded AFTER cutscene ends!
         // =========================================================================================
-        private IEnumerator PlayBossDeathAndMagicianCutsceneRoutine(BoarHealthAndXP deadBoss)
+        private IEnumerator PlayBossDeathAndMagicianCutsceneRoutine(BoarHealthAndXP deadBoss, bool grantSpecialFirstKillLoot = true)
         {
             _isCutscenePlaying = true;
             ClearPromptIfNeeded();
@@ -1263,12 +1308,7 @@ namespace SoloLeveling.World
             Vector3 evaporatePos = playerFinalPos + dirToBoss * 4.25f - rightAxis * 0.35f + Vector3.up * 1.95f;
             evaporatePos.y = Mathf.Max(evaporatePos.y, WorldHeightField.GetHeight(evaporatePos.x, evaporatePos.z) + 1.85f);
 
-            string bossKey = deadBoss != null && !string.IsNullOrEmpty(deadBoss.bossUniqueKey)
-                ? deadBoss.bossUniqueKey
-                : "boar_monarch_gorgoroth";
-            bool alreadyClaimedSpecial = _specialBossRewardsClaimed
-                || (HunterStats.Instance != null && HunterStats.Instance.HasClaimedFirstBossReward(bossKey));
-            bool grantSpecialFirstKillLoot = !alreadyClaimedSpecial;
+            string bossKey = ResolveBossUniqueKey(deadBoss);
             if (grantSpecialFirstKillLoot)
             {
                 _specialBossRewardsClaimed = true;

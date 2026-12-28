@@ -151,6 +151,8 @@ namespace SoloLeveling.Inventory
                 TryAddItem(ItemDatabase.CreateItem("wpn_stormtusk_waraxe", ItemRarity.Unique, 5, 1));
                 TryAddItem(ItemDatabase.CreateItem("wpn_stormtusk_bow", ItemRarity.Unique, 5, 1));
                 TryAddItem(ItemDatabase.CreateItem("wpn_stormtusk_shuriken", ItemRarity.Unique, 5, 1));
+                // Temporary starter emerald for testing Mage's Tower Sanctum Altar + Bridge #2 gate unlock
+                TryAddItem(ItemDatabase.CreateItem("emerald_boss_1", ItemRarity.Mythic, 1, 1));
             }
 
             RecalculateEquipmentBonuses();

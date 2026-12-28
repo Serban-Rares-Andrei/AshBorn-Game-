@@ -909,6 +909,7 @@ namespace SoloLeveling.Core
             {
                 case WeaponType.Melee: return _activeSkillBonuses.unlocksKnightWhirlwindQ;
                 case WeaponType.Bow: return _activeSkillBonuses.unlocksArcherArrowRainQ;
+                case WeaponType.Shuriken: return _activeSkillBonuses.unlocksNinjaFanQ;
                 default: return true;
             }
         }
@@ -918,6 +919,7 @@ namespace SoloLeveling.Core
             switch (activeWeapon)
             {
                 case WeaponType.Melee: return _activeSkillBonuses.unlocksKnightLeapSlamR;
+                case WeaponType.Shuriken: return _activeSkillBonuses.unlocksNinjaGiantShurikenR;
                 default: return true;
             }
         }

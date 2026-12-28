@@ -1054,7 +1054,7 @@ namespace SoloLeveling.UI
 
             BuildClassCard(panel, 0, "VANGUARD KNIGHT", "Weapon: War Axe (Melee)", "Dash: Armored Charge · [R] Leap Slam", "Portraits/knight_portrait", new Vector2(32, -104), gold, ivory, () => ChooseClass(HeroClassType.Knight));
             BuildClassCard(panel, 1, "FOREST ARCHER", "Weapon: Recurve Bow", "Dash: Acrobatic Roll · [R] Shockwave", "Portraits/archer_portrait", new Vector2(304, -104), gold, ivory, () => ChooseClass(HeroClassType.Archer));
-            BuildClassCard(panel, 2, "SHADOW NINJA", "Weapon: Crimson Shuriken", "Dash: Smoke Teleport · [R] Shockwave", "Portraits/ninja_portrait", new Vector2(576, -104), gold, ivory, () => ChooseClass(HeroClassType.Ninja));
+            BuildClassCard(panel, 2, "SHADOW NINJA", "Weapon: Crimson Shuriken", "Dash: Smoke Teleport · [R] Giant Shuriken", "Portraits/ninja_portrait", new Vector2(576, -104), gold, ivory, () => ChooseClass(HeroClassType.Ninja));
 
             _charSelectOverlay.SetActive(false);
         }

@@ -223,6 +223,8 @@ namespace SoloLeveling.Core
         public bool unlocksKnightWhirlwindQ;
         public bool unlocksKnightLeapSlamR;
         public bool unlocksArcherArrowRainQ;
+        public bool unlocksNinjaFanQ;
+        public bool unlocksNinjaGiantShurikenR;
     }
 
     public static class SkillTreeCatalog
@@ -717,6 +719,7 @@ namespace SoloLeveling.Core
             }
             if (ids.Contains("ninja_l2"))
             {
+                b.unlocksNinjaFanQ = true;
                 b.shurikenExtraAmmo += 2;
                 b.shurikenReloadSpeedMult += 0.20f;
             }
@@ -811,6 +814,7 @@ namespace SoloLeveling.Core
             }
             if (ids.Contains("ninja_c2"))
             {
+                b.unlocksNinjaGiantShurikenR = true;
                 b.ninjaPointBlankBonus += 0.15f;
             }
             if (ids.Contains("ninja_c3"))
@@ -970,7 +974,7 @@ namespace SoloLeveling.Core
                     nodes.Add(Make("ninja_origin", "Shadow Initiate", "Trunk Origin", "Awaken silent reflexes and dark chakra.\n+6 Max HP  ·  +6 Max MP  ·  +1.2 Shuriken Damage.", null, 1, PosOrigin, SkillBranchSide.Origin, SkillIconType.Awaken));
                     // Left Branch: Crimson Shuriken & Venom (8)
                     nodes.Add(Make("ninja_l1", "Honed Stars", "Shuriken Branch", "Balance every crimson blade for lethal flight.\n+8% Shuriken Damage  ·  +10% Projectile Speed.", "ninja_origin", 3, PosL1, SkillBranchSide.LeftLight, SkillIconType.Shuriken, statReqs: Req(HunterStatType.Agility, 4)));
-                    nodes.Add(Make("ninja_l2", "Deep Pouch", "Shuriken Branch", "Carry and cycle throwing stars cleanly.\n+2 Max Ammo (7 -> 9)  ·  +20% Reload Speed.", "ninja_l1", 7, PosL2, SkillBranchSide.LeftLight, SkillIconType.Reload, statReqs: Req(HunterStatType.Dexterity, 6, HunterStatType.Agility, 6)));
+                    nodes.Add(Make("ninja_l2", "Fan Throw [Q] & Deep Pouch", "Shuriken · [Q] Unlock", "Unlocks [Q] Fan Throw (5-star spreading burst).\n+2 Max Ammo (7 -> 9)  ·  +20% Reload Speed.", "ninja_l1", 7, PosL2, SkillBranchSide.LeftLight, SkillIconType.Reload, statReqs: Req(HunterStatType.Dexterity, 6, HunterStatType.Agility, 6)));
                     nodes.Add(Make("ninja_l3a", "Lethal Edge", "Shuriken Branch", "Target vital arteries at high risk.\n+6% Crit Chance  ·  +16% Crit Multiplier.\nTrade-off: -8% Physical Armor.", "ninja_l2", 10, PosL3a, SkillBranchSide.LeftLight, SkillIconType.Shuriken, statReqs: Req(HunterStatType.Dexterity, 8, HunterStatType.Perception, 6)));
                     nodes.Add(Make("ninja_l3b", "Rapid Barrage", "Shuriken Branch", "Shorten throw recovery across volleys.\n-12% Throw Interval  ·  +1 Extra Max Ammo.", "ninja_l2", 12, PosL3b, SkillBranchSide.LeftLight, SkillIconType.Reload, statReqs: Req(HunterStatType.Dexterity, 10, HunterStatType.Agility, 9)));
                     nodes.Add(Make("ninja_l4a", "Twin-Star Throw", "Shuriken Branch", "22% chance per throw to hurl an extra star (55% Dmg).\n+7% Shuriken Damage.", "ninja_l2", 14, PosL4a, SkillBranchSide.LeftLight, SkillIconType.MultiShot, statReqs: Req(HunterStatType.Dexterity, 12, HunterStatType.Agility, 11)));
@@ -990,7 +994,7 @@ namespace SoloLeveling.Core
 
                     // Center Crown: Shinobi Mastery (4)
                     nodes.Add(Make("ninja_c1", "Chakra Efficiency", "Shinobi Crown", "Channel shadow arts cleanly under pressure.\n+8 Max HP  ·  +8 Max MP  ·  -12% Skill MP Costs.", "ninja_origin", 5, PosC1, SkillBranchSide.CenterLight, SkillIconType.Wind, statReqs: Req(HunterStatType.Arcana, 4, HunterStatType.Dexterity, 4)));
-                    nodes.Add(Make("ninja_c2", "Point-Blank Assassin", "Shinobi · Duelist", "Fight dangerously close for lethal precision.\nTargets within 7m take +15% Shuriken Damage.", "ninja_c1", 12, PosC2, SkillBranchSide.CenterLight, SkillIconType.Shuriken, statReqs: Req(HunterStatType.Dexterity, 9, HunterStatType.Agility, 9)));
+                    nodes.Add(Make("ninja_c2", "Giant Back-Shuriken [R]", "Shinobi · [R] Unlock", "Unlocks [R] Giant Back-Shuriken (tear the huge star off your back and hurl it for massive piercing damage + shockwave).\nAlso +15% Shuriken Damage within 7m.", "ninja_c1", 12, PosC2, SkillBranchSide.CenterLight, SkillIconType.Shuriken, statReqs: Req(HunterStatType.Dexterity, 9, HunterStatType.Agility, 9)));
                     nodes.Add(Make("ninja_c3", "Last-Star Finale", "Shinobi · Rhythm", "Make the final star count before reloading.\nYour final Shuriken in a clip is a guaranteed Crit (+25% Bonus Dmg).", "ninja_c2", 16, PosC3, SkillBranchSide.CenterLight, SkillIconType.Reload, cost: 2, statReqs: Req(HunterStatType.Dexterity, 13, HunterStatType.Perception, 9)));
                     nodes.Add(Make("ninja_c4", "Asura Shuriken", "Shinobi Capstone", "Master the storm of crimson chakra.\n+10% Shuriken Dmg  ·  +16% Crit Mult  ·  [R] +20% Dmg & +15% CDR.", "ninja_c3", 25, PosC4, SkillBranchSide.CenterLight, SkillIconType.Crown, isCapstone: true, cost: 3, statReqs: Req(HunterStatType.Agility, 19, HunterStatType.Dexterity, 18, HunterStatType.Intelligence, 12)));
 

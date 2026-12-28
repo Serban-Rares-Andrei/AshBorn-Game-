@@ -21,6 +21,7 @@ namespace SoloLeveling.Training
         public Transform visualRoot;
 
         private bool _hit;
+        public bool IsHit => _hit;
         private Vector3 _spinAxis;
         private float _spinSpeed;
 
@@ -119,6 +120,7 @@ namespace SoloLeveling.Training
         private Vector3 _buttonRestLocalPos;
         private float _buttonPressAnim;
         private Renderer _buttonRenderer;
+        private Collider _buttonCollider;
 
         private Transform _launcherBarrel;
         private Quaternion _launcherRestRot = Quaternion.identity;
@@ -358,6 +360,10 @@ namespace SoloLeveling.Training
             {
                 _buttonRenderer.sharedMaterial = _buttonActiveMat;
             }
+            if (_buttonCollider != null)
+            {
+                _buttonCollider.enabled = false;
+            }
 
             if (ProceduralSFX.Instance != null) ProceduralSFX.Instance.Play("system", 0.04f);
             if (SystemUI.Instance != null) SystemUI.Instance.ShowInteractPrompt("");
@@ -389,7 +395,7 @@ namespace SoloLeveling.Training
             root.transform.position = spawnOrigin;
 
             var col = root.AddComponent<SphereCollider>();
-            col.radius = golden ? 0.36f : 0.40f;
+            col.radius = golden ? 0.42f : 0.45f;
             col.isTrigger = false;
 
             var visual = new GameObject("AppleVisual");
@@ -511,6 +517,10 @@ namespace SoloLeveling.Training
             {
                 _buttonRenderer.sharedMaterial = _buttonReadyMat;
             }
+            if (_buttonCollider != null)
+            {
+                _buttonCollider.enabled = true;
+            }
 
             if (SystemUI.Instance != null) SystemUI.Instance.SetMinigameHUD(false);
 
@@ -566,7 +576,8 @@ namespace SoloLeveling.Training
             btnSocket.transform.SetParent(topDeck.transform, false);
             btnSocket.transform.localPosition = new Vector3(0f, 0.08f, 0f);
             var btnCol = btnSocket.AddComponent<SphereCollider>();
-            btnCol.radius = 0.42f;
+            btnCol.radius = 0.24f;
+            _buttonCollider = btnCol;
             var btnTrig = btnSocket.AddComponent<AppleTossButtonTrigger>();
             btnTrig.owner = this;
 
