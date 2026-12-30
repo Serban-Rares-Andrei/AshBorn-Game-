@@ -442,17 +442,20 @@ namespace SoloLeveling.World
             float inSouthDirection = Smoothstep(12.0f, 28.0f, localZ);
             float passCorridorMask = (1.0f - Smoothstep(passHalfW - 2.2f, passHalfW + 3.8f, Mathf.Abs(localX))) * inSouthDirection;
 
-            // 360-degree Ring of Arena Mountains peaking at r = 51m (+20m..+27m above arena floor!)
+            // 360-degree Ring of Arena Mountains peaking at r = 51m (+18m..+24m rock skirt for the 24 sculpted crown massifs)
             float ang = Mathf.Atan2(localZ, localX);
             float innerRise = Smoothstep(CircularArenaInnerRadius - 1.0f, CircularArenaCrestRadius - 1.5f, r);
             float outerDrop = 1.0f - Smoothstep(CircularArenaCrestRadius + 1.5f, CircularArenaOuterRadius, r);
             float mountainBell = innerRise * outerDrop;
 
-            float peakVariation = 1.0f
-                                + 0.20f * Mathf.Sin(ang * 7.0f + 0.8f)
-                                + 0.14f * Mathf.Cos(ang * 13.0f - 0.5f)
-                                + 0.08f * Mathf.Sin(localX * 0.22f + localZ * 0.21f);
-            float mountainH = 24.5f * Mathf.Pow(mountainBell, 0.78f) * peakVariation;
+            float ridgedCrag = 1.0f - Mathf.Abs(Mathf.Sin(localX * 0.19f + localZ * 0.16f + 0.6f * Mathf.Cos(ang * 5f)));
+            float gully = Mathf.Pow(Mathf.Abs(Mathf.Sin(ang * 12.0f + 0.4f)), 1.6f);
+            float peakVariation = 0.90f
+                                + 0.22f * ridgedCrag
+                                + 0.14f * gully
+                                + 0.10f * Mathf.Cos(ang * 7.0f - 0.5f)
+                                + 0.06f * Mathf.Sin(localX * 0.34f - localZ * 0.29f);
+            float mountainH = 21.0f * Mathf.Pow(mountainBell, 0.86f) * peakVariation;
 
             // Tuck outer rim skirt (-1.8m at r = 62m) cleanly into grounded terrain socket outside the pass
             float outerTuck = -1.85f * Smoothstep(CircularArenaCrestRadius + 3.0f, CircularArenaOuterRadius, r);
@@ -582,14 +585,16 @@ namespace SoloLeveling.World
             float passStone = Smoothstep(15.0f, 32.0f, localZ) * (1.0f - Smoothstep(4.2f, 7.5f, Mathf.Abs(localX))) * 0.72f;
 
             float pathW = Mathf.Max(centerStone, Mathf.Max(outerRingStone, passStone)) * (1.0f - rockW * 0.6f);
-            rockW = Mathf.Max(rockW, Smoothstep(2.5f, 10.0f, localY) * 0.80f);
+            rockW = Mathf.Max(rockW, Smoothstep(1.2f, 5.5f, localY) * 0.92f);
 
             float grassW = Mathf.Max(0.02f, 1.0f - Mathf.Clamp01(pathW + rockW));
             float sum = grassW + pathW + rockW;
 
-            // Circular Arena is in the deep snowy north (snow progression 0.90..1.00)
-            float snowProg = Mathf.Lerp(0.92f, 1.00f, Smoothstep(0.0f, 16.0f, localY));
-            return new Color(grassW / sum, pathW / sum, rockW / sum, snowProg);
+            // Circular Arena floor stays snowy; steep ring walls shed snow to expose granite while upper shelves stay snow-capped
+            float slopeSnow = Smoothstep(0.32f, 0.65f, worldNormal.y);
+            float floorMask = 1.0f - Smoothstep(CircularArenaInnerRadius - 2.0f, CircularArenaInnerRadius + 3.0f, r);
+            float snowProg = Mathf.Lerp(0.86f * slopeSnow, 0.96f, Mathf.Max(floorMask, Smoothstep(14.0f, 22.0f, localY) * slopeSnow));
+            return new Color(grassW / sum, pathW / sum, rockW / sum, Mathf.Clamp01(snowProg));
         }
 
         public static bool IsInFrostlandsCombatZone(Vector3 pos)

@@ -440,7 +440,29 @@ namespace SoloLeveling.World
             float lMask = EvalOrganicLakeMask(bx, by);
             float edgeD = Mathf.Max(Mathf.Abs(bx), Mathf.Abs(by));
             float rimH = Mathf.Pow(Smoothstep(106.0f, 140.0f, edgeD), 1.5f) * 9.5f;
+
+            // Carve a natural ~22m wide valley pass through the NW rim along WindingApproachPath
+            // (Unity (55.5, -108) -> (80.0, -140), i.e. Blender (-55.5, 108) -> (-80.0, 140))
+            // so the road climbs smoothly instead of hitting a steep 11.9m dome ridge at Z = -140.
+            float passDx = -80.0f - (-55.5f);
+            float passDy = 140.0f - 108.0f;
+            float passLenSq = passDx * passDx + passDy * passDy;
+            float tPass = Mathf.Clamp01(((bx - (-55.5f)) * passDx + (by - 108.0f) * passDy) / passLenSq);
+            float pClosestX = -55.5f + tPass * passDx;
+            float pClosestY = 108.0f + tPass * passDy;
+            float dPass = Mathf.Sqrt((bx - pClosestX) * (bx - pClosestX) + (by - pClosestY) * (by - pClosestY));
+            float passCorridor = 1.0f - Smoothstep(6.0f, 23.0f, dPass);
+            rimH *= (1.0f - passCorridor * 0.72f);
+
             h += rimH * (1.0f - Mathf.Clamp01(lMask * 1.8f));
+
+            // Smooth monotonic ramp along the Zone 1 approach pass (4.94m -> 8.20m at Z = -140)
+            if (passCorridor > 0.001f)
+            {
+                float targetPassH = Mathf.Lerp(4.94f, 8.20f, Smoothstep(0.0f, 1.0f, tPass));
+                float passBlend = passCorridor * Smoothstep(0.0f, 0.28f, tPass) * 0.90f;
+                h = Mathf.Lerp(h, targetPassH, passBlend);
+            }
 
             // Central crossroads clearing
             float dPlaza = Mathf.Sqrt(((bx - 2.0f) / 14.0f) * ((bx - 2.0f) / 14.0f) + ((by - 3.0f) / 13.0f) * ((by - 3.0f) / 13.0f));

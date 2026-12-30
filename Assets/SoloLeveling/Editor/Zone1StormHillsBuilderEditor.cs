@@ -19,7 +19,7 @@ namespace SoloLeveling.Editor
     public static class Zone1StormHillsBuilderEditor
     {
         public const string RootName = "Map_Zone1_StormHills";
-        public const string BuildMarkerName = "Zone1_BuildVersion_v4";
+        public const string BuildMarkerName = "Zone1_BuildVersion_v9";
         private const string AssetOutFolder = "Assets/SoloLeveling/Materials/Zone1_StormHills";
         private const string StarterPrefabFolder = "Assets/SoloLeveling/Prefabs/StarterVillage";
         private const string BlenderPrefabFolder = "Assets/SoloLeveling/Prefabs/Blender";
@@ -238,6 +238,9 @@ namespace SoloLeveling.Editor
             // Re-place Witch Hut under Map_Zone1_StormHills so rebuilding Zone 1 never loses the Witch Hut!
             WitchHutScenePlacementEditor.PlaceWitchHutMenu();
 
+            // Sculpt & synchronize StarterVillage_Terrain's NW pass corridor so the Winding Storm Trail climbs smoothly without a giant rim hump
+            SculptAndRegroundStarterVillageApproachPass();
+
             // Save assets & scene cleanly
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(active);
@@ -253,6 +256,7 @@ namespace SoloLeveling.Editor
             public Material waterMat;
             public Material trailRibbonMat;
             public Material basaltRockMat;
+            public Material stormMountainRockMat;
             public Material charredBarkMat;
             public Material lightningScorchMat;
             public Material stormBushFoliageMat;
@@ -267,6 +271,7 @@ namespace SoloLeveling.Editor
             public Mesh westRiverWaterMesh;
             public Mesh windingTrailMesh;
             public Mesh basaltSpireMesh;
+            public Mesh[] mountainMassifMeshes;
             public Mesh splitDeadTreeMesh;
             public Mesh grassClumpMesh;
         }
@@ -295,9 +300,11 @@ namespace SoloLeveling.Editor
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
             Shader urpUnlit = Shader.Find("Universal Render Pipeline/Unlit");
             Shader urpPartUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            Shader terrainShader = Shader.Find("SoloLeveling/AnimeTerrainURP") ?? urpLit;
+            Shader terrainShader = Shader.Find("SoloLeveling/Zone1StormTerrainURP")
+                                ?? Shader.Find("SoloLeveling/AnimeTerrainURP")
+                                ?? urpLit;
 
-            // Generate & save stormy procedural textures as PNG assets so AnimeTerrainURP has moody dark grass, mud & basalt
+            // Generate & save stormy procedural textures as PNG assets so Zone1StormTerrainURP has moody moss grass, mud & basalt
             Texture2D stormGrassTex = EnsureSavedProceduralTexture(
                 $"{AssetOutFolder}/StormGrassTex.png", 256,
                 (u, v) =>
@@ -305,9 +312,9 @@ namespace SoloLeveling.Editor
                     float n1 = Mathf.PerlinNoise(u * 9f + 1.3f, v * 9f + 2.7f);
                     float n2 = Mathf.PerlinNoise(u * 26f + 5.1f, v * 26f + 4.4f);
                     float blade = Mathf.PerlinNoise(u * 54f, v * 18f);
-                    Color darkMoss = new Color(0.11f, 0.21f, 0.17f, 1f);
-                    Color stormEmerald = new Color(0.18f, 0.31f, 0.24f, 1f);
-                    Color slatePatch = new Color(0.15f, 0.20f, 0.21f, 1f);
+                    Color darkMoss = new Color(0.072f, 0.142f, 0.088f, 1f);
+                    Color stormEmerald = new Color(0.118f, 0.212f, 0.138f, 1f);
+                    Color slatePatch = new Color(0.095f, 0.138f, 0.125f, 1f);
                     Color c = Color.Lerp(darkMoss, stormEmerald, n1 * 0.7f + blade * 0.3f);
                     return Color.Lerp(c, slatePatch, Mathf.Clamp01((n2 - 0.55f) * 1.6f));
                 });
@@ -345,12 +352,20 @@ namespace SoloLeveling.Editor
             Texture2D pineAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/PineNeedleFoliage_Albedo.png");
             Texture2D softGlowTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Textures/SoftParticleGlow.png");
 
-            // 1. Storm Hills Splat Terrain Material (AnimeTerrainURP)
+            Texture2D villageAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/StarterVillage/Textures/StarterVillageTerrainSplat_Albedo.png");
+            Texture2D villageNormal = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/StarterVillage/Textures/StarterVillageTerrainSplat_Normal.png");
+            Texture2D villageMetallic = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/StarterVillage/Textures/StarterVillageTerrainSplat_UnityMetallicSmoothness.png");
+
+            // 1. Storm Hills Splat Terrain Material (Zone1StormTerrainURP with seamless StarterVillage PBR border blending)
             pack.terrainMat = CreateOrUpdateMaterial($"{AssetOutFolder}/StormHillsTerrainMat.mat", terrainShader);
             if (pack.terrainMat.HasProperty("_GrassMap")) pack.terrainMat.SetTexture("_GrassMap", stormGrassTex);
             if (pack.terrainMat.HasProperty("_PathMap")) pack.terrainMat.SetTexture("_PathMap", stormMudTex);
             if (pack.terrainMat.HasProperty("_RockMap")) pack.terrainMat.SetTexture("_RockMap", stormBasaltTex);
             if (pack.terrainMat.HasProperty("_BumpMap") && stoneNormal != null) pack.terrainMat.SetTexture("_BumpMap", stoneNormal);
+            if (pack.terrainMat.HasProperty("_VillageBaseMap") && villageAlbedo != null) pack.terrainMat.SetTexture("_VillageBaseMap", villageAlbedo);
+            if (pack.terrainMat.HasProperty("_VillageBumpMap") && villageNormal != null) pack.terrainMat.SetTexture("_VillageBumpMap", villageNormal);
+            if (pack.terrainMat.HasProperty("_VillageMetallicMap") && villageMetallic != null) pack.terrainMat.SetTexture("_VillageMetallicMap", villageMetallic);
+            if (pack.terrainMat.HasProperty("_VillageBumpScale")) pack.terrainMat.SetFloat("_VillageBumpScale", 1.15f);
             if (pack.terrainMat.HasProperty("_TileScale")) pack.terrainMat.SetFloat("_TileScale", 0.14f);
             if (pack.terrainMat.HasProperty("_ShadowColor")) pack.terrainMat.SetColor("_ShadowColor", new Color(0.27f, 0.31f, 0.40f, 1f));
             if (pack.terrainMat.HasProperty("_BaseMap")) pack.terrainMat.SetTexture("_BaseMap", stormGrassTex);
@@ -372,11 +387,43 @@ namespace SoloLeveling.Editor
                 cobbleNormal != null ? cobbleNormal : stoneNormal,
                 new Color(0.66f, 0.65f, 0.64f, 1f), 0.0f, 0.34f, new Vector2(0.32f, 0.32f));
 
-            // 4. Dark Basalt / Storm Cliff Material
+            // 4. Dark Basalt Boulders/Props (URP/Lit for prop/WitchHut compatibility) + Dedicated Triplanar MountainRockURP Material
             pack.basaltRockMat = CreateOrUpdateLitMat(
                 $"{AssetOutFolder}/StormBasaltSpireMat.mat", urpLit,
                 stormBasaltTex, stoneNormal,
                 new Color(0.76f, 0.80f, 0.88f, 1f), 0.08f, 0.28f, new Vector2(1.6f, 1.6f));
+
+            var mountainTex = MountainTextureGenerator.EnsureAllMountainTextures();
+            pack.stormMountainRockMat = MountainTextureGenerator.CreateOrUpdateMountainMaterial(
+                $"{AssetOutFolder}/Zone1_StormMountainRockMat.mat",
+                mountainTex.stormBasalt,
+                mountainTex.coldMossGravel,
+                mountainTex.alpineSnow,
+                new MountainTextureGenerator.MountainMaterialParams
+                {
+                    rockTint = new Color(0.96f, 0.98f, 1.00f, 1f),
+                    creviceTint = new Color(0.15f, 0.17f, 0.23f, 1f),
+                    mossTint = new Color(0.60f, 0.75f, 0.65f, 1f),
+                    snowTint = new Color(0.90f, 0.95f, 1.00f, 1f),
+                    shadowColor = new Color(0.30f, 0.35f, 0.46f, 1f),
+                    snowShadowColor = new Color(0.45f, 0.56f, 0.74f, 1f),
+                    rockScale = 0.095f,
+                    macroScale = 0.020f,
+                    mossScale = 0.16f,
+                    snowScale = 0.13f,
+                    normalStrength = 1.25f,
+                    strataContrast = 0.28f,
+                    strataTilt = 0.16f,
+                    mossStrength = 0.78f,
+                    mossMaxWorldY = 23.0f,
+                    mossSlopeMin = 0.44f,
+                    snowStrength = 0.20f,
+                    snowHeightMin = 36.0f,
+                    snowHeightMax = 54.0f,
+                    snowSlopeMin = 0.46f,
+                    zone2FrostBoost = 0.0f,
+                    underbellyMode = 0.0f
+                });
 
             // 5. Charred Dead Wood Bark & Lightning Scorch Ember Fissure Materials
             pack.charredBarkMat = CreateOrUpdateLitMat(
@@ -427,8 +474,19 @@ namespace SoloLeveling.Editor
             // 8. Bake & Save Persistent Meshes
             pack.terrainMesh = SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_StormHills_TerrainMesh.asset", GenerateStormHillsTerrainMesh());
             pack.westRiverWaterMesh = SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_WestRiverWaterMesh.asset", GenerateWestRiverWaterMesh());
-            pack.windingTrailMesh = SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_WindingTrailRibbonMesh.asset", GenerateConformingTrailRibbonMesh(StormHillsHeightField.WindingApproachPath, halfWidth: 3.1f, stepMeters: 1.5f));
-            pack.basaltSpireMesh = SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_JaggedSpireMesh.asset", GenerateJaggedBasaltSpireMesh());
+            pack.windingTrailMesh = SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_WindingTrailRibbonMesh.asset", GenerateConformingTrailRibbonMesh(StormHillsHeightField.WindingApproachPath, halfWidth: 3.1f, stepMeters: 0.9f));
+            pack.basaltSpireMesh = SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_JaggedSpireMesh.asset",
+                MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.AsymmetricRidge, 101, "Zone1_JaggedSpireMesh"));
+            pack.mountainMassifMeshes = new Mesh[]
+            {
+                pack.basaltSpireMesh,
+                SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_MountainMassif_Terraced.asset",
+                    MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.TerracedCliff, 102, "Zone1_MountainMassif_Terraced")),
+                SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_MountainMassif_TwinPeaks.asset",
+                    MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.TwinPeaks, 103, "Zone1_MountainMassif_TwinPeaks")),
+                SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_MountainMassif_Scree.asset",
+                    MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.ScreeShoulder, 104, "Zone1_MountainMassif_Scree")),
+            };
             pack.splitDeadTreeMesh = SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_LightningSplitTreeMesh.asset", GenerateLightningSplitTreeMesh());
             pack.grassClumpMesh = SaveOrReplaceMeshAsset($"{AssetOutFolder}/Zone1_StylizedGrassClusterMesh.asset", GenerateStylizedGrassClumpMesh());
 
@@ -645,13 +703,18 @@ namespace SoloLeveling.Editor
             mesh.triangles = tris.ToArray();
             mesh.RecalculateNormals();
 
-            // Bake splat weights into vertex colors (R=Grass, G=Path, B=CliffRock) using computed surface normals
+            // Enforce exact analytical surface normal along the StarterVillage overlap skirt so normals match 0-deg across Z=-140 & X=140
             Vector3[] normals = mesh.normals;
             var colors = new Color[vertCount];
             for (int i = 0; i < vertCount; i++)
             {
+                if (verts[i].z >= -142.0f || verts[i].x >= 138.0f)
+                {
+                    normals[i] = EstimateWorldNormal(verts[i].x, verts[i].z);
+                }
                 colors[i] = StormHillsHeightField.EvalSplatWeights(verts[i].x, verts[i].z, normals[i]);
             }
+            mesh.normals = normals;
             mesh.colors = colors;
             mesh.RecalculateBounds();
             return mesh;
@@ -737,7 +800,7 @@ namespace SoloLeveling.Editor
             int rings = smoothPts.Count;
             const int colsPerRing = 5; // [-halfW (tucked), -0.68*halfW, 0, +0.68*halfW, +halfW (tucked)]
             float[] crossFracs = { -1.0f, -0.66f, 0.0f, 0.66f, 1.0f };
-            float[] heightOffsets = { -0.09f, 0.028f, 0.042f, 0.028f, -0.09f };
+            float[] heightOffsets = { -0.045f, 0.048f, 0.066f, 0.048f, -0.045f };
 
             var verts = new Vector3[rings * colsPerRing];
             var uvs = new Vector2[rings * colsPerRing];
@@ -791,58 +854,6 @@ namespace SoloLeveling.Editor
             mesh.vertices = verts;
             mesh.uv = uvs;
             mesh.triangles = tris.ToArray();
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        private static Mesh GenerateJaggedBasaltSpireMesh()
-        {
-            // Low-poly stylized sharp faceted basalt rock spire (7 sides, 4 vertical tiers tapering to a sharp chiseled tip)
-            const int sides = 7;
-            float[] heights = { -0.35f, 0.85f, 2.25f, 3.65f, 4.65f };
-            float[] radii = { 1.35f, 1.18f, 0.82f, 0.38f, 0.04f };
-            Vector2[] lean = { Vector2.zero, new Vector2(0.08f, -0.05f), new Vector2(0.22f, -0.12f), new Vector2(0.36f, -0.18f), new Vector2(0.45f, -0.24f) };
-
-            var verts = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var tris = new List<int>();
-
-            // Build faceted flat-shaded quads for crisp low-poly anime/stylized rock planes
-            for (int tier = 0; tier < heights.Length - 1; tier++)
-            {
-                for (int s = 0; s < sides; s++)
-                {
-                    int sNext = (s + 1) % sides;
-                    float a0 = (s / (float)sides) * Mathf.PI * 2f;
-                    float a1 = (sNext / (float)sides) * Mathf.PI * 2f;
-
-                    float jag0 = 0.84f + 0.28f * Mathf.Sin(s * 2.7f + tier * 1.3f);
-                    float jag1 = 0.84f + 0.28f * Mathf.Sin(sNext * 2.7f + tier * 1.3f);
-                    float jag0Top = 0.84f + 0.28f * Mathf.Sin(s * 2.7f + (tier + 1) * 1.3f);
-                    float jag1Top = 0.84f + 0.28f * Mathf.Sin(sNext * 2.7f + (tier + 1) * 1.3f);
-
-                    Vector3 v00 = new Vector3(Mathf.Cos(a0) * radii[tier] * jag0 + lean[tier].x, heights[tier], Mathf.Sin(a0) * radii[tier] * jag0 + lean[tier].y);
-                    Vector3 v10 = new Vector3(Mathf.Cos(a1) * radii[tier] * jag1 + lean[tier].x, heights[tier], Mathf.Sin(a1) * radii[tier] * jag1 + lean[tier].y);
-                    Vector3 v01 = new Vector3(Mathf.Cos(a0) * radii[tier + 1] * jag0Top + lean[tier + 1].x, heights[tier + 1], Mathf.Sin(a0) * radii[tier + 1] * jag0Top + lean[tier + 1].y);
-                    Vector3 v11 = new Vector3(Mathf.Cos(a1) * radii[tier + 1] * jag1Top + lean[tier + 1].x, heights[tier + 1], Mathf.Sin(a1) * radii[tier + 1] * jag1Top + lean[tier + 1].y);
-
-                    int baseIdx = verts.Count;
-                    verts.Add(v00); verts.Add(v10); verts.Add(v11); verts.Add(v01);
-                    uvs.Add(new Vector2(0f, heights[tier] * 0.3f));
-                    uvs.Add(new Vector2(1f, heights[tier] * 0.3f));
-                    uvs.Add(new Vector2(1f, heights[tier + 1] * 0.3f));
-                    uvs.Add(new Vector2(0f, heights[tier + 1] * 0.3f));
-
-                    tris.Add(baseIdx + 0); tris.Add(baseIdx + 3); tris.Add(baseIdx + 2);
-                    tris.Add(baseIdx + 0); tris.Add(baseIdx + 2); tris.Add(baseIdx + 1);
-                }
-            }
-
-            var mesh = new Mesh { name = "Zone1_JaggedSpireMesh" };
-            mesh.SetVertices(verts);
-            mesh.SetUVs(0, uvs);
-            mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
@@ -1272,12 +1283,14 @@ namespace SoloLeveling.Editor
                     }
                     if (r % 2 == 1)
                     {
+                        Mesh massifMesh = assets.mountainMassifMeshes[(i + r) % assets.mountainMassifMeshes.Length];
+                        float sxz = Random.Range(1.50f, 2.35f);
                         SpawnMeshPropOnGround(
-                            assets.basaltSpireMesh, new[] { assets.basaltRockMat }, cliffGroup,
+                            massifMesh, new[] { assets.stormMountainRockMat }, cliffGroup,
                             $"PerimeterJaggedSpire_{i:D2}_{r:D2}", pos.x + Random.Range(-2f, 2f), pos.z + Random.Range(-2f, 2f),
-                            new Vector3(Random.Range(1.8f, 3.0f), Random.Range(2.0f, 3.4f), Random.Range(1.8f, 3.0f)),
-                            Quaternion.Euler(Random.Range(-10f, 10f), Random.Range(0f, 360f), Random.Range(-10f, 10f)),
-                            yOffset: -0.45f, addCollider: true);
+                            new Vector3(sxz, Random.Range(1.90f, 3.25f), sxz * Random.Range(0.85f, 1.15f)),
+                            Quaternion.Euler(Random.Range(-6f, 6f), Random.Range(0f, 360f), Random.Range(-6f, 6f)),
+                            yOffset: -0.75f, addCollider: true);
                     }
                 }
             }
@@ -1290,13 +1303,13 @@ namespace SoloLeveling.Editor
             // Hill 1: East Lookout Knoll (60, -192)
             Vector2 h1 = StormHillsHeightField.AccessibleHills[0].center;
             GameObject h1Spire = SpawnMeshPropOnGround(
-                assets.basaltSpireMesh, new[] { assets.basaltRockMat }, crestGroup,
+                assets.mountainMassifMeshes[0], new[] { assets.stormMountainRockMat }, crestGroup,
                 "EastKnoll_LightningSpire_Main", h1.x - 5.2f, h1.y - 3.5f,
-                new Vector3(1.25f, 1.55f, 1.25f), Quaternion.Euler(6f, 35f, -4f), yOffset: -0.25f, addCollider: true);
+                new Vector3(0.82f, 1.65f, 0.82f), Quaternion.Euler(4f, 35f, -3f), yOffset: -0.40f, addCollider: true);
             SpawnMeshPropOnGround(
-                assets.basaltSpireMesh, new[] { assets.basaltRockMat }, crestGroup,
+                assets.mountainMassifMeshes[2], new[] { assets.stormMountainRockMat }, crestGroup,
                 "EastKnoll_LightningSpire_Sub", h1.x - 6.8f, h1.y - 1.8f,
-                new Vector3(0.85f, 1.05f, 0.85f), Quaternion.Euler(-8f, 140f, 6f), yOffset: -0.20f, addCollider: true);
+                new Vector3(0.62f, 1.15f, 0.62f), Quaternion.Euler(-5f, 140f, 4f), yOffset: -0.35f, addCollider: true);
             if (h1Spire != null) attractors.Add(h1Spire.transform);
 
             // Hill 2: West Thunder Ridge (168, -198)
@@ -1306,10 +1319,10 @@ namespace SoloLeveling.Editor
                 float ang = (k * 115f + 25f) * Mathf.Deg2Rad;
                 float rad = 7.8f;
                 GameObject sp = SpawnMeshPropOnGround(
-                    assets.basaltSpireMesh, new[] { assets.basaltRockMat }, crestGroup,
+                    assets.mountainMassifMeshes[k % assets.mountainMassifMeshes.Length], new[] { assets.stormMountainRockMat }, crestGroup,
                     $"WestRidge_CrestSpire_{k}", h2.x + Mathf.Cos(ang) * rad, h2.y + Mathf.Sin(ang) * rad,
-                    new Vector3(1.3f, Random.Range(1.4f, 1.9f), 1.3f), Quaternion.Euler(Random.Range(-8f, 8f), k * 120f, Random.Range(-8f, 8f)),
-                    yOffset: -0.25f, addCollider: true);
+                    new Vector3(0.88f, Random.Range(1.45f, 2.05f), 0.88f), Quaternion.Euler(Random.Range(-5f, 5f), k * 120f, Random.Range(-5f, 5f)),
+                    yOffset: -0.40f, addCollider: true);
                 if (k == 0 && sp != null) attractors.Add(sp.transform);
             }
 
@@ -1371,11 +1384,11 @@ namespace SoloLeveling.Editor
                 if (p % 2 == 0 || p < 2)
                 {
                     GameObject sp = SpawnMeshPropOnGround(
-                        assets.basaltSpireMesh, new[] { assets.basaltRockMat }, crestGroup,
+                        assets.mountainMassifMeshes[p % assets.mountainMassifMeshes.Length], new[] { assets.stormMountainRockMat }, crestGroup,
                         $"ApexBarrow_ObsidianMonolith_{p}", px, pz,
-                        new Vector3(1.50f, p < 2 ? 2.35f : 1.95f, 1.50f),
-                        Quaternion.Euler(Random.Range(-6f, 6f), p * 54f, Random.Range(-6f, 6f)),
-                        yOffset: -0.28f, addCollider: true);
+                        new Vector3(0.95f, p < 2 ? 2.35f : 1.90f, 0.95f),
+                        Quaternion.Euler(Random.Range(-4f, 4f), p * 54f, Random.Range(-4f, 4f)),
+                        yOffset: -0.45f, addCollider: true);
                     if (sp != null && p >= 2) attractors.Add(sp.transform);
                 }
                 else if (brokenPillar != null)
@@ -1872,6 +1885,104 @@ namespace SoloLeveling.Editor
         private static float SampleSeamlessWorldHeight(float unityX, float unityZ)
         {
             return WorldHeightField.GetHeight(unityX, unityZ);
+        }
+
+        private static void SculptAndRegroundStarterVillageApproachPass()
+        {
+            GameObject svGo = GameObject.Find("StarterVillage_Terrain");
+            if (svGo == null) return;
+
+            var mf = svGo.GetComponentInChildren<MeshFilter>();
+            var mc = svGo.GetComponentInChildren<MeshCollider>();
+            Mesh baseFbxMesh = null;
+            foreach (Object obj in AssetDatabase.LoadAllAssetsAtPath("Assets/SoloLeveling/Models/StarterVillage/StarterVillage_Terrain.fbx"))
+            {
+                if (obj is Mesh m)
+                {
+                    baseFbxMesh = m;
+                    break;
+                }
+            }
+            if (baseFbxMesh == null && mf != null) baseFbxMesh = mf.sharedMesh;
+            if (mf == null || baseFbxMesh == null) return;
+
+            Mesh oldActiveMesh = mf.sharedMesh;
+            Mesh sculpted = Object.Instantiate(baseFbxMesh);
+            sculpted.name = "StarterVillage_Terrain_PassSculpted";
+
+            Transform mt = mf.transform;
+            Vector3[] verts = sculpted.vertices;
+            Vector2[] meshUvs = sculpted.uv;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                // Prevent StarterVillage_Terrain boundary UVs (1.0 / 0.0) from Repeat-wrapping across to the opposite edge of the splat atlas
+                if (meshUvs != null && i < meshUvs.Length)
+                {
+                    Vector2 uv = meshUvs[i];
+                    if (uv.y > 0.995f) uv.y = 0.995f;
+                    if (uv.x < 0.005f) uv.x = 0.005f;
+                    meshUvs[i] = uv;
+                }
+
+                Vector3 wp = mt.TransformPoint(verts[i]);
+                if (wp.x >= 42.0f && wp.x <= 116.0f && wp.z <= -94.0f && wp.z >= -140.05f)
+                {
+                    float targetY = WorldHeightField.GetHeight(wp.x, wp.z);
+                    if (Mathf.Abs(wp.y - targetY) > 0.001f)
+                    {
+                        wp.y = targetY;
+                        verts[i] = mt.InverseTransformPoint(wp);
+                    }
+                }
+            }
+            sculpted.vertices = verts;
+            if (meshUvs != null && meshUvs.Length == verts.Length)
+                sculpted.uv = meshUvs;
+            sculpted.RecalculateNormals();
+            sculpted.RecalculateTangents();
+            sculpted.RecalculateBounds();
+
+            Mesh savedMesh = SaveOrReplaceMeshAsset($"{AssetOutFolder}/StarterVillage_Terrain_PassSculpted.asset", sculpted);
+
+            // Re-ground static StarterVillage foliage & rocks sitting inside the sculpted pass corridor using delta from current surface
+            GameObject foliageRoot = GameObject.Find("05_Foliage_Rocks_Mud");
+            if (foliageRoot != null)
+            {
+                foreach (Transform child in foliageRoot.transform)
+                {
+                    if (child == null) continue;
+                    Vector3 p = child.position;
+                    if (p.x >= 46.0f && p.x <= 112.0f && p.z <= -96.0f && p.z >= -140.05f)
+                    {
+                        float oldSurfaceY = p.y;
+                        if (mc != null && mc.Raycast(new Ray(new Vector3(p.x, 80f, p.z), Vector3.down), out RaycastHit hit, 160f))
+                        {
+                            oldSurfaceY = hit.point.y;
+                        }
+                        float newSurfaceY = WorldHeightField.GetHeight(p.x, p.z);
+                        float dy = newSurfaceY - oldSurfaceY;
+                        if (Mathf.Abs(dy) > 0.02f)
+                        {
+                            child.position = new Vector3(p.x, p.y + dy, p.z);
+                            EditorUtility.SetDirty(child);
+                        }
+                    }
+                }
+            }
+
+            mf.sharedMesh = savedMesh;
+            if (mc != null)
+            {
+                mc.sharedMesh = null;
+                mc.sharedMesh = savedMesh;
+                EditorUtility.SetDirty(mc);
+            }
+            EditorUtility.SetDirty(mf);
+
+            if (oldActiveMesh != null && oldActiveMesh != baseFbxMesh && oldActiveMesh != savedMesh && oldActiveMesh.name.StartsWith("_ExportTmp"))
+            {
+                // Keep project clean; no need to destroy asset-backed FBX mesh
+            }
         }
 
         private static Vector3 EstimateWorldNormal(float x, float z)

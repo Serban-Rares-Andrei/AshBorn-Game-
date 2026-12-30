@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 4565ef853c58f1347910c78be4af9954, type: 3}
+        m_Texture: {fileID: 2800000, guid: a462cc122b69a9a45a8a8b2beeb568ec, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _StormGrassMap:
@@ -32,7 +32,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _StormRockMap:
-        m_Texture: {fileID: 2800000, guid: c62e9f108b69ccf499ffc784e5282c6d, type: 3}
+        m_Texture: {fileID: 2800000, guid: 849efd463cee1794aa3007932e970231, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _StormSoilMap:
@@ -44,7 +44,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _VillageRockMap:
-        m_Texture: {fileID: 2800000, guid: 55e18098d3ac5284cbf3673c14f43f4d, type: 3}
+        m_Texture: {fileID: 2800000, guid: 37b8d264194810b4994f46c0dbd0354a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _VillageSoilMap:
@@ -54,9 +54,11 @@ Material:
     m_Ints: []
     m_Floats:
     - _MacroScale: 0.017
+    - _RockTriplanarScale: 0.065
     - _TileScale: 0.125
     m_Colors:
     - _HighPeakTint: {r: 0.52, g: 0.52, b: 0.55, a: 1}
+    - _NorthSnowHazeTint: {r: 0.68, g: 0.77, b: 0.88, a: 1}
     - _StormShadowColor: {r: 0.27, g: 0.31, b: 0.4, a: 1}
     - _VillageShadowColor: {r: 0.41, g: 0.39, b: 0.36, a: 1}
   m_BuildTextureStacks: []

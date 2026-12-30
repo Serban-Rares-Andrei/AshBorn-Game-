@@ -11,9 +11,11 @@ Shader "SoloLeveling/DistantVistaTerrainURP"
         _BumpMap("Micro Rock/Soil Normal Map", 2D) = "bump" {}
         _TileScale("World UV Tile Scale", Float) = 0.12
         _MacroScale("Macro Variation UV Scale", Float) = 0.018
+        _RockTriplanarScale("Mountain Triplanar Rock Scale", Float) = 0.065
         _VillageShadowColor("Village Ambient Shadow Tint", Color) = (0.40, 0.39, 0.36, 1)
         _StormShadowColor("Storm Ambient Shadow Tint", Color) = (0.27, 0.31, 0.40, 1)
         _HighPeakTint("High Alpine Crest Tint", Color) = (0.50, 0.51, 0.54, 1)
+        _NorthSnowHazeTint("North Alpine Atmospheric Haze", Color) = (0.68, 0.77, 0.88, 1)
     }
     SubShader
     {
@@ -63,9 +65,11 @@ Shader "SoloLeveling/DistantVistaTerrainURP"
             CBUFFER_START(UnityPerMaterial)
                 float _TileScale;
                 float _MacroScale;
+                float _RockTriplanarScale;
                 half4 _VillageShadowColor;
                 half4 _StormShadowColor;
                 half4 _HighPeakTint;
+                half4 _NorthSnowHazeTint;
             CBUFFER_END
 
             Varyings vert(Attributes IN)
@@ -81,31 +85,72 @@ Shader "SoloLeveling/DistantVistaTerrainURP"
                 return OUT;
             }
 
+            half3 SampleTriplanarRock(TEXTURE2D_PARAM(tex, samp), float3 posWS, float3 triW, float scale)
+            {
+                float skew = (posWS.x + posWS.z * 0.65) * 0.12;
+                float2 uvX = float2(posWS.z * scale, (posWS.y + skew) * scale);
+                float2 uvY = posWS.xz * scale;
+                float2 uvZ = float2(posWS.x * scale, (posWS.y + skew) * scale);
+                return SAMPLE_TEXTURE2D(tex, samp, uvX).rgb * triW.x
+                     + SAMPLE_TEXTURE2D(tex, samp, uvY).rgb * triW.y
+                     + SAMPLE_TEXTURE2D(tex, samp, uvZ).rgb * triW.z;
+            }
+
+            float3 SampleTriplanarBump(TEXTURE2D_PARAM(tex, samp), float3 posWS, float3 triW, float scale)
+            {
+                float skew = (posWS.x + posWS.z * 0.65) * 0.12;
+                float2 uvX = float2(posWS.z * scale, (posWS.y + skew) * scale);
+                float2 uvY = posWS.xz * scale;
+                float2 uvZ = float2(posWS.x * scale, (posWS.y + skew) * scale);
+
+                half3 nX = UnpackNormal(SAMPLE_TEXTURE2D(tex, samp, uvX));
+                half3 nY = UnpackNormal(SAMPLE_TEXTURE2D(tex, samp, uvY));
+                half3 nZ = UnpackNormal(SAMPLE_TEXTURE2D(tex, samp, uvZ));
+                return float3(0.0, nX.y, nX.x) * triW.x
+                     + float3(nY.x, 0.0, nY.y) * triW.y
+                     + float3(nZ.x, nZ.y, 0.0) * triW.z;
+            }
+
             half4 frag(Varyings IN) : SV_Target
             {
+                float3 rawN = dot(IN.normalWS, IN.normalWS) > 1e-5 ? normalize(IN.normalWS) : float3(0, 1, 0);
+                float3 triW = pow(max(abs(rawN), float3(1e-4, 1e-4, 1e-4)), 4.0);
+                triW /= max(triW.x + triW.y + triW.z, 1e-4);
+
                 float2 uv = IN.positionWS.xz * _TileScale;
                 float2 macroUV = IN.positionWS.xz * _MacroScale;
 
-                // Dual-scale sampling eliminates texture tiling repetition on 400m+ mountain slopes
+                // Dual-scale XZ sampling for foothills grass & scree
                 half3 vGrass = lerp(
                     SAMPLE_TEXTURE2D(_VillageGrassMap, sampler_VillageGrassMap, uv).rgb,
                     SAMPLE_TEXTURE2D(_VillageGrassMap, sampler_VillageGrassMap, macroUV * 1.7).rgb,
                     0.34);
                 half3 vSoil = SAMPLE_TEXTURE2D(_VillageSoilMap, sampler_VillageSoilMap, uv * 1.1).rgb;
-                half3 vRock = lerp(
-                    SAMPLE_TEXTURE2D(_VillageRockMap, sampler_VillageRockMap, uv * 0.78).rgb,
-                    SAMPLE_TEXTURE2D(_VillageRockMap, sampler_VillageRockMap, macroUV * 1.35).rgb,
-                    0.38);
 
                 half3 sGrass = lerp(
                     SAMPLE_TEXTURE2D(_StormGrassMap, sampler_StormGrassMap, uv * 1.15).rgb,
                     SAMPLE_TEXTURE2D(_StormGrassMap, sampler_StormGrassMap, macroUV * 1.7).rgb,
                     0.28);
                 half3 sSoil = SAMPLE_TEXTURE2D(_StormSoilMap, sampler_StormSoilMap, uv * 1.15).rgb;
-                half3 sRock = lerp(
-                    SAMPLE_TEXTURE2D(_StormRockMap, sampler_StormRockMap, uv * 0.90).rgb,
-                    SAMPLE_TEXTURE2D(_StormRockMap, sampler_StormRockMap, macroUV * 1.4).rgb,
+
+                // World-Space Triplanar rock sampling + macro variation so steep mountain walls never stretch
+                half3 vRock = lerp(
+                    SampleTriplanarRock(TEXTURE2D_ARGS(_VillageRockMap, sampler_VillageRockMap), IN.positionWS, triW, _RockTriplanarScale),
+                    SampleTriplanarRock(TEXTURE2D_ARGS(_VillageRockMap, sampler_VillageRockMap), IN.positionWS + float3(23.0, 7.0, 13.0), triW, _RockTriplanarScale * 0.24),
                     0.34);
+
+                half3 sRock = lerp(
+                    SampleTriplanarRock(TEXTURE2D_ARGS(_StormRockMap, sampler_StormRockMap), IN.positionWS, triW, _RockTriplanarScale * 1.10),
+                    SampleTriplanarRock(TEXTURE2D_ARGS(_StormRockMap, sampler_StormRockMap), IN.positionWS + float3(19.0, 5.0, 29.0), triW, _RockTriplanarScale * 0.26),
+                    0.32);
+
+                // Geological rock strata bands on steep mountain walls
+                float strataCoord = IN.positionWS.y * 0.42 + (IN.positionWS.x * 0.8 + IN.positionWS.z * 0.55) * 0.11;
+                float strataBand = smoothstep(0.24, 0.76, sin(strataCoord * 1.35 + vRock.r * 2.2) * 0.5 + 0.5);
+                float steepMask = 1.0 - saturate(rawN.y);
+                float strataMod = lerp(0.84, 1.12, strataBand);
+                vRock *= lerp(1.0, strataMod, steepMask * 0.75);
+                sRock *= lerp(1.0, strataMod, steepMask * 0.80);
 
                 half stormT = saturate(IN.splatAndBiome.a);
                 half3 grass = lerp(vGrass, sGrass, stormT);
@@ -118,20 +163,29 @@ Shader "SoloLeveling/DistantVistaTerrainURP"
                 half3 albedo = grass * weights.r + soil * weights.g + rock * weights.b;
 
                 // Subtle alpine ridge brightening on high mountain summits (Y > 44m) for crisp silhouette layering
-                float peakFactor = smoothstep(42.0, 88.0, IN.positionWS.y) * weights.b * 0.36;
+                float peakFactor = smoothstep(42.0, 88.0, IN.positionWS.y) * weights.b * 0.34;
                 albedo = lerp(albedo, lerp(_HighPeakTint.rgb, _HighPeakTint.rgb * 0.72, stormT), peakFactor);
 
-                // Nordic winter biome & snow mantle on distant horizon mountains surrounding Zone 2 Frostlands (X < -100, Z < -20)
-                float frostVistaRegion = smoothstep(-95.0, -185.0, IN.positionWS.x) * smoothstep(-5.0, -65.0, IN.positionWS.z);
-                // Cool spruce-tundra tint in lower Zone 2 foothills so X = -560 & Z = -15 borders blend seamlessly
+                // Nordic winter biome & snow-dusted crests on distant mountains surrounding Zone 2 (X < -85, Z < -10) + high northern crests
+                float frostVistaRegion = smoothstep(-75.0, -185.0, IN.positionWS.x) * smoothstep(5.0, -65.0, IN.positionWS.z);
                 albedo = lerp(albedo, lerp(sGrass, sRock, weights.b), frostVistaRegion * 0.68);
-                float northSnowBelt = smoothstep(-165.0, -395.0, IN.positionWS.z);
-                float snowAltMask = smoothstep(28.0, 50.0, IN.positionWS.y) * smoothstep(0.34, 0.68, IN.normalWS.y);
-                float vistaSnow = saturate(frostVistaRegion * max(snowAltMask * 0.90, northSnowBelt * smoothstep(0.42, 0.74, IN.normalWS.y) * 0.92));
-                albedo = lerp(albedo, half3(0.88, 0.93, 0.98), vistaSnow);
 
-                half3 nTex = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv * 1.45));
-                float3 N = normalize(IN.normalWS + float3(nTex.x * 0.32, 0.0, nTex.y * 0.32));
+                float northSnowBelt = smoothstep(-145.0, -395.0, IN.positionWS.z);
+                float ridgeNoise = sin(IN.positionWS.x * 0.045 + IN.positionWS.z * 0.038) * 0.14;
+                float snowAltMask = smoothstep(26.0, 52.0, IN.positionWS.y + ridgeNoise * 16.0) * smoothstep(0.32, 0.66, rawN.y);
+                float vistaSnow = saturate(frostVistaRegion * max(snowAltMask * 0.92, northSnowBelt * smoothstep(0.38, 0.72, rawN.y) * 0.94));
+                // Light frost powder on the tallest northern Storm Hills horizon summits too
+                float stormPeakPowder = smoothstep(52.0, 82.0, IN.positionWS.y) * smoothstep(-180.0, -380.0, IN.positionWS.z) * smoothstep(0.42, 0.75, rawN.y) * 0.56;
+                vistaSnow = saturate(max(vistaSnow, stormPeakPowder));
+                albedo = lerp(albedo, half3(0.79, 0.85, 0.92), vistaSnow);
+
+                // Triplanar bump on steep cliffs blended smoothly with planar bump on foothills
+                float3 nPlanar = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv * 1.45));
+                float3 planarPerturb = float3(nPlanar.x * 0.32, 0.0, nPlanar.y * 0.32);
+                float3 triPerturb = SampleTriplanarBump(TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), IN.positionWS, triW, _RockTriplanarScale * 1.55) * 0.48;
+                float3 bumpPerturb = lerp(planarPerturb, triPerturb, saturate(weights.b * 0.85 + steepMask * 0.65));
+                float3 N = normalize(rawN + bumpPerturb * lerp(1.0, 0.40, vistaSnow));
+
                 float3 rawV = GetWorldSpaceViewDir(IN.positionWS);
                 float3 V = dot(rawV, rawV) > 1e-5 ? normalize(rawV) : float3(0, 0, 1);
 
@@ -145,11 +199,18 @@ Shader "SoloLeveling/DistantVistaTerrainURP"
 
                 float3 rawH = L + V;
                 float3 H = dot(rawH, rawH) > 1e-5 ? normalize(rawH) : N;
-                float spec = pow(max(saturate(dot(N, H)), 1e-4), 22.0) * NdotL * (0.06 + 0.08 * weights.b);
+                float spec = pow(max(saturate(dot(N, H)), 1e-4), 22.0) * NdotL * (0.06 + 0.08 * weights.b + 0.10 * vistaSnow);
                 direct += mainLight.color * spec;
 
-                half3 ambient = SampleSH(N) * albedo * 0.50;
-                half3 finalCol = MixFog(direct + ambient, IN.fogFactor);
+                half3 ambient = SampleSH(N) * albedo * lerp(0.50, 0.58, vistaSnow);
+                half3 litCol = direct + ambient;
+
+                // Subtle cool alpine aerial perspective toward the distant northern horizon before scene fog
+                float distFromOrigin = length(IN.positionWS.xz - float2(-135.0, -205.0));
+                float northAerial = smoothstep(320.0, 740.0, distFromOrigin) * smoothstep(-40.0, -320.0, IN.positionWS.z) * 0.28;
+                litCol = lerp(litCol, _NorthSnowHazeTint.rgb, northAerial);
+
+                half3 finalCol = MixFog(litCol, IN.fogFactor);
                 return half4(finalCol, 1.0);
             }
             ENDHLSL

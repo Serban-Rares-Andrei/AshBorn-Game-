@@ -115,7 +115,7 @@ namespace SoloLeveling.Editor
 
             public Mesh pineBoughsTemplate;
             public Mesh pineTrunkTemplate;
-            public Mesh cliffCragTemplate;
+            public Mesh[] cliffCragTemplates;
         }
 
         private static void BuildIntoActiveStarterVillageScene(Scene active)
@@ -323,24 +323,29 @@ namespace SoloLeveling.Editor
             Texture2D stoneNormal = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/MossyForestStone_Normal.png")
                                  ?? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Textures/StoneNormal.png");
 
+            var mountainTex = MountainTextureGenerator.EnsureAllMountainTextures();
+
             Texture2D stormGrassTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Zone1AssetFolder}/StormGrassTex.png") ?? villageGrassTex;
             Texture2D stormSoilTex  = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Zone1AssetFolder}/StormMudTrailTex.png") ?? villageSoilTex;
-            Texture2D stormRockTex  = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Zone1AssetFolder}/StormBasaltRockTex.png") ?? villageRockFallback;
+            Texture2D stormRockTex  = mountainTex.stormBasalt.rockAlbedo ?? AssetDatabase.LoadAssetAtPath<Texture2D>($"{Zone1AssetFolder}/StormBasaltRockTex.png") ?? villageRockFallback;
+            Texture2D vistaGraniteTex = mountainTex.granite.rockAlbedo ?? envMossyStoneAlb ?? villageRockFallback;
+            Texture2D vistaRockNormal = mountainTex.granite.rockNormal ?? stoneNormal;
 
             // 1. Unified Biome-Blended Distant Vista Terrain Material
             pack.vistaTerrainMat = CreateOrUpdateMaterial($"{VistaAssetFolder}/DistantVistaTerrainMat.mat", vistaTerrainShader);
             SetTexIfPresent(pack.vistaTerrainMat, "_VillageGrassMap", villageGrassTex);
             SetTexIfPresent(pack.vistaTerrainMat, "_VillageSoilMap", villageSoilTex);
-            SetTexIfPresent(pack.vistaTerrainMat, "_VillageRockMap", envMossyStoneAlb != null ? envMossyStoneAlb : villageRockFallback);
+            SetTexIfPresent(pack.vistaTerrainMat, "_VillageRockMap", vistaGraniteTex);
             SetTexIfPresent(pack.vistaTerrainMat, "_StormGrassMap", stormGrassTex);
             SetTexIfPresent(pack.vistaTerrainMat, "_StormSoilMap", stormSoilTex);
             SetTexIfPresent(pack.vistaTerrainMat, "_StormRockMap", stormRockTex);
-            SetTexIfPresent(pack.vistaTerrainMat, "_BumpMap", stoneNormal);
+            SetTexIfPresent(pack.vistaTerrainMat, "_BumpMap", vistaRockNormal);
             SetTexIfPresent(pack.vistaTerrainMat, "_GrassMap", villageGrassTex);
             SetTexIfPresent(pack.vistaTerrainMat, "_PathMap", villageSoilTex);
-            SetTexIfPresent(pack.vistaTerrainMat, "_RockMap", villageRockFallback);
+            SetTexIfPresent(pack.vistaTerrainMat, "_RockMap", vistaGraniteTex);
             if (pack.vistaTerrainMat.HasProperty("_TileScale")) pack.vistaTerrainMat.SetFloat("_TileScale", 0.125f);
             if (pack.vistaTerrainMat.HasProperty("_MacroScale")) pack.vistaTerrainMat.SetFloat("_MacroScale", 0.017f);
+            if (pack.vistaTerrainMat.HasProperty("_RockTriplanarScale")) pack.vistaTerrainMat.SetFloat("_RockTriplanarScale", 0.065f);
             if (pack.vistaTerrainMat.HasProperty("_VillageShadowColor")) pack.vistaTerrainMat.SetColor("_VillageShadowColor", new Color(0.41f, 0.39f, 0.36f, 1f));
             if (pack.vistaTerrainMat.HasProperty("_StormShadowColor")) pack.vistaTerrainMat.SetColor("_StormShadowColor", new Color(0.27f, 0.31f, 0.40f, 1f));
             if (pack.vistaTerrainMat.HasProperty("_HighPeakTint")) pack.vistaTerrainMat.SetColor("_HighPeakTint", new Color(0.52f, 0.52f, 0.55f, 1f));
@@ -379,13 +384,67 @@ namespace SoloLeveling.Editor
 
             pack.stormBarkMat = AssetDatabase.LoadAssetAtPath<Material>($"{Zone1AssetFolder}/CharredLightningBarkMat.mat") ?? pack.pineBarkMat;
 
-            pack.villageCliffRockMat = CreateOrUpdateLitMat(
-                $"{VistaAssetFolder}/VistaMountainRockMat.mat", urpLit,
-                envMossyStoneAlb != null ? envMossyStoneAlb : villageRockFallback,
-                stoneNormal,
-                new Color(0.84f, 0.82f, 0.78f, 1f), 0.04f, 0.24f, new Vector2(1.5f, 1.5f), doubleSided: false);
+            pack.villageCliffRockMat = MountainTextureGenerator.CreateOrUpdateMountainMaterial(
+                $"{VistaAssetFolder}/VistaMountainRockMat.mat",
+                mountainTex.granite,
+                mountainTex.coldMossGravel,
+                mountainTex.alpineSnow,
+                new MountainTextureGenerator.MountainMaterialParams
+                {
+                    rockTint = new Color(0.95f, 0.91f, 0.85f, 1f),
+                    creviceTint = new Color(0.22f, 0.20f, 0.17f, 1f),
+                    mossTint = new Color(0.72f, 0.84f, 0.62f, 1f),
+                    snowTint = new Color(0.92f, 0.96f, 1.00f, 1f),
+                    shadowColor = new Color(0.42f, 0.40f, 0.37f, 1f),
+                    snowShadowColor = new Color(0.50f, 0.60f, 0.76f, 1f),
+                    rockScale = 0.085f,
+                    macroScale = 0.018f,
+                    mossScale = 0.15f,
+                    snowScale = 0.13f,
+                    normalStrength = 1.15f,
+                    strataContrast = 0.24f,
+                    strataTilt = 0.13f,
+                    mossStrength = 0.85f,
+                    mossMaxWorldY = 26.0f,
+                    mossSlopeMin = 0.44f,
+                    snowStrength = 0.10f,
+                    snowHeightMin = 56.0f,
+                    snowHeightMax = 84.0f,
+                    snowSlopeMin = 0.50f,
+                    zone2FrostBoost = 0.0f,
+                    underbellyMode = 0.0f
+                });
 
-            pack.stormBasaltRockMat = AssetDatabase.LoadAssetAtPath<Material>($"{Zone1AssetFolder}/StormBasaltSpireMat.mat") ?? pack.villageCliffRockMat;
+            pack.stormBasaltRockMat = MountainTextureGenerator.CreateOrUpdateMountainMaterial(
+                $"{VistaAssetFolder}/VistaStormMountainRockMat.mat",
+                mountainTex.stormBasalt,
+                mountainTex.coldMossGravel,
+                mountainTex.alpineSnow,
+                new MountainTextureGenerator.MountainMaterialParams
+                {
+                    rockTint = new Color(0.92f, 0.95f, 1.00f, 1f),
+                    creviceTint = new Color(0.17f, 0.20f, 0.28f, 1f),
+                    mossTint = new Color(0.62f, 0.74f, 0.66f, 1f),
+                    snowTint = new Color(0.93f, 0.97f, 1.00f, 1f),
+                    shadowColor = new Color(0.32f, 0.37f, 0.48f, 1f),
+                    snowShadowColor = new Color(0.48f, 0.60f, 0.78f, 1f),
+                    rockScale = 0.082f,
+                    macroScale = 0.018f,
+                    mossScale = 0.15f,
+                    snowScale = 0.13f,
+                    normalStrength = 1.20f,
+                    strataContrast = 0.26f,
+                    strataTilt = 0.14f,
+                    mossStrength = 0.50f,
+                    mossMaxWorldY = 20.0f,
+                    mossSlopeMin = 0.44f,
+                    snowStrength = 1.05f,
+                    snowHeightMin = 20.0f,
+                    snowHeightMax = 38.0f,
+                    snowSlopeMin = 0.42f,
+                    zone2FrostBoost = 1.0f,
+                    underbellyMode = 0.0f
+                });
 
             // 4. Bake 6 Frustum-Culled Distant Vista Terrain Sector Meshes (wrapping Village + Zone 1 + Zone 2!)
             float[] xs = DistantVistaBackdrop.BuildGradedAxisCoordinates(-960f, 710f, new[] { -560f, -140f, 10f, 140f, 240f });
@@ -427,9 +486,15 @@ namespace SoloLeveling.Editor
                 $"{VistaAssetFolder}/Vista_SouthWestLakeWaterMesh.asset",
                 GenerateSouthWestLakeVistaWaterMesh());
 
-            // 6. Generate reusable low-poly 3D templates for combined Pine Forests & Gorge Cliff Crags
+            // 6. Generate reusable 3D templates for combined Pine Forests & Sculpted Mountain Massifs
             GeneratePineSilhouetteTemplates(out pack.pineTrunkTemplate, out pack.pineBoughsTemplate);
-            pack.cliffCragTemplate = GenerateFacetedCliffCragTemplate();
+            pack.cliffCragTemplates = new Mesh[]
+            {
+                MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.AsymmetricRidge, 301, "VistaCliffMassif_0"),
+                MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.TerracedCliff, 302, "VistaCliffMassif_1"),
+                MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.TwinPeaks, 303, "VistaCliffMassif_2"),
+                MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.ScreeShoulder, 304, "VistaCliffMassif_3"),
+            };
 
             AssetDatabase.SaveAssets();
             return pack;
@@ -735,56 +800,6 @@ namespace SoloLeveling.Editor
             boughsMesh.RecalculateBounds();
         }
 
-        private static Mesh GenerateFacetedCliffCragTemplate()
-        {
-            const int sides = 7;
-            float[] heights = { -0.8f, 0.7f, 2.4f, 4.1f, 5.2f };
-            float[] radii = { 1.75f, 1.52f, 1.08f, 0.56f, 0.10f };
-            Vector2[] lean = { Vector2.zero, new Vector2(0.08f, -0.04f), new Vector2(0.20f, -0.10f), new Vector2(0.32f, -0.16f), new Vector2(0.38f, -0.20f) };
-
-            var verts = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var tris = new List<int>();
-
-            for (int tier = 0; tier < heights.Length - 1; tier++)
-            {
-                for (int s = 0; s < sides; s++)
-                {
-                    int sn = (s + 1) % sides;
-                    float a0 = (s / (float)sides) * Mathf.PI * 2f;
-                    float a1 = (sn / (float)sides) * Mathf.PI * 2f;
-
-                    float j00 = 0.82f + 0.28f * Mathf.Sin(s * 2.5f + tier * 1.4f);
-                    float j10 = 0.82f + 0.28f * Mathf.Sin(sn * 2.5f + tier * 1.4f);
-                    float j01 = 0.82f + 0.28f * Mathf.Sin(s * 2.5f + (tier + 1) * 1.4f);
-                    float j11 = 0.82f + 0.28f * Mathf.Sin(sn * 2.5f + (tier + 1) * 1.4f);
-
-                    Vector3 v00 = new Vector3(Mathf.Cos(a0) * radii[tier] * j00 + lean[tier].x, heights[tier], Mathf.Sin(a0) * radii[tier] * j00 + lean[tier].y);
-                    Vector3 v10 = new Vector3(Mathf.Cos(a1) * radii[tier] * j10 + lean[tier].x, heights[tier], Mathf.Sin(a1) * radii[tier] * j10 + lean[tier].y);
-                    Vector3 v01 = new Vector3(Mathf.Cos(a0) * radii[tier + 1] * j01 + lean[tier + 1].x, heights[tier + 1], Mathf.Sin(a0) * radii[tier + 1] * j01 + lean[tier + 1].y);
-                    Vector3 v11 = new Vector3(Mathf.Cos(a1) * radii[tier + 1] * j11 + lean[tier + 1].x, heights[tier + 1], Mathf.Sin(a1) * radii[tier + 1] * j11 + lean[tier + 1].y);
-
-                    int b = verts.Count;
-                    verts.Add(v00); verts.Add(v10); verts.Add(v11); verts.Add(v01);
-                    uvs.Add(new Vector2(0f, heights[tier] * 0.25f));
-                    uvs.Add(new Vector2(1f, heights[tier] * 0.25f));
-                    uvs.Add(new Vector2(1f, heights[tier + 1] * 0.25f));
-                    uvs.Add(new Vector2(0f, heights[tier + 1] * 0.25f));
-
-                    tris.Add(b + 0); tris.Add(b + 3); tris.Add(b + 2);
-                    tris.Add(b + 0); tris.Add(b + 2); tris.Add(b + 1);
-                }
-            }
-
-            var mesh = new Mesh { name = "VistaCliffCragTemplate" };
-            mesh.SetVertices(verts);
-            mesh.SetUVs(0, uvs);
-            mesh.SetTriangles(tris, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
         private static int BuildCombinedDistantPineForests(Transform parent, VistaAssetPack assets)
         {
             Random.State prev = Random.state;
@@ -921,17 +936,18 @@ namespace SoloLeveling.Editor
             void AddCrag(float x, float z, Vector3 scaleRangeMin, Vector3 scaleRangeMax, float sink = 0.55f)
             {
                 float y = DistantVistaBackdrop.EvalVistaHeight(x, z);
-                Quaternion rot = Quaternion.Euler(Random.Range(-11f, 11f), Random.Range(0f, 360f), Random.Range(-11f, 11f));
+                Quaternion rot = Quaternion.Euler(Random.Range(-4f, 4f), Random.Range(0f, 360f), Random.Range(-4f, 4f));
                 Vector3 sc = new Vector3(
-                    Random.Range(scaleRangeMin.x, scaleRangeMax.x),
-                    Random.Range(scaleRangeMin.y, scaleRangeMax.y),
-                    Random.Range(scaleRangeMin.z, scaleRangeMax.z));
-                Matrix4x4 trs = Matrix4x4.TRS(new Vector3(x, y - sink, z), rot, sc);
+                    Random.Range(scaleRangeMin.x, scaleRangeMax.x) * 0.54f,
+                    Random.Range(scaleRangeMin.y, scaleRangeMax.y) * 0.86f,
+                    Random.Range(scaleRangeMin.z, scaleRangeMax.z) * 0.54f);
+                Matrix4x4 trs = Matrix4x4.TRS(new Vector3(x, y - sink - 0.90f, z), rot, sc);
+                Mesh cragMesh = assets.cliffCragTemplates[placed % assets.cliffCragTemplates.Length];
 
-                if (DistantVistaBackdrop.EvalStormBiomeFactor(x, z) >= 0.5f)
-                    stormCrags.Add(new CombineInstance { mesh = assets.cliffCragTemplate, transform = trs });
+                if (DistantVistaBackdrop.EvalStormBiomeFactor(x, z) >= 0.5f || (x < -95f && z < -15f))
+                    stormCrags.Add(new CombineInstance { mesh = cragMesh, transform = trs });
                 else
-                    villageCrags.Add(new CombineInstance { mesh = assets.cliffCragTemplate, transform = trs });
+                    villageCrags.Add(new CombineInstance { mesh = cragMesh, transform = trs });
                 placed++;
             }
 

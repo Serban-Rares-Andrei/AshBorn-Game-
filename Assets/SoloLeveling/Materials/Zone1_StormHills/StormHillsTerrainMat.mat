@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: StormHillsTerrainMat
-  m_Shader: {fileID: 4800000, guid: df25cead72bd4d24298381266854c0a2, type: 3}
+  m_Shader: {fileID: 4800000, guid: 0eaa3536e8abb264c95cd92f71c2b26b, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -39,9 +39,22 @@ Material:
         m_Texture: {fileID: 2800000, guid: c62e9f108b69ccf499ffc784e5282c6d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _VillageBaseMap:
+        m_Texture: {fileID: 2800000, guid: f2f23b33a096cd446806dd519dd7e2e9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VillageBumpMap:
+        m_Texture: {fileID: 2800000, guid: 9950b399704a4b24ea4206c10c3718f9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VillageMetallicMap:
+        m_Texture: {fileID: 2800000, guid: 76717e376ea26264886c14a739e45497, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _TileScale: 0.14
+    - _VillageBumpScale: 1.15
     m_Colors:
     - _ShadowColor: {r: 0.27, g: 0.31, b: 0.4, a: 1}
   m_BuildTextureStacks: []

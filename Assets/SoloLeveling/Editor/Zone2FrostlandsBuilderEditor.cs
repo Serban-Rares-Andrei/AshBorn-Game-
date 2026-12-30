@@ -30,8 +30,8 @@ namespace SoloLeveling.Editor
     public static class Zone2FrostlandsBuilderEditor
     {
         public const string RootName = "Map_Zone2_Frostlands";
-        public const string BuildMarkerName = "Zone2_BuildVersion_v3";
-        public const string RenderVerifyMarkerFile = "Temp/zone2_renders/renders_v3_done.txt";
+        public const string BuildMarkerName = "Zone2_BuildVersion_v7";
+        public const string RenderVerifyMarkerFile = "Temp/zone2_renders/renders_v7_done.txt";
 
         private const string AssetOutFolder = "Assets/SoloLeveling/Materials/Zone2_Frostlands";
         private const string StarterPrefabFolder = "Assets/SoloLeveling/Prefabs/StarterVillage";
@@ -166,12 +166,16 @@ namespace SoloLeveling.Editor
             public Material roadRibbonMat;
             public Material glacierGraniteMat;
             public Material snowRockMat;
+            public Material mountainRockMat;
+            public Material arenaMountainRockMat;
+            public Material arenaUnderbellyRockMat;
             public Material iceCrystalMat;
             public Material lilypadLeafMat;
             public Material lilypadFrostRimMat;
             public Material iceLotusGlowMat;
             public Material vikingDarkTimberMat;
             public Material vikingWeatheredPlankMat;
+            public Material vikingRoofShingleMat;
             public Material vikingForgedIronMat;
             public Material vikingCarvedHornMat;
             public Material vikingRunestoneMat;
@@ -179,6 +183,7 @@ namespace SoloLeveling.Editor
             public Material vikingBannerWindMat;
             public Material vikingSailClothMat;
             public Material vikingShieldRedMat;
+            public Material lanternAmberGlowMat;
             public Material brazierEmberMat;
             public Material nordicColdPineMat;
             public Material frostedMidPineMat;
@@ -199,6 +204,7 @@ namespace SoloLeveling.Editor
             public Mesh modularArenaTopAndRimMesh;
             public Mesh modularArenaUnderbellyMesh;
             public Mesh mountainSpireMesh;
+            public Mesh[] mountainMassifMeshes;
             public Mesh iceCrystalClusterMesh;
             public Mesh vikingRunestoneMesh;
             public Mesh bannerClothMesh;
@@ -337,11 +343,57 @@ namespace SoloLeveling.Editor
 
             Texture2D stoneNormal = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/MossyForestStone_Normal.png")
                                  ?? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Textures/StoneNormal.png");
+            Texture2D oakAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/AgedDarkOak_Albedo.png")
+                               ?? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/RoughTreeBark_Albedo.png");
+            Texture2D oakNormal = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/AgedDarkOak_Normal.png")
+                               ?? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/RoughTreeBark_Normal.png");
+            Texture2D ashAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Exports/Textures/AgedAshWood_Albedo.png")
+                               ?? oakAlbedo;
+            Texture2D ashNormal = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Exports/Textures/AgedAshWood_Normal.png")
+                               ?? oakNormal;
             Texture2D barkAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/RoughTreeBark_Albedo.png");
             Texture2D barkNormal = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/RoughTreeBark_Normal.png");
             Texture2D cobbleNormal = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/MossyCobblestone_Normal.png") ?? stoneNormal;
             Texture2D pineAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Models/Environment/Textures/PineNeedleFoliage_Albedo.png") ?? coldGrassTex;
             Texture2D softGlowTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SoloLeveling/Textures/SoftParticleGlow.png");
+
+            Texture2D shingleTex = EnsureProceduralTexture(
+                $"{AssetOutFolder}/Zone2NorseRoofShingleTex.png", 256,
+                (u, v) =>
+                {
+                    int row = Mathf.FloorToInt(v * 8f);
+                    float rowV = (v * 8f) - row;
+                    float stagger = (row % 2) * 0.5f;
+                    float colU = Mathf.Repeat(u * 6f + stagger, 1f);
+                    float seamH = Mathf.Clamp01(rowV * 6.0f);
+                    float seamV = Mathf.Clamp01(Mathf.Min(colU, 1f - colU) * 14.0f);
+                    float grain = Mathf.PerlinNoise(u * 28f + row * 1.7f, v * 12f);
+                    Color slateWood = new Color(0.20f, 0.23f, 0.27f, 1f);
+                    Color weatheredPine = new Color(0.32f, 0.30f, 0.28f, 1f);
+                    Color c = Color.Lerp(slateWood, weatheredPine, grain * 0.72f + rowV * 0.22f);
+                    float ao = 0.58f + 0.42f * (seamH * seamV);
+                    return new Color(c.r * ao, c.g * ao, c.b * ao, 1f);
+                });
+
+            Texture2D shieldTex = EnsureProceduralTexture(
+                $"{AssetOutFolder}/Zone2VikingClanShieldTex.png", 256,
+                (u, v) =>
+                {
+                    float dx = (u - 0.5f) * 2f;
+                    float dy = (v - 0.5f) * 2f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    bool q = (dx * dy) >= 0f;
+                    float plankLine = Mathf.Abs(Mathf.Sin(u * Mathf.PI * 7f));
+                    float grain = Mathf.PerlinNoise(u * 32f, v * 8f) * 0.18f;
+                    Color crimson = new Color(0.68f, 0.14f, 0.14f, 1f);
+                    Color goldOchre = new Color(0.84f, 0.62f, 0.18f, 1f);
+                    Color runeRing = new Color(0.24f, 0.25f, 0.28f, 1f);
+                    Color c = q ? crimson : goldOchre;
+                    if (r > 0.80f && r < 0.90f) c = Color.Lerp(c, runeRing, 0.85f);
+                    c *= (0.86f + grain) * (0.74f + 0.26f * Mathf.Clamp01(plankLine * 4f));
+                    c.a = 1f;
+                    return c;
+                });
 
             // 1. Progressive Frost & Snow Terrain Material
             pack.terrainMat = CreateOrUpdateMaterial($"{AssetOutFolder}/Zone2FrostTerrainMat.mat", frostTerrainShader);
@@ -389,6 +441,100 @@ namespace SoloLeveling.Editor
                 $"{AssetOutFolder}/Zone2SnowCappedRockMat.mat", urpLit,
                 deepSnowTex, stoneNormal, new Color(0.90f, 0.95f, 1.00f, 1f), 0.04f, 0.42f, new Vector2(1.2f, 1.2f));
 
+            var mountainTex = MountainTextureGenerator.EnsureAllMountainTextures();
+            pack.mountainRockMat = MountainTextureGenerator.CreateOrUpdateMountainMaterial(
+                $"{AssetOutFolder}/Zone2_MountainRockMat.mat",
+                mountainTex.granite,
+                mountainTex.coldMossGravel,
+                mountainTex.alpineSnow,
+                new MountainTextureGenerator.MountainMaterialParams
+                {
+                    rockTint = new Color(0.92f, 0.95f, 1.00f, 1f),
+                    creviceTint = new Color(0.18f, 0.22f, 0.30f, 1f),
+                    mossTint = new Color(0.70f, 0.80f, 0.74f, 1f),
+                    snowTint = new Color(0.94f, 0.97f, 1.00f, 1f),
+                    shadowColor = new Color(0.32f, 0.39f, 0.52f, 1f),
+                    snowShadowColor = new Color(0.50f, 0.62f, 0.79f, 1f),
+                    rockScale = 0.082f,
+                    macroScale = 0.018f,
+                    mossScale = 0.15f,
+                    snowScale = 0.13f,
+                    normalStrength = 1.20f,
+                    strataContrast = 0.24f,
+                    strataTilt = 0.14f,
+                    mossStrength = 0.80f,
+                    mossMaxWorldY = 18.0f,
+                    mossSlopeMin = 0.44f,
+                    snowStrength = 1.15f,
+                    snowHeightMin = 17.5f,
+                    snowHeightMax = 34.0f,
+                    snowSlopeMin = 0.38f,
+                    zone2FrostBoost = 1.0f,
+                    underbellyMode = 0.0f
+                });
+
+            pack.arenaMountainRockMat = MountainTextureGenerator.CreateOrUpdateMountainMaterial(
+                $"{AssetOutFolder}/Zone2_ArenaMountainRockMat.mat",
+                mountainTex.granite,
+                mountainTex.coldMossGravel,
+                mountainTex.alpineSnow,
+                new MountainTextureGenerator.MountainMaterialParams
+                {
+                    rockTint = new Color(0.92f, 0.95f, 1.00f, 1f),
+                    creviceTint = new Color(0.18f, 0.23f, 0.32f, 1f),
+                    mossTint = new Color(0.70f, 0.78f, 0.74f, 1f),
+                    snowTint = new Color(0.94f, 0.97f, 1.00f, 1f),
+                    shadowColor = new Color(0.33f, 0.40f, 0.53f, 1f),
+                    snowShadowColor = new Color(0.50f, 0.62f, 0.80f, 1f),
+                    rockScale = 0.085f,
+                    macroScale = 0.020f,
+                    mossScale = 0.15f,
+                    snowScale = 0.13f,
+                    normalStrength = 1.22f,
+                    strataContrast = 0.22f,
+                    strataTilt = 0.15f,
+                    mossStrength = 0.10f,
+                    mossMaxWorldY = 14.0f,
+                    mossSlopeMin = 0.50f,
+                    snowStrength = 1.15f,
+                    snowHeightMin = 24.0f,
+                    snowHeightMax = 38.0f,
+                    snowSlopeMin = 0.38f,
+                    zone2FrostBoost = 1.0f,
+                    underbellyMode = 0.0f
+                });
+
+            pack.arenaUnderbellyRockMat = MountainTextureGenerator.CreateOrUpdateMountainMaterial(
+                $"{AssetOutFolder}/Zone2_ArenaUnderbellyRockMat.mat",
+                mountainTex.granite,
+                mountainTex.coldMossGravel,
+                mountainTex.alpineSnow,
+                new MountainTextureGenerator.MountainMaterialParams
+                {
+                    rockTint = new Color(0.94f, 0.96f, 1.00f, 1f),
+                    creviceTint = new Color(0.16f, 0.20f, 0.28f, 1f),
+                    mossTint = new Color(0.65f, 0.75f, 0.70f, 1f),
+                    snowTint = new Color(0.93f, 0.97f, 1.00f, 1f),
+                    shadowColor = new Color(0.34f, 0.41f, 0.54f, 1f),
+                    snowShadowColor = new Color(0.48f, 0.60f, 0.78f, 1f),
+                    rockScale = 0.052f,
+                    macroScale = 0.014f,
+                    mossScale = 0.14f,
+                    snowScale = 0.12f,
+                    normalStrength = 1.30f,
+                    strataContrast = 0.34f,
+                    strataTilt = 0.12f,
+                    mossStrength = 0.0f,
+                    mossMaxWorldY = 0.0f,
+                    mossSlopeMin = 0.9f,
+                    snowStrength = 0.0f,
+                    snowHeightMin = 20.0f,
+                    snowHeightMax = 34.0f,
+                    snowSlopeMin = 0.42f,
+                    zone2FrostBoost = 1.0f,
+                    underbellyMode = 1.0f
+                });
+
             pack.iceCrystalMat = CreateOrUpdateLitMat(
                 $"{AssetOutFolder}/Zone2GlacierCrystalMat.mat", urpLit,
                 deepSnowTex, stoneNormal, new Color(0.52f, 0.84f, 0.98f, 1f), 0.14f, 0.88f, Vector2.one,
@@ -409,20 +555,25 @@ namespace SoloLeveling.Editor
                 null, null, new Color(0.42f, 0.98f, 0.88f, 1f), 0.05f, 0.82f, Vector2.one,
                 emissive: true, emissionHdr: new Color(0.24f, 0.92f, 0.82f, 1f) * 2.2f, doubleSided: true);
 
-            // 5. Viking Architecture, Drakkar, Runestone & Wind-Banner Materials
+            // 5. Viking Architecture, Drakkar, Runestone & Wind-Banner Materials (warm readable oak/ash textures!)
             pack.vikingDarkTimberMat = CreateOrUpdateLitMat(
                 $"{AssetOutFolder}/Zone2VikingDarkTimberMat.mat", urpLit,
-                barkAlbedo != null ? barkAlbedo : frostRoadTex, barkNormal,
-                new Color(0.44f, 0.33f, 0.23f, 1f), 0.0f, 0.25f, new Vector2(1.4f, 2.4f));
+                oakAlbedo != null ? oakAlbedo : frostRoadTex, oakNormal,
+                new Color(0.76f, 0.62f, 0.48f, 1f), 0.0f, 0.26f, new Vector2(1.4f, 2.2f));
 
             pack.vikingWeatheredPlankMat = CreateOrUpdateLitMat(
                 $"{AssetOutFolder}/Zone2VikingFrostPlankMat.mat", urpLit,
-                barkAlbedo != null ? barkAlbedo : frostRoadTex, barkNormal,
-                new Color(0.60f, 0.49f, 0.38f, 1f), 0.0f, 0.28f, new Vector2(1.8f, 2.8f));
+                ashAlbedo != null ? ashAlbedo : frostRoadTex, ashNormal,
+                new Color(0.88f, 0.78f, 0.66f, 1f), 0.0f, 0.28f, new Vector2(1.8f, 2.4f));
+
+            pack.vikingRoofShingleMat = CreateOrUpdateLitMat(
+                $"{AssetOutFolder}/Zone2VikingRoofShingleMat.mat", urpLit,
+                shingleTex, oakNormal,
+                new Color(0.86f, 0.90f, 0.94f, 1f), 0.04f, 0.24f, new Vector2(2.2f, 2.2f), doubleSided: true);
 
             pack.vikingForgedIronMat = CreateOrUpdateLitMat(
                 $"{AssetOutFolder}/Zone2VikingForgedIronMat.mat", urpLit,
-                glacierRockTex, stoneNormal, new Color(0.22f, 0.24f, 0.28f, 1f), 0.82f, 0.48f, Vector2.one);
+                glacierRockTex, stoneNormal, new Color(0.30f, 0.33f, 0.38f, 1f), 0.80f, 0.50f, Vector2.one);
 
             pack.vikingCarvedHornMat = CreateOrUpdateLitMat(
                 $"{AssetOutFolder}/Zone2VikingCarvedHornMat.mat", urpLit,
@@ -451,8 +602,13 @@ namespace SoloLeveling.Editor
 
             pack.vikingShieldRedMat = CreateOrUpdateLitMat(
                 $"{AssetOutFolder}/Zone2VikingShieldCrimsonMat.mat", urpLit,
-                barkAlbedo != null ? barkAlbedo : deepSnowTex, barkNormal,
-                new Color(0.62f, 0.16f, 0.15f, 1f), 0.12f, 0.36f, Vector2.one);
+                shieldTex, ashNormal,
+                new Color(0.96f, 0.94f, 0.92f, 1f), 0.08f, 0.38f, Vector2.one);
+
+            pack.lanternAmberGlowMat = CreateOrUpdateLitMat(
+                $"{AssetOutFolder}/Zone2VikingLanternAmberMat.mat", urpLit,
+                null, null, new Color(1.0f, 0.72f, 0.28f, 1f), 0.0f, 0.70f, Vector2.one,
+                emissive: true, emissionHdr: new Color(1.0f, 0.65f, 0.22f, 1f) * 3.8f);
 
             pack.brazierEmberMat = CreateOrUpdateLitMat(
                 $"{AssetOutFolder}/Zone2BrazierEmberGlowMat.mat", urpLit,
@@ -528,11 +684,25 @@ namespace SoloLeveling.Editor
 
             pack.modularArenaUnderbellyMesh = SaveOrReplaceMeshAsset(
                 $"{AssetOutFolder}/Zone2_ModularCircularArenaUnderbellyMesh.asset",
-                GenerateModularCircularArenaUnderbellyMesh());
+                MountainMassifMeshGenerator.GenerateSculptedArenaUnderbellyMesh());
 
             pack.mountainSpireMesh = SaveOrReplaceMeshAsset(
                 $"{AssetOutFolder}/Zone2_AlpineMountainSpireMesh.asset",
-                GenerateFacetedAlpineSpireMesh());
+                MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.AsymmetricRidge, 201, "Zone2_AlpineMountainSpireMesh"));
+
+            pack.mountainMassifMeshes = new Mesh[]
+            {
+                pack.mountainSpireMesh,
+                SaveOrReplaceMeshAsset(
+                    $"{AssetOutFolder}/Zone2_MountainMassif_Terraced.asset",
+                    MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.TerracedCliff, 202, "Zone2_MountainMassif_Terraced")),
+                SaveOrReplaceMeshAsset(
+                    $"{AssetOutFolder}/Zone2_MountainMassif_TwinPeaks.asset",
+                    MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.TwinPeaks, 203, "Zone2_MountainMassif_TwinPeaks")),
+                SaveOrReplaceMeshAsset(
+                    $"{AssetOutFolder}/Zone2_MountainMassif_Scree.asset",
+                    MountainMassifMeshGenerator.GenerateMountainMassif(MountainMassifMeshGenerator.MassifVariant.ScreeShoulder, 204, "Zone2_MountainMassif_Scree")),
+            };
 
             pack.iceCrystalClusterMesh = SaveOrReplaceMeshAsset(
                 $"{AssetOutFolder}/Zone2_GlacierIceCrystalClusterMesh.asset",
@@ -1023,117 +1193,6 @@ namespace SoloLeveling.Editor
             return mesh;
         }
 
-        private static Mesh GenerateModularCircularArenaUnderbellyMesh()
-        {
-            // Sculpted inverted conical floating-island rock base (R = 60.8m at top rim tapering down
-            // to a craggy stalactite apex at localY = -29.5m!) so lifting Zone2_CircularArenaIsland
-            // into the sky reveals a complete, watertight floating mountain island!
-            const int angularSegs = 72;
-            float[] yTiers = { -0.45f, -4.5f, -10.2f, -16.8f, -23.0f, -27.5f, -30.2f };
-            float[] rTiers = { 60.6f,  53.5f,  42.0f,  28.5f,  15.2f,   5.8f,   0.0f  };
-
-            int cols = angularSegs + 1;
-            int rows = yTiers.Length;
-            var verts = new Vector3[rows * cols];
-            var uvs = new Vector2[rows * cols];
-
-            for (int ir = 0; ir < rows; ir++)
-            {
-                for (int ia = 0; ia <= angularSegs; ia++)
-                {
-                    float ang = (ia / (float)angularSegs) * Mathf.PI * 2f;
-                    float crag = 1.0f;
-                    float yBump = 0f;
-                    if (ir > 0 && ir < rows - 1)
-                    {
-                        crag = 0.88f + 0.16f * Mathf.Sin(ang * 7f + ir * 1.4f) + 0.10f * Mathf.Cos(ang * 13f - ir * 0.9f);
-                        yBump = 1.35f * Mathf.Sin(ang * 9f + ir * 2.1f);
-                    }
-
-                    float rad = rTiers[ir] * crag;
-                    float lx = Mathf.Cos(ang) * rad;
-                    float lz = Mathf.Sin(ang) * rad;
-                    int idx = ir * cols + ia;
-                    verts[idx] = new Vector3(lx, yTiers[ir] + yBump, lz);
-                    uvs[idx] = new Vector2((ia / (float)angularSegs) * 12f, yTiers[ir] * 0.18f);
-                }
-            }
-
-            var tris = new List<int>((rows - 1) * angularSegs * 6 + angularSegs * 3);
-            for (int ir = 0; ir < rows - 1; ir++)
-            {
-                for (int ia = 0; ia < angularSegs; ia++)
-                {
-                    int a = ir * cols + ia;
-                    int b = a + 1;
-                    int c = (ir + 1) * cols + ia;
-                    int d = c + 1;
-
-                    // Outward/downward normal winding for the inverted conical rock hull
-                    tris.Add(a); tris.Add(c); tris.Add(d);
-                    tris.Add(a); tris.Add(d); tris.Add(b);
-                }
-            }
-
-            var mesh = new Mesh { name = "Zone2_ModularCircularArenaUnderbellyMesh" };
-            mesh.vertices = verts;
-            mesh.uv = uvs;
-            mesh.triangles = tris.ToArray();
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        private static Mesh GenerateFacetedAlpineSpireMesh()
-        {
-            const int sides = 7;
-            float[] heights = { -0.55f, 1.15f, 3.10f, 5.15f, 6.75f };
-            float[] radii = { 1.85f, 1.56f, 1.08f, 0.52f, 0.06f };
-            Vector2[] lean = { Vector2.zero, new Vector2(0.10f, -0.06f), new Vector2(0.24f, -0.14f), new Vector2(0.38f, -0.22f), new Vector2(0.46f, -0.26f) };
-
-            var verts = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var tris = new List<int>();
-
-            for (int tier = 0; tier < heights.Length - 1; tier++)
-            {
-                for (int s = 0; s < sides; s++)
-                {
-                    int sn = (s + 1) % sides;
-                    float a0 = (s / (float)sides) * Mathf.PI * 2f;
-                    float a1 = (sn / (float)sides) * Mathf.PI * 2f;
-
-                    float j0 = 0.82f + 0.28f * Mathf.Sin(s * 2.6f + tier * 1.4f);
-                    float j1 = 0.82f + 0.28f * Mathf.Sin(sn * 2.6f + tier * 1.4f);
-                    float j0T = 0.82f + 0.28f * Mathf.Sin(s * 2.6f + (tier + 1) * 1.4f);
-                    float j1T = 0.82f + 0.28f * Mathf.Sin(sn * 2.6f + (tier + 1) * 1.4f);
-
-                    Vector3 v00 = new Vector3(Mathf.Cos(a0) * radii[tier] * j0 + lean[tier].x, heights[tier], Mathf.Sin(a0) * radii[tier] * j0 + lean[tier].y);
-                    Vector3 v10 = new Vector3(Mathf.Cos(a1) * radii[tier] * j1 + lean[tier].x, heights[tier], Mathf.Sin(a1) * radii[tier] * j1 + lean[tier].y);
-                    Vector3 v01 = new Vector3(Mathf.Cos(a0) * radii[tier + 1] * j0T + lean[tier + 1].x, heights[tier + 1], Mathf.Sin(a0) * radii[tier + 1] * j0T + lean[tier + 1].y);
-                    Vector3 v11 = new Vector3(Mathf.Cos(a1) * radii[tier + 1] * j1T + lean[tier + 1].x, heights[tier + 1], Mathf.Sin(a1) * radii[tier + 1] * j1T + lean[tier + 1].y);
-
-                    int b = verts.Count;
-                    verts.Add(v00); verts.Add(v10); verts.Add(v11); verts.Add(v01);
-                    uvs.Add(new Vector2(0f, heights[tier] * 0.25f));
-                    uvs.Add(new Vector2(1f, heights[tier] * 0.25f));
-                    uvs.Add(new Vector2(1f, heights[tier + 1] * 0.25f));
-                    uvs.Add(new Vector2(0f, heights[tier + 1] * 0.25f));
-
-                    tris.Add(b + 0); tris.Add(b + 3); tris.Add(b + 2);
-                    tris.Add(b + 0); tris.Add(b + 2); tris.Add(b + 1);
-                }
-            }
-
-            var mesh = new Mesh { name = "Zone2_AlpineMountainSpireMesh" };
-            mesh.SetVertices(verts);
-            mesh.SetUVs(0, uvs);
-            mesh.SetTriangles(tris, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
         private static Mesh GenerateGlacierIceCrystalClusterMesh()
         {
             // 5 angled 6-sided hexagonal quartz-like ice crystal prisms sprouting from a frozen base
@@ -1423,9 +1482,9 @@ namespace SoloLeveling.Editor
             Random.State prev = Random.state;
             Random.InitState(202602);
 
-            // Populate jagged alpine peaks along both Zone1BorderMountainSpine & InnerWestAlpineRidgeSpine
-            PopulateMountainSpinePeaks(dividerGroup, "BorderMtn", Zone2FrostlandsHeightField.Zone1BorderMountainSpine, assets, boulderA, boulderB, scaleMin: 3.4f, scaleMax: 6.2f, addBarrierWall: true);
-            PopulateMountainSpinePeaks(dividerGroup, "InnerAlpineRidge", Zone2FrostlandsHeightField.InnerWestAlpineRidgeSpine, assets, boulderA, boulderB, scaleMin: 2.8f, scaleMax: 5.2f, addBarrierWall: false);
+            // Populate sculpted alpine massifs along both Zone1BorderMountainSpine & InnerWestAlpineRidgeSpine
+            PopulateMountainSpinePeaks(dividerGroup, "BorderMtn", Zone2FrostlandsHeightField.Zone1BorderMountainSpine, assets, boulderA, boulderB, scaleMin: 2.8f, scaleMax: 4.8f, addBarrierWall: true);
+            PopulateMountainSpinePeaks(dividerGroup, "InnerAlpineRidge", Zone2FrostlandsHeightField.InnerWestAlpineRidgeSpine, assets, boulderA, boulderB, scaleMin: 2.3f, scaleMax: 3.9f, addBarrierWall: false);
 
             // Outer Perimeter Alpine Cliffs & Invisible Safety Colliders around South, East, and Far North of Zone 2
             Transform perimGroup = CreateGroup(parent, "OuterPerimeter_Mountains_And_Barriers");
@@ -1462,15 +1521,15 @@ namespace SoloLeveling.Editor
                 {
                     float t = (k + 0.5f) / spireCount;
                     Vector3 p = Vector3.Lerp(a, b, t) + new Vector3(Random.Range(-5f, 5f), 0f, Random.Range(-5f, 5f));
-                    float snowP = Zone2FrostlandsHeightField.EvalSnowProgression(p.x, p.z, 30f);
-                    Material rockMat = snowP > 0.62f ? assets.snowRockMat : assets.glacierGraniteMat;
+                    Mesh massifMesh = assets.mountainMassifMeshes[(i + k) % assets.mountainMassifMeshes.Length];
+                    float sxz = Random.Range(2.6f, 4.3f);
 
                     SpawnMeshPropOnBaseTerrain(
-                        assets.mountainSpireMesh, new[] { rockMat }, perimGroup,
+                        massifMesh, new[] { assets.mountainRockMat }, perimGroup,
                         $"PerimeterAlpineSpire_{i:D2}_{k:D2}", p.x, p.z,
-                        new Vector3(Random.Range(3.2f, 5.4f), Random.Range(3.6f, 6.4f), Random.Range(3.2f, 5.4f)),
-                        Quaternion.Euler(Random.Range(-8f, 8f), Random.Range(0f, 360f), Random.Range(-8f, 8f)),
-                        yOffset: -0.9f, addCollider: true);
+                        new Vector3(sxz, Random.Range(3.2f, 5.4f), sxz * Random.Range(0.86f, 1.16f)),
+                        Quaternion.Euler(Random.Range(-5f, 5f), Random.Range(0f, 360f), Random.Range(-5f, 5f)),
+                        yOffset: -1.35f, addCollider: true);
                 }
             }
 
@@ -1508,16 +1567,18 @@ namespace SoloLeveling.Editor
                 for (int k = 0; k < count; k++)
                 {
                     float t = (k + 0.5f) / count;
-                    Vector2 pos = Vector2.Lerp(spine[i], spine[i + 1], t) + new Vector2(Random.Range(-6.5f, 6.5f), Random.Range(-4.5f, 4.5f));
-                    float snowP = Zone2FrostlandsHeightField.EvalSnowProgression(pos.x, pos.y, 38f);
-                    Material spireMat = (snowP > 0.55f && k % 2 == 0) ? assets.snowRockMat : assets.glacierGraniteMat;
+                    Vector2 pos = Vector2.Lerp(spine[i], spine[i + 1], t) + new Vector2(Random.Range(-5.5f, 5.5f), Random.Range(-4.0f, 4.0f));
+                    Mesh massifMesh = assets.mountainMassifMeshes[(i * 3 + k) % assets.mountainMassifMeshes.Length];
+                    float sx = Random.Range(scaleMin, scaleMax);
+                    float sz = sx * Random.Range(0.84f, 1.18f);
+                    float sy = Random.Range(scaleMin * 1.20f, scaleMax * 1.38f);
 
                     SpawnMeshPropOnBaseTerrain(
-                        assets.mountainSpireMesh, new[] { spireMat }, parent,
+                        massifMesh, new[] { assets.mountainRockMat }, parent,
                         $"{prefix}_PeakSpire_{i:D2}_{k:D2}", pos.x, pos.y,
-                        new Vector3(Random.Range(scaleMin, scaleMax), Random.Range(scaleMin * 1.15f, scaleMax * 1.35f), Random.Range(scaleMin, scaleMax)),
-                        Quaternion.Euler(Random.Range(-9f, 9f), Random.Range(0f, 360f), Random.Range(-9f, 9f)),
-                        yOffset: -1.1f, addCollider: true);
+                        new Vector3(sx, sy, sz),
+                        Quaternion.Euler(Random.Range(-5f, 5f), Random.Range(0f, 360f), Random.Range(-5f, 5f)),
+                        yOffset: -2.20f, addCollider: true);
 
                     GameObject rockPref = (k % 2 == 0) ? boulderA : boulderB;
                     if (rockPref != null)
@@ -1525,7 +1586,7 @@ namespace SoloLeveling.Editor
                         PlacePrefabOnBaseTerrain(
                             rockPref, parent, $"{prefix}_ShoulderCrag_{i:D2}_{k:D2}",
                             pos.x + Random.Range(-7f, 7f), pos.y + Random.Range(-5f, 5f),
-                            Random.Range(2.4f, 4.4f), Random.Range(0f, 360f),
+                            Random.Range(2.4f, 4.2f), Random.Range(0f, 360f),
                             yOffset: -0.75f, overrideMat: assets.glacierGraniteMat, addMeshCollider: true);
                     }
                 }
@@ -1594,25 +1655,78 @@ namespace SoloLeveling.Editor
                     }
                 }
 
-                // Glowing Viking Runestones every ~65m
-                if (i % 7 == 3)
+                // Glowing Viking Runestones every ~55m with cairn offering stones beside them
+                if (i % 6 == 3)
                 {
                     int side = (i % 2 == 0) ? 1 : -1;
                     Vector2 rPos = pt + right * (side * 6.0f);
                     float faceRoadYaw = Mathf.Atan2(-right.x * side, -right.y * side) * Mathf.Rad2Deg;
                     SpawnVikingRunestone(roadsideGroup, $"Road_VikingRunestone_{i:D2}", rPos.x, rPos.y, faceRoadYaw, Random.Range(0.95f, 1.25f), assets);
+                    SpawnRoadsideCairnWayfinder(roadsideGroup, $"Road_StoneCairn_{i:D2}", rPos + tangent * 1.9f + right * (side * 0.4f), faceRoadYaw, snowProg, assets);
                 }
 
-                // Flickering Viking Iron Tripod Braziers + Tattered Wind Banners every ~55m
-                if (i % 6 == 2)
+                // Flickering Viking Iron Tripod Braziers + Tattered Wind Banners every ~50m
+                if (i % 5 == 2)
                 {
-                    int side = (i % 12 == 2) ? -1 : 1;
+                    int side = (i % 10 == 2) ? -1 : 1;
                     Vector2 bPos = pt + right * (side * 5.7f);
                     SpawnVikingIronBrazier(roadsideGroup, $"Road_IronBrazier_{i:D2}", bPos.x, bPos.y, 1.05f, assets);
 
                     Vector2 fPos = bPos + tangent * 2.1f + right * (side * 0.8f);
                     float bannerYaw = Mathf.Atan2(-right.x * side, -right.y * side) * Mathf.Rad2Deg;
                     SpawnVikingWindBannerPole(roadsideGroup, $"Road_ClanBanner_{i:D2}", fPos.x, fPos.y, bannerYaw, 1.05f, assets);
+                }
+
+                // Frosted Nordic supply carts, barrel stashes, log railings & ancient battle relics along bends
+                if (i % 11 == 5)
+                {
+                    int side = (i % 22 == 5) ? 1 : -1;
+                    Vector2 vPos = pt + right * (side * 6.6f);
+                    float vYaw = Mathf.Atan2(tangent.x, tangent.y) * Mathf.Rad2Deg + Random.Range(-25f, 25f);
+                    if (snowProg < 0.62f)
+                    {
+                        GameObject cartPref = LoadPrefab("Prop_Wooden_Cart_Market") ?? LoadPrefab("Prop_BarrelCrate_Cluster_01");
+                        if (cartPref != null)
+                        {
+                            PlacePrefabOnBaseTerrain(cartPref, roadsideGroup, $"Roadside_AbandonedCart_{i:D2}", vPos.x, vPos.y, 0.96f, vYaw, yOffset: -0.06f, addMeshCollider: true);
+                        }
+                    }
+                    else
+                    {
+                        // Northern snowy battle relic: half-buried painted Viking shield + leaning spear + cairn stones
+                        float ry = SampleBaseTerrainOnlyHeight(vPos.x, vPos.y);
+                        var relicGo = new GameObject($"Roadside_FrozenBattleRelic_{i:D2}");
+                        relicGo.transform.SetParent(roadsideGroup, false);
+                        relicGo.transform.position = new Vector3(vPos.x, ry, vPos.y);
+                        relicGo.transform.rotation = Quaternion.Euler(0f, vYaw, 0f);
+                        SpawnDetailedVikingShield(relicGo.transform, "Relic_BuriedShield", new Vector3(0f, 0.34f, 0f), Quaternion.Euler(58f, 18f, -14f), 1.05f, assets);
+                        CreateCylinderPart(relicGo.transform, "Relic_SpearShaft", new Vector3(0.45f, 1.05f, -0.15f), new Vector3(0.07f, 1.35f, 0.07f), Quaternion.Euler(14f, 0f, -18f), assets.vikingWeatheredPlankMat, withCollider: false);
+                        CreateBoxPart(relicGo.transform, "Relic_SpearHead", new Vector3(0.84f, 2.34f, 0.16f), new Vector3(0.11f, 0.36f, 0.05f), Quaternion.Euler(14f, 0f, -18f), assets.vikingForgedIronMat, withCollider: false);
+                        CreateBoxPart(relicGo.transform, "Relic_SnowDriftMound", new Vector3(0f, 0.05f, 0.1f), new Vector3(1.65f, 0.24f, 1.45f), Quaternion.Euler(0f, 25f, 0f), assets.snowRockMat, withCollider: false);
+                    }
+                }
+            }
+
+            // Scatter atmospheric shore reeds & frosted cargo around the Great Lake landing bay
+            GameObject reedPref = LoadPrefab("SV_Lake_Reeds");
+            GameObject jettyCratePref = LoadPrefab("Prop_BarrelCrate_Cluster_03") ?? LoadPrefab("Prop_Village_Crates_Barrels_Firewood");
+            if (jettyCratePref != null)
+            {
+                PlacePrefabOnBaseTerrain(jettyCratePref, roadsideGroup, "SouthJetty_ShoreSupplyCluster_A", -206.5f, -116.5f, 0.92f, 24f, yOffset: -0.04f, addMeshCollider: true);
+                PlacePrefabOnBaseTerrain(jettyCratePref, roadsideGroup, "SouthJetty_ShoreSupplyCluster_B", -216.2f, -118.4f, 0.85f, -48f, yOffset: -0.04f, addMeshCollider: true);
+            }
+            if (reedPref != null)
+            {
+                for (int r = 0; r < 18; r++)
+                {
+                    float ang = (r / 18f) * Mathf.PI * 2f;
+                    float rx = -222f + Mathf.Cos(ang) * Random.Range(46f, 54f);
+                    float rz = -168f + Mathf.Sin(ang) * Random.Range(42f, 50f);
+                    float ry = SampleBaseTerrainOnlyHeight(rx, rz);
+                    if (ry > Zone2FrostlandsHeightField.LakeWaterLevelY - 0.5f && ry < Zone2FrostlandsHeightField.LakeWaterLevelY + 1.1f)
+                    {
+                        PlacePrefabOnBaseTerrain(reedPref, roadsideGroup, $"GreatLake_ShoreReeds_{r:D2}", rx, rz, Random.Range(0.85f, 1.35f), Random.Range(0f, 360f), yOffset: -0.10f);
+                    }
                 }
             }
 
@@ -2054,11 +2168,11 @@ namespace SoloLeveling.Editor
             topDeckGo.AddComponent<MeshRenderer>().sharedMaterial = assets.terrainMat;
             topDeckGo.AddComponent<MeshCollider>().sharedMesh = assets.modularArenaTopAndRimMesh;
 
-            // 2. Sculpted Conical Floating-Island Rock Underbelly (30m deep inverted mountain cone + hanging ice stalactites!)
+            // 2. Sculpted Stratified Floating-Island Rock Underbelly (32m deep fractured rock hull + hanging crag spurs!)
             var underbellyGo = new GameObject("Arena_FloatingConicalRockUnderbelly");
             underbellyGo.transform.SetParent(islandRoot.transform, false);
             underbellyGo.AddComponent<MeshFilter>().sharedMesh = assets.modularArenaUnderbellyMesh;
-            underbellyGo.AddComponent<MeshRenderer>().sharedMaterial = assets.glacierGraniteMat;
+            underbellyGo.AddComponent<MeshRenderer>().sharedMaterial = assets.arenaUnderbellyRockMat;
             underbellyGo.AddComponent<MeshCollider>().sharedMesh = assets.modularArenaUnderbellyMesh;
 
             Transform underStalactites = CreateGroup(underbellyGo.transform, "Underbelly_HangingRockAndIceSpires");
@@ -2067,13 +2181,16 @@ namespace SoloLeveling.Editor
                 float ang = (i / 16f) * Mathf.PI * 2f;
                 float rad = (i % 2 == 0) ? 38f : 22f;
                 float yBase = (i % 2 == 0) ? -9.5f : -19.5f;
+                bool isIce = (i % 4 == 0);
                 var sp = new GameObject($"Underbelly_HangingSpire_{i:D2}");
                 sp.transform.SetParent(underStalactites, false);
                 sp.transform.localPosition = new Vector3(Mathf.Cos(ang) * rad, yBase, Mathf.Sin(ang) * rad);
-                sp.transform.localRotation = Quaternion.Euler(180f + Mathf.Sin(i * 2.1f) * 8f, i * 37f, Mathf.Cos(i * 1.7f) * 8f);
-                sp.transform.localScale = new Vector3(2.4f, (i % 2 == 0) ? 2.6f : 3.2f, 2.4f);
-                sp.AddComponent<MeshFilter>().sharedMesh = (i % 3 == 0) ? assets.iceCrystalClusterMesh : assets.mountainSpireMesh;
-                sp.AddComponent<MeshRenderer>().sharedMaterial = (i % 3 == 0) ? assets.iceCrystalMat : assets.glacierGraniteMat;
+                sp.transform.localRotation = Quaternion.Euler(180f + Mathf.Sin(i * 2.1f) * 6f, i * 37f, Mathf.Cos(i * 1.7f) * 6f);
+                sp.transform.localScale = isIce
+                    ? new Vector3(2.3f, 2.8f, 2.3f)
+                    : new Vector3(1.85f, (i % 2 == 0) ? 2.4f : 3.0f, 1.85f);
+                sp.AddComponent<MeshFilter>().sharedMesh = isIce ? assets.iceCrystalClusterMesh : assets.mountainMassifMeshes[i % assets.mountainMassifMeshes.Length];
+                sp.AddComponent<MeshRenderer>().sharedMaterial = isIce ? assets.iceCrystalMat : assets.arenaUnderbellyRockMat;
             }
 
             // 3. Modular Mountain Crest Peaks, Glacier Ice Spires, Southern Pass Dragon-Arch & Ritual Rim Braziers/Banners
@@ -2089,29 +2206,32 @@ namespace SoloLeveling.Editor
                 height: 9.2f,
                 assets);
 
-            // 24 Towering Snow-Crowned Mountain Spires crowning the 360-degree mountain ring (R = 50.5m)
+            // 24 Sculpted Snow-Crowned Mountain Massifs crowning the 360-degree mountain ring (R = 50.8m)
             Random.State prev = Random.state;
             Random.InitState(77204);
             for (int i = 0; i < 24; i++)
             {
                 float angDeg = i * 15f;
                 // Keep the Southern Pass corridor (around +90 deg, i.e., localZ > 0, localX ~ 0) clear!
-                if (angDeg > 73f && angDeg < 107f) continue;
+                if (angDeg > 70f && angDeg < 110f) continue;
 
                 float rad = angDeg * Mathf.Deg2Rad;
-                float rCrest = 50.5f + Random.Range(-2.0f, 2.5f);
+                float rCrest = 48.8f + Random.Range(-0.8f, 0.9f);
                 float lx = Mathf.Cos(rad) * rCrest;
                 float lz = Mathf.Sin(rad) * rCrest;
                 float ly = Zone2FrostlandsHeightField.EvalModularArenaLocalHeight(lx, lz, out _);
 
+                Mesh crownMesh = assets.mountainMassifMeshes[i % assets.mountainMassifMeshes.Length];
+                float sxz = Random.Range(1.90f, 2.40f);
+
                 var crestSpire = new GameObject($"ArenaRing_CrownPeak_{i:D2}");
                 crestSpire.transform.SetParent(rimDecor, false);
-                crestSpire.transform.localPosition = new Vector3(lx, ly - 1.2f, lz);
-                crestSpire.transform.localRotation = Quaternion.Euler(Random.Range(-7f, 7f), Random.Range(0f, 360f), Random.Range(-7f, 7f));
-                crestSpire.transform.localScale = new Vector3(Random.Range(3.2f, 4.8f), Random.Range(3.5f, 5.6f), Random.Range(3.2f, 4.8f));
-                crestSpire.AddComponent<MeshFilter>().sharedMesh = assets.mountainSpireMesh;
-                crestSpire.AddComponent<MeshRenderer>().sharedMaterial = (i % 2 == 0) ? assets.snowRockMat : assets.glacierGraniteMat;
-                crestSpire.AddComponent<MeshCollider>().sharedMesh = assets.mountainSpireMesh;
+                crestSpire.transform.localPosition = new Vector3(lx, ly - 4.0f, lz);
+                crestSpire.transform.localRotation = Quaternion.Euler(Random.Range(-3f, 3f), Random.Range(0f, 360f), Random.Range(-3f, 3f));
+                crestSpire.transform.localScale = new Vector3(sxz, Random.Range(2.75f, 3.85f), sxz * Random.Range(0.88f, 1.12f));
+                crestSpire.AddComponent<MeshFilter>().sharedMesh = crownMesh;
+                crestSpire.AddComponent<MeshRenderer>().sharedMaterial = assets.arenaMountainRockMat;
+                crestSpire.AddComponent<MeshCollider>().sharedMesh = crownMesh;
 
                 // Inner Rim Glacier Ice Crystals & Runic Ritual Pillars at R = 39.2m (keeping full 76m central arena floor 100% open!)
                 if (i % 2 == 0)
@@ -2367,37 +2487,46 @@ namespace SoloLeveling.Editor
 
             float halfSpan = spanWidth * 0.5f;
 
-            // Twin heavy timber A-frame pillars & iron reinforcement bands (wide open center passage!)
+            // Twin heavy timber A-frame pillars, iron collars, knee braces, hanging lanterns & detailed clan shields!
             for (int side = -1; side <= 1; side += 2)
             {
                 float px = side * halfSpan;
-                CreateBoxPart(gate.transform, $"Gate_StonePlinth_{side}", new Vector3(px, 0.35f, 0f), new Vector3(1.45f, 0.95f, 1.55f), Quaternion.identity, assets.glacierGraniteMat, withCollider: true);
-                CreateCylinderPart(gate.transform, $"Gate_MainTimberColumn_{side}", new Vector3(px, height * 0.5f, 0f), new Vector3(0.72f, height * 0.52f, 0.72f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: true);
-                CreateCylinderPart(gate.transform, $"Gate_AngledButtress_{side}", new Vector3(px + side * 0.85f, height * 0.38f, 0f), new Vector3(0.46f, height * 0.44f, 0.46f), Quaternion.Euler(0f, 0f, side * 14f), assets.vikingDarkTimberMat, withCollider: true);
-                CreateBoxPart(gate.transform, $"Gate_IronStrapLow_{side}", new Vector3(px, 1.85f, 0f), new Vector3(0.82f, 0.22f, 0.82f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
-                CreateBoxPart(gate.transform, $"Gate_IronStrapHigh_{side}", new Vector3(px, height - 1.15f, 0f), new Vector3(0.82f, 0.22f, 0.82f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+                CreateBoxPart(gate.transform, $"Gate_StonePlinth_{side}", new Vector3(px, 0.35f, 0f), new Vector3(1.65f, 1.05f, 1.75f), Quaternion.identity, assets.glacierGraniteMat, withCollider: true);
+                CreateBoxPart(gate.transform, $"Gate_StoneCap_{side}", new Vector3(px, 0.88f, 0f), new Vector3(1.78f, 0.16f, 1.88f), Quaternion.identity, assets.snowRockMat, withCollider: false);
+                CreateCylinderPart(gate.transform, $"Gate_MainTimberColumn_{side}", new Vector3(px, height * 0.5f, 0f), new Vector3(0.76f, height * 0.52f, 0.76f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: true);
+                CreateCylinderPart(gate.transform, $"Gate_AngledButtress_{side}", new Vector3(px + side * 0.92f, height * 0.38f, 0f), new Vector3(0.48f, height * 0.44f, 0.48f), Quaternion.Euler(0f, 0f, side * 14f), assets.vikingDarkTimberMat, withCollider: true);
+                CreateBoxPart(gate.transform, $"Gate_KneeBrace_{side}", new Vector3(px - side * 0.95f, height - 1.25f, 0f), new Vector3(1.85f, 0.34f, 0.44f), Quaternion.Euler(0f, 0f, side * 42f), assets.vikingWeatheredPlankMat, withCollider: false);
+                CreateBoxPart(gate.transform, $"Gate_IronStrapLow_{side}", new Vector3(px, 1.85f, 0f), new Vector3(0.86f, 0.24f, 0.86f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+                CreateBoxPart(gate.transform, $"Gate_IronStrapHigh_{side}", new Vector3(px, height - 1.15f, 0f), new Vector3(0.86f, 0.24f, 0.86f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
 
-                // Crossed gable rafters peaking in a Norse Dragon-Horn roof crest + outward Dragon-Head finial!
-                CreateBoxPart(gate.transform, $"Gate_GableRafter_{side}", new Vector3(side * (halfSpan * 0.52f), height + 1.05f, 0f), new Vector3(halfSpan * 1.28f, 0.38f, 0.62f), Quaternion.Euler(0f, 0f, -side * 19f), assets.vikingWeatheredPlankMat, withCollider: false);
-                CreateBoxPart(gate.transform, $"Gate_DragonProwNeck_{side}", new Vector3(px + side * 0.65f, height + 0.55f, 0f), new Vector3(1.15f, 0.36f, 0.42f), Quaternion.Euler(0f, 0f, side * 32f), assets.vikingDarkTimberMat, withCollider: false);
-                CreateCylinderPart(gate.transform, $"Gate_CarvedHornFinial_{side}", new Vector3(px + side * 1.18f, height + 1.08f, 0f), new Vector3(0.18f, 0.68f, 0.18f), Quaternion.Euler(0f, 0f, -side * 28f), assets.vikingCarvedHornMat, withCollider: false);
+                // Layered shingled roof rafters + snow cap on top + outward Dragon-Head finial!
+                CreateBoxPart(gate.transform, $"Gate_ShingleGable_{side}", new Vector3(side * (halfSpan * 0.52f), height + 1.02f, 0f), new Vector3(halfSpan * 1.32f, 0.24f, 1.65f), Quaternion.Euler(0f, 0f, -side * 19f), assets.vikingRoofShingleMat, withCollider: false);
+                CreateBoxPart(gate.transform, $"Gate_SnowRoofCap_{side}", new Vector3(side * (halfSpan * 0.52f), height + 1.18f, 0f), new Vector3(halfSpan * 1.30f, 0.14f, 1.56f), Quaternion.Euler(0f, 0f, -side * 19f), assets.snowRockMat, withCollider: false);
+                CreateBoxPart(gate.transform, $"Gate_GableRafter_{side}", new Vector3(side * (halfSpan * 0.52f), height + 0.90f, 0f), new Vector3(halfSpan * 1.30f, 0.34f, 0.56f), Quaternion.Euler(0f, 0f, -side * 19f), assets.vikingDarkTimberMat, withCollider: false);
+                CreateBoxPart(gate.transform, $"Gate_DragonProwNeck_{side}", new Vector3(px + side * 0.72f, height + 0.60f, 0f), new Vector3(1.22f, 0.38f, 0.44f), Quaternion.Euler(0f, 0f, side * 32f), assets.vikingDarkTimberMat, withCollider: false);
+                CreateCylinderPart(gate.transform, $"Gate_CarvedHornFinial_{side}", new Vector3(px + side * 1.24f, height + 1.14f, 0f), new Vector3(0.18f, 0.70f, 0.18f), Quaternion.Euler(0f, 0f, -side * 28f), assets.vikingCarvedHornMat, withCollider: false);
+
+                // Hanging wrought-iron fire lantern swinging beneath the lintel
+                SpawnHangingVikingLantern(gate.transform, $"Gate_HangingLantern_{side}", new Vector3(px - side * 1.35f, height - 0.65f, 0f), assets, lightRange: 10.5f, intensity: 2.3f);
 
                 // Hanging wind-fluttering Viking clan banner on each side pillar
                 var bannerGo = new GameObject($"Gate_HangingBanner_{side}");
                 bannerGo.transform.SetParent(gate.transform, false);
-                bannerGo.transform.localPosition = new Vector3(px - side * 0.72f, height - 0.55f, -0.38f);
+                bannerGo.transform.localPosition = new Vector3(px - side * 0.72f, height - 0.65f, -0.44f);
                 bannerGo.transform.localScale = new Vector3(0.95f, 1.05f, 1f);
                 bannerGo.AddComponent<MeshFilter>().sharedMesh = assets.bannerClothMesh;
                 bannerGo.AddComponent<MeshRenderer>().sharedMaterial = assets.vikingBannerWindMat;
 
-                // Round Viking shield boss mounted at lintel junction
-                CreateCylinderPart(gate.transform, $"Gate_NorseShield_{side}", new Vector3(px, height - 0.35f, -0.45f), new Vector3(1.05f, 0.06f, 1.05f), Quaternion.Euler(90f, 0f, 0f), assets.vikingShieldRedMat, withCollider: false);
+                // Detailed painted & iron-bossed Viking shield mounted at lintel junction (front + back)
+                SpawnDetailedVikingShield(gate.transform, $"Gate_NorseShieldFront_{side}", new Vector3(px, height - 0.35f, -0.46f), Quaternion.Euler(90f, 0f, 0f), 1.15f, assets);
+                SpawnDetailedVikingShield(gate.transform, $"Gate_NorseShieldBack_{side}", new Vector3(px, height - 0.35f, 0.46f), Quaternion.Euler(-90f, 0f, 0f), 1.15f, assets);
             }
 
-            // Heavy horizontal double cross-lintel beam + central glowing Norse rune keystone
-            CreateBoxPart(gate.transform, "Gate_MainCrossLintel", new Vector3(0f, height - 0.35f, 0f), new Vector3(spanWidth + 1.8f, 0.58f, 0.76f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
-            CreateBoxPart(gate.transform, "Gate_ApexRune Crest", new Vector3(0f, height + 1.85f, 0f), new Vector3(0.65f, 1.15f, 0.38f), Quaternion.identity, assets.vikingRunestoneMat, withCollider: false);
-            CreateBoxPart(gate.transform, "Gate_ApexRuneGlow", new Vector3(0f, height + 1.85f, 0f), new Vector3(0.18f, 0.75f, 0.42f), Quaternion.identity, assets.vikingRuneGlowMat, withCollider: false);
+            // Heavy horizontal double cross-lintel beam + ridgepole + central glowing Norse rune keystone
+            CreateBoxPart(gate.transform, "Gate_MainCrossLintel", new Vector3(0f, height - 0.35f, 0f), new Vector3(spanWidth + 1.8f, 0.58f, 0.80f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+            CreateBoxPart(gate.transform, "Gate_TopRidgeBeam", new Vector3(0f, height + 1.65f, 0f), new Vector3(0.44f, 0.44f, 1.85f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+            CreateBoxPart(gate.transform, "Gate_ApexRuneCrest", new Vector3(0f, height + 2.05f, 0f), new Vector3(0.68f, 1.15f, 0.40f), Quaternion.identity, assets.vikingRunestoneMat, withCollider: false);
+            CreateBoxPart(gate.transform, "Gate_ApexRuneGlow", new Vector3(0f, height + 2.05f, 0f), new Vector3(0.20f, 0.75f, 0.44f), Quaternion.identity, assets.vikingRuneGlowMat, withCollider: false);
         }
 
         private static void BuildVikingOutpostCluster(
@@ -2418,7 +2547,7 @@ namespace SoloLeveling.Editor
             camp.transform.position = new Vector3(centerXZ.x, baseY, centerXZ.y);
             camp.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
 
-            // 1. Central Viking Campfire / Iron Brazier Hearth with Warm Flickering Light & Rising Smoke
+            // 1. Central Viking Campfire Hearth + Simmering Iron Cauldron on Tripod + 2 Rough-Hewn Log Benches!
             if (campfirePref != null)
             {
                 GameObject cf = (GameObject)PrefabUtility.InstantiatePrefab(campfirePref, camp.transform);
@@ -2426,71 +2555,293 @@ namespace SoloLeveling.Editor
                 cf.transform.localPosition = new Vector3(0f, -0.05f, 0f);
                 cf.transform.localScale = Vector3.one * 1.18f;
             }
-            AttachWarmFireLightAndSmoke(camp.transform, new Vector3(0f, 0.55f, 0f), assets, lightRange: 14.5f, baseIntensity: 3.1f);
+            AttachWarmFireLightAndSmoke(camp.transform, new Vector3(0f, 0.55f, 0f), assets, lightRange: 15.5f, baseIntensity: 3.4f);
+            SpawnVikingCauldronAndBenches(camp.transform, assets);
 
-            // 2. Optional Frozen Timber Watchtower / Scaffolding
+            // 2. Detailed Multi-Tier Norse Timber Watchtower (stone piers, X-bracing, planked deck, railing, ladder, shingled snow-capped gable roof & warm lantern!)
             if (withWatchtower)
             {
-                var tower = CreateGroup(camp.transform, "Viking_TimberWatchtower");
-                tower.localPosition = new Vector3(-4.2f, -0.15f, -3.6f);
-                const float tw = 3.2f;
-                const float th = 6.4f;
-
-                for (int sx = -1; sx <= 1; sx += 2)
-                {
-                    for (int sz = -1; sz <= 1; sz += 2)
-                    {
-                        CreateCylinderPart(tower, $"Tower_Leg_{sx}_{sz}", new Vector3(sx * tw * 0.5f, th * 0.5f, sz * tw * 0.5f), new Vector3(0.38f, th * 0.54f, 0.38f), Quaternion.Euler(sz * -3f, 0f, sx * 3f), assets.vikingDarkTimberMat, withCollider: true);
-                    }
-                }
-                CreateBoxPart(tower, "Tower_LookoutPlatform", new Vector3(0f, th * 0.72f, 0f), new Vector3(tw + 0.9f, 0.24f, tw + 0.9f), Quaternion.identity, assets.vikingWeatheredPlankMat, withCollider: true);
-                CreateBoxPart(tower, "Tower_GableRoofL", new Vector3(-0.95f, th + 0.65f, 0f), new Vector3(2.35f, 0.16f, tw + 1.2f), Quaternion.Euler(0f, 0f, 26f), assets.snowRockMat, withCollider: false);
-                CreateBoxPart(tower, "Tower_GableRoofR", new Vector3( 0.95f, th + 0.65f, 0f), new Vector3(2.35f, 0.16f, tw + 1.2f), Quaternion.Euler(0f, 0f, -26f), assets.snowRockMat, withCollider: false);
-
-                // Shield & Banner mounted on Watchtower railing
-                CreateCylinderPart(tower, "Tower_GuardShield", new Vector3(0f, th * 0.72f + 0.65f, tw * 0.5f + 0.42f), new Vector3(0.95f, 0.06f, 0.95f), Quaternion.Euler(90f, 0f, 0f), assets.vikingShieldRedMat, withCollider: false);
-                SpawnVikingWindBannerPoleLocal(tower, "Tower_TopClanBanner", new Vector3(tw * 0.5f + 0.25f, th * 0.72f, tw * 0.5f + 0.25f), 0f, 0.92f, assets);
+                BuildDetailedNorseWatchtower(camp.transform, new Vector3(-4.6f, 0f, -3.8f), 14f, assets);
             }
 
-            // 3. Broken Norse Palisade Windbreak Segments, Firewood Stacks & Frosted Crates
+            // 3. Detailed Blender Shelter / Supply Props (MiniCamp tent/shelter, barrel clusters, firewood stacks, supply cart)
+            GameObject tentPref = LoadPrefab("Lakeside_MiniCamp_TentAndFire");
+            if (tentPref != null)
+            {
+                GameObject tent = (GameObject)PrefabUtility.InstantiatePrefab(tentPref, camp.transform);
+                tent.name = "Viking_HideShelterAndGear";
+                Vector3 wp = camp.transform.TransformPoint(new Vector3(4.2f, 0f, 3.6f));
+                wp.y = SampleBaseTerrainOnlyHeight(wp.x, wp.z) - 0.08f;
+                tent.transform.position = wp;
+                tent.transform.localRotation = Quaternion.Euler(0f, -142f, 0f);
+                tent.transform.localScale = Vector3.one * 0.92f;
+            }
+
             if (palisadePref != null)
             {
                 for (int p = 0; p < 2; p++)
                 {
                     GameObject pal = (GameObject)PrefabUtility.InstantiatePrefab(palisadePref, camp.transform);
                     pal.name = $"BrokenNorsePalisade_{p}";
-                    Vector3 lp = new Vector3(3.8f + p * 2.4f, 0f, -2.6f + p * 1.4f);
+                    Vector3 lp = new Vector3(4.0f + p * 2.5f, 0f, -2.9f + p * 1.5f);
                     Vector3 wp = camp.transform.TransformPoint(lp);
-                    wp.y = SampleBaseTerrainOnlyHeight(wp.x, wp.z) - 0.18f;
+                    wp.y = SampleBaseTerrainOnlyHeight(wp.x, wp.z) - 0.16f;
                     pal.transform.position = wp;
-                    pal.transform.localRotation = Quaternion.Euler(p == 1 ? 8f : -3f, -35f + p * 22f, p == 1 ? -11f : 2f);
-                    pal.transform.localScale = Vector3.one * 0.95f;
+                    pal.transform.localRotation = Quaternion.Euler(p == 1 ? 6f : -2f, -35f + p * 22f, p == 1 ? -9f : 2f);
+                    pal.transform.localScale = Vector3.one * 0.98f;
                 }
             }
 
-            // Strict local-origin Viking stacked firewood pyramid & iron-banded supply barrels (never strays onto roads or into the Circular Arena!)
-            var logPile = CreateGroup(camp.transform, "Viking_StackedFirewoodPile");
-            logPile.localPosition = new Vector3(2.8f, 0.0f, 2.1f);
-            logPile.localRotation = Quaternion.Euler(0f, 38f, 0f);
-            for (int row = 0; row < 3; row++)
+            if (firewoodPref != null)
             {
-                int logsInRow = 4 - row;
-                for (int l = 0; l < logsInRow; l++)
+                GameObject fw = (GameObject)PrefabUtility.InstantiatePrefab(firewoodPref, camp.transform);
+                fw.name = "Viking_FirewoodStack_Detailed";
+                Vector3 wp = camp.transform.TransformPoint(new Vector3(2.9f, 0f, 1.8f));
+                wp.y = SampleBaseTerrainOnlyHeight(wp.x, wp.z) - 0.05f;
+                fw.transform.position = wp;
+                fw.transform.localRotation = Quaternion.Euler(0f, 35f, 0f);
+            }
+            // Woodcutter's Chopping Stump with Embedded Iron Axe beside the firewood stack
+            var stump = CreateGroup(camp.transform, "Viking_ChoppingStumpAndAxe");
+            stump.localPosition = new Vector3(2.15f, 0f, 1.45f);
+            CreateCylinderPart(stump, "ChoppingStump", new Vector3(0f, 0.28f, 0f), new Vector3(0.58f, 0.30f, 0.58f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: true);
+            CreateCylinderPart(stump, "WoodAxe_Handle", new Vector3(0.05f, 0.88f, 0f), new Vector3(0.06f, 0.48f, 0.06f), Quaternion.Euler(0f, 0f, -28f), assets.vikingWeatheredPlankMat, withCollider: false);
+            CreateBoxPart(stump, "WoodAxe_IronBlade", new Vector3(-0.08f, 0.58f, 0f), new Vector3(0.24f, 0.16f, 0.04f), Quaternion.Euler(0f, 0f, -28f), assets.vikingForgedIronMat, withCollider: false);
+
+            if (cratePref != null)
+            {
+                GameObject cr = (GameObject)PrefabUtility.InstantiatePrefab(cratePref, camp.transform);
+                cr.name = "Viking_SupplyBarrelsAndCrates";
+                Vector3 wp = camp.transform.TransformPoint(new Vector3(-2.6f, 0f, 2.5f));
+                wp.y = SampleBaseTerrainOnlyHeight(wp.x, wp.z) - 0.05f;
+                cr.transform.position = wp;
+                cr.transform.localRotation = Quaternion.Euler(0f, 24f, 0f);
+            }
+
+            // 4. Handcrafted Norse Weapon & Shield Rack + Standing Street Lantern + Clan Banner
+            SpawnVikingWeaponRack(camp.transform, new Vector3(-1.4f, 0f, 3.3f), 160f, assets);
+            SpawnVikingWindBannerPoleLocal(camp.transform, "Camp_NorseBanner", new Vector3(3.6f, 0f, 0.3f), -30f, 1.08f, assets);
+
+            GameObject lanternPref = LoadPrefab("Prop_Street_Lantern");
+            if (lanternPref != null)
+            {
+                GameObject lan = (GameObject)PrefabUtility.InstantiatePrefab(lanternPref, camp.transform);
+                lan.name = "Camp_WayfinderLantern";
+                Vector3 wp = camp.transform.TransformPoint(new Vector3(0.8f, 0f, 3.9f));
+                wp.y = SampleBaseTerrainOnlyHeight(wp.x, wp.z) - 0.06f;
+                lan.transform.position = wp;
+                lan.transform.localRotation = Quaternion.Euler(0f, 170f, 0f);
+            }
+        }
+
+        private static void BuildDetailedNorseWatchtower(Transform parent, Vector3 localPos, float localYawDeg, Zone2AssetPack assets)
+        {
+            var tower = CreateGroup(parent, "Viking_DetailedNorseWatchtower");
+            tower.localPosition = new Vector3(localPos.x, localPos.y - 0.05f, localPos.z);
+            tower.localRotation = Quaternion.Euler(0f, localYawDeg, 0f);
+
+            const float tw = 3.5f;
+            const float hw = tw * 0.5f;
+            const float deckY = 4.65f;
+            const float roofBaseY = 7.15f;
+
+            // 1. Heavy Stone Corner Piers + Full-Height Tapered Oak Corner Posts + Iron Straps
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                for (int sz = -1; sz <= 1; sz += 2)
                 {
-                    float lx = (l - (logsInRow - 1) * 0.5f) * 0.30f;
-                    float ly = 0.14f + row * 0.25f;
-                    CreateCylinderPart(logPile, $"FirewoodLog_{row}_{l}", new Vector3(lx, ly, 0f), new Vector3(0.28f, 0.72f, 0.28f), Quaternion.Euler(90f, 0f, 0f), assets.vikingWeatheredPlankMat, withCollider: row == 0);
+                    float cx = sx * hw;
+                    float cz = sz * hw;
+                    CreateBoxPart(tower, $"Tower_StonePier_{sx}_{sz}", new Vector3(cx, 0.32f, cz), new Vector3(0.82f, 0.90f, 0.82f), Quaternion.identity, assets.glacierGraniteMat, withCollider: true);
+                    CreateCylinderPart(tower, $"Tower_CornerPillar_{sx}_{sz}", new Vector3(cx, (roofBaseY + 0.15f) * 0.5f, cz), new Vector3(0.40f, roofBaseY * 0.52f, 0.40f), Quaternion.Euler(sz * -2.0f, 0f, sx * 2.0f), assets.vikingDarkTimberMat, withCollider: true);
+                    CreateBoxPart(tower, $"Tower_IronCollarLow_{sx}_{sz}", new Vector3(cx, 0.95f, cz), new Vector3(0.48f, 0.16f, 0.48f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+                    CreateBoxPart(tower, $"Tower_IronCollarDeck_{sx}_{sz}", new Vector3(cx, deckY - 0.15f, cz), new Vector3(0.48f, 0.16f, 0.48f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
                 }
             }
 
-            var supplyGroup = CreateGroup(camp.transform, "Viking_SupplyBarrelsAndShieldRack");
-            supplyGroup.localPosition = new Vector3(-2.6f, 0.0f, 2.3f);
-            CreateCylinderPart(supplyGroup, "SupplyBarrel_A", new Vector3(0f, 0.48f, 0f), new Vector3(0.72f, 0.48f, 0.72f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: true);
-            CreateCylinderPart(supplyGroup, "SupplyBarrel_B", new Vector3(0.78f, 0.46f, -0.25f), new Vector3(0.68f, 0.46f, 0.68f), Quaternion.identity, assets.vikingWeatheredPlankMat, withCollider: true);
-            CreateBoxPart(supplyGroup, "SupplyCrate", new Vector3(-0.75f, 0.40f, 0.35f), new Vector3(0.82f, 0.80f, 0.82f), Quaternion.Euler(0f, 18f, 0f), assets.vikingWeatheredPlankMat, withCollider: true);
-            CreateCylinderPart(supplyGroup, "ProppedVikingShield", new Vector3(0.35f, 0.50f, -0.62f), new Vector3(0.88f, 0.05f, 0.88f), Quaternion.Euler(74f, 15f, 0f), assets.vikingShieldRedMat, withCollider: false);
+            // 2. Lower Structural Tie-Beams & Diagonal X-Bracing Trusses on All 4 Sides
+            float[] braceY = { 2.15f };
+            for (int bi = 0; bi < braceY.Length; bi++)
+            {
+                CreateBoxPart(tower, "Tower_MidTie_N", new Vector3(0f, 2.25f,  hw), new Vector3(tw, 0.24f, 0.24f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+                CreateBoxPart(tower, "Tower_MidTie_S", new Vector3(0f, 2.25f, -hw), new Vector3(tw, 0.24f, 0.24f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+                CreateBoxPart(tower, "Tower_MidTie_E", new Vector3( hw, 2.25f, 0f), new Vector3(0.24f, 0.24f, tw), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+                CreateBoxPart(tower, "Tower_MidTie_W", new Vector3(-hw, 2.25f, 0f), new Vector3(0.24f, 0.24f, tw), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
 
-            SpawnVikingWindBannerPoleLocal(camp.transform, "Camp_NorseBanner", new Vector3(3.4f, 0f, 0.4f), -30f, 1.05f, assets);
+                // X-trusses on East, West, and South faces (North remains slightly freer for the ladder)
+                CreateBoxPart(tower, "Tower_XBrace_SA", new Vector3(0f, 2.55f, -hw), new Vector3(4.3f, 0.18f, 0.16f), Quaternion.Euler(0f, 0f,  41f), assets.vikingWeatheredPlankMat, withCollider: false);
+                CreateBoxPart(tower, "Tower_XBrace_SB", new Vector3(0f, 2.55f, -hw), new Vector3(4.3f, 0.18f, 0.16f), Quaternion.Euler(0f, 0f, -41f), assets.vikingWeatheredPlankMat, withCollider: false);
+                CreateBoxPart(tower, "Tower_XBrace_EA", new Vector3( hw, 2.55f, 0f), new Vector3(0.16f, 0.18f, 4.3f), Quaternion.Euler( 41f, 0f, 0f), assets.vikingWeatheredPlankMat, withCollider: false);
+                CreateBoxPart(tower, "Tower_XBrace_EB", new Vector3( hw, 2.55f, 0f), new Vector3(0.16f, 0.18f, 4.3f), Quaternion.Euler(-41f, 0f, 0f), assets.vikingWeatheredPlankMat, withCollider: false);
+                CreateBoxPart(tower, "Tower_XBrace_WA", new Vector3(-hw, 2.55f, 0f), new Vector3(0.16f, 0.18f, 4.3f), Quaternion.Euler( 41f, 0f, 0f), assets.vikingWeatheredPlankMat, withCollider: false);
+                CreateBoxPart(tower, "Tower_XBrace_WB", new Vector3(-hw, 2.55f, 0f), new Vector3(0.16f, 0.18f, 4.3f), Quaternion.Euler(-41f, 0f, 0f), assets.vikingWeatheredPlankMat, withCollider: false);
+            }
+
+            // 3. Protruding Floor Joist Beams + Knee Braces + Individually Planked Lookout Deck
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateBoxPart(tower, $"Tower_MainJoist_{side}", new Vector3(side * (hw - 0.18f), deckY - 0.22f, 0f), new Vector3(0.30f, 0.34f, tw + 1.15f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+                CreateBoxPart(tower, $"Tower_DeckKneeBraceF_{side}", new Vector3(side * hw, deckY - 0.72f, hw + 0.15f), new Vector3(0.22f, 0.22f, 1.35f), Quaternion.Euler(-44f, 0f, 0f), assets.vikingDarkTimberMat, withCollider: false);
+                CreateBoxPart(tower, $"Tower_DeckKneeBraceB_{side}", new Vector3(side * hw, deckY - 0.72f, -hw - 0.15f), new Vector3(0.22f, 0.22f, 1.35f), Quaternion.Euler(44f, 0f, 0f), assets.vikingDarkTimberMat, withCollider: false);
+            }
+            // Individual floor planks
+            for (int p = 0; p < 8; p++)
+            {
+                float pz = Mathf.Lerp(-hw - 0.35f, hw + 0.35f, p / 7.0f);
+                CreateBoxPart(tower, $"Tower_DeckPlank_{p}", new Vector3(0f, deckY + 0.04f, pz), new Vector3(tw + 0.95f, 0.14f, 0.46f), Quaternion.identity, assets.vikingWeatheredPlankMat, withCollider: p % 2 == 0);
+            }
+
+            // 4. Slatted Timber Parapet Guardrail (North, East, West + partial South around ladder opening)
+            float railTopY = deckY + 1.05f;
+            float railMidY = deckY + 0.56f;
+            CreateBoxPart(tower, "Tower_ParapetTop_N", new Vector3(0f, railTopY,  hw + 0.32f), new Vector3(tw + 0.85f, 0.18f, 0.20f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+            CreateBoxPart(tower, "Tower_ParapetMid_N", new Vector3(0f, railMidY,  hw + 0.32f), new Vector3(tw + 0.85f, 0.16f, 0.18f), Quaternion.identity, assets.vikingWeatheredPlankMat, withCollider: false);
+            CreateBoxPart(tower, "Tower_ParapetTop_E", new Vector3( hw + 0.32f, railTopY, 0f), new Vector3(0.20f, 0.18f, tw + 0.85f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+            CreateBoxPart(tower, "Tower_ParapetMid_E", new Vector3( hw + 0.32f, railMidY, 0f), new Vector3(0.18f, 0.16f, tw + 0.85f), Quaternion.identity, assets.vikingWeatheredPlankMat, withCollider: false);
+            CreateBoxPart(tower, "Tower_ParapetTop_W", new Vector3(-hw - 0.32f, railTopY, 0f), new Vector3(0.20f, 0.18f, tw + 0.85f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+            CreateBoxPart(tower, "Tower_ParapetMid_W", new Vector3(-hw - 0.32f, railMidY, 0f), new Vector3(0.18f, 0.16f, tw + 0.85f), Quaternion.identity, assets.vikingWeatheredPlankMat, withCollider: false);
+
+            // 5. Angled Wooden Rung Ladder leading cleanly onto the South deck opening
+            var ladder = CreateGroup(tower, "Tower_AccessLadder");
+            ladder.localPosition = new Vector3(0f, 0f, -hw - 1.25f);
+            ladder.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateBoxPart(ladder, $"Ladder_Stringer_{side}", new Vector3(side * 0.44f, 2.55f, 0f), new Vector3(0.12f, 5.25f, 0.16f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+            }
+            for (int r = 0; r < 10; r++)
+            {
+                float ry = 0.45f + r * 0.46f;
+                CreateCylinderPart(ladder, $"Ladder_Rung_{r}", new Vector3(0f, ry, 0f), new Vector3(0.08f, 0.45f, 0.08f), Quaternion.Euler(0f, 0f, 90f), assets.vikingWeatheredPlankMat, withCollider: false);
+            }
+
+            // 6. Layered Shingled Gable Roof + Exposed Rafters + Ridgepole + Snow Mantle + Carved Dragon Horns!
+            CreateBoxPart(tower, "Tower_RoofShingleL", new Vector3(-1.16f, roofBaseY + 0.78f, 0f), new Vector3(2.85f, 0.16f, tw + 1.55f), Quaternion.Euler(0f, 0f, 30f), assets.vikingRoofShingleMat, withCollider: false);
+            CreateBoxPart(tower, "Tower_RoofShingleR", new Vector3( 1.16f, roofBaseY + 0.78f, 0f), new Vector3(2.85f, 0.16f, tw + 1.55f), Quaternion.Euler(0f, 0f, -30f), assets.vikingRoofShingleMat, withCollider: false);
+            // Thick sculpted snow mantle sitting cleanly on TOP of the dark timber shingles
+            CreateBoxPart(tower, "Tower_RoofSnowCapL", new Vector3(-1.12f, roofBaseY + 0.90f, 0f), new Vector3(2.68f, 0.14f, tw + 1.46f), Quaternion.Euler(0f, 0f, 30f), assets.snowRockMat, withCollider: false);
+            CreateBoxPart(tower, "Tower_RoofSnowCapR", new Vector3( 1.12f, roofBaseY + 0.90f, 0f), new Vector3(2.68f, 0.14f, tw + 1.46f), Quaternion.Euler(0f, 0f, -30f), assets.snowRockMat, withCollider: false);
+
+            // Exposed Gable Rafters (Front & Back) + Central Ridge Beam + Dragon-Horn Crossed Finials
+            CreateBoxPart(tower, "Tower_RoofRidgeBeam", new Vector3(0f, roofBaseY + 1.44f, 0f), new Vector3(0.32f, 0.32f, tw + 1.85f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+            for (int f = -1; f <= 1; f += 2)
+            {
+                float fz = f * (hw + 0.62f);
+                CreateBoxPart(tower, $"Tower_GableBargeL_{f}", new Vector3(-1.14f, roofBaseY + 0.72f, fz), new Vector3(2.90f, 0.24f, 0.22f), Quaternion.Euler(0f, 0f, 30f), assets.vikingDarkTimberMat, withCollider: false);
+                CreateBoxPart(tower, $"Tower_GableBargeR_{f}", new Vector3( 1.14f, roofBaseY + 0.72f, fz), new Vector3(2.90f, 0.24f, 0.22f), Quaternion.Euler(0f, 0f, -30f), assets.vikingDarkTimberMat, withCollider: false);
+                CreateCylinderPart(tower, $"Tower_PeakHornL_{f}", new Vector3(-0.34f, roofBaseY + 1.82f, fz), new Vector3(0.11f, 0.56f, 0.11f), Quaternion.Euler(0f, 0f,  28f), assets.vikingCarvedHornMat, withCollider: false);
+                CreateCylinderPart(tower, $"Tower_PeakHornR_{f}", new Vector3( 0.34f, roofBaseY + 1.82f, fz), new Vector3(0.11f, 0.56f, 0.11f), Quaternion.Euler(0f, 0f, -28f), assets.vikingCarvedHornMat, withCollider: false);
+            }
+
+            // 7. Detailed Painted & Iron-Bossed Clan Shields + Hanging Glowing Lantern + Top Wind Banner!
+            SpawnDetailedVikingShield(tower, "Tower_GuardShield_North", new Vector3(0f, deckY + 0.65f, hw + 0.45f), Quaternion.Euler(90f, 0f, 0f), 1.05f, assets);
+            SpawnDetailedVikingShield(tower, "Tower_GuardShield_East", new Vector3(hw + 0.45f, deckY + 0.65f, 0f), Quaternion.Euler(0f, 0f, -90f), 1.05f, assets);
+            SpawnHangingVikingLantern(tower, "Tower_HangingWatchLantern", new Vector3(-hw - 0.55f, deckY + 1.85f, -hw - 0.35f), assets, lightRange: 12.5f, intensity: 2.8f);
+            CreateBoxPart(tower, "Tower_LanternBracketArm", new Vector3(-hw - 0.22f, deckY + 2.15f, -hw - 0.12f), new Vector3(0.75f, 0.14f, 0.16f), Quaternion.Euler(0f, -35f, 0f), assets.vikingDarkTimberMat, withCollider: false);
+            SpawnVikingWindBannerPoleLocal(tower, "Tower_TopClanBanner", new Vector3(hw + 0.20f, deckY, hw + 0.20f), 15f, 0.96f, assets);
+        }
+
+        private static void SpawnDetailedVikingShield(Transform parent, string name, Vector3 localPos, Quaternion localRot, float diameter, Zone2AssetPack assets)
+        {
+            var sh = CreateGroup(parent, name);
+            sh.localPosition = localPos;
+            sh.localRotation = localRot;
+
+            // Painted wooden plank face + forged iron perimeter ring segments + raised steel central boss!
+            CreateCylinderPart(sh, "Shield_PaintedWoodFace", Vector3.zero, new Vector3(diameter, 0.045f, diameter), Quaternion.identity, assets.vikingShieldRedMat, withCollider: false);
+            CreateCylinderPart(sh, "Shield_OuterIronRim", new Vector3(0f, -0.004f, 0f), new Vector3(diameter * 1.07f, 0.036f, diameter * 1.07f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+            CreateCylinderPart(sh, "Shield_CentralSteelBoss", new Vector3(0f, 0.048f, 0f), new Vector3(diameter * 0.28f, 0.055f, diameter * 0.28f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+        }
+
+        private static void SpawnHangingVikingLantern(Transform parent, string name, Vector3 localPos, Zone2AssetPack assets, float lightRange, float intensity)
+        {
+            var lan = CreateGroup(parent, name);
+            lan.localPosition = localPos;
+
+            CreateCylinderPart(lan, "Lantern_IronChain", new Vector3(0f, 0.22f, 0f), new Vector3(0.04f, 0.24f, 0.04f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+            CreateBoxPart(lan, "Lantern_IronCap", new Vector3(0f, 0.06f, 0f), new Vector3(0.42f, 0.10f, 0.42f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+            CreateBoxPart(lan, "Lantern_GlowingCore", new Vector3(0f, -0.14f, 0f), new Vector3(0.28f, 0.34f, 0.28f), Quaternion.identity, assets.lanternAmberGlowMat, withCollider: false);
+            CreateBoxPart(lan, "Lantern_IronBase", new Vector3(0f, -0.34f, 0f), new Vector3(0.36f, 0.08f, 0.36f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+
+            var lGo = new GameObject("Lantern_WarmLight");
+            lGo.transform.SetParent(lan, false);
+            lGo.transform.localPosition = new Vector3(0f, -0.16f, 0f);
+            var lt = lGo.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = new Color(1.00f, 0.68f, 0.28f, 1f);
+            lt.intensity = intensity;
+            lt.range = lightRange;
+            lt.shadows = LightShadows.None;
+
+            var flicker = lGo.AddComponent<VikingFireFlicker>();
+            flicker.targetLight = lt;
+            flicker.baseIntensity = intensity;
+            flicker.flickerAmplitude = intensity * 0.18f;
+        }
+
+        private static void SpawnVikingCauldronAndBenches(Transform parent, Zone2AssetPack assets)
+        {
+            // Forged Iron Cooking Tripod + Simmering Cauldron above central hearth
+            var cooking = CreateGroup(parent, "Viking_CookingTripodAndCauldron");
+            for (int i = 0; i < 3; i++)
+            {
+                var legPiv = CreateGroup(cooking, $"TripodLeg_{i}");
+                legPiv.localRotation = Quaternion.Euler(0f, i * 120f + 20f, 0f);
+                CreateCylinderPart(legPiv, "Pole", new Vector3(0f, 0.92f, 0.56f), new Vector3(0.07f, 1.05f, 0.07f), Quaternion.Euler(-28f, 0f, 0f), assets.vikingForgedIronMat, withCollider: false);
+            }
+            CreateCylinderPart(cooking, "IronCauldronBody", new Vector3(0f, 0.92f, 0f), new Vector3(0.74f, 0.34f, 0.74f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+            CreateCylinderPart(cooking, "IronCauldronRim", new Vector3(0f, 1.24f, 0f), new Vector3(0.78f, 0.06f, 0.78f), Quaternion.identity, assets.vikingForgedIronMat, withCollider: false);
+
+            // Twin Rough-Hewn Log Benches flanking the campfire
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var bench = CreateGroup(parent, $"Viking_LogBench_{side}");
+                bench.localPosition = new Vector3(side * 2.25f, 0f, -0.35f);
+                bench.localRotation = Quaternion.Euler(0f, side * -16f, 0f);
+                CreateBoxPart(bench, "BenchPlank", new Vector3(0f, 0.42f, 0f), new Vector3(0.56f, 0.16f, 2.05f), Quaternion.identity, assets.vikingWeatheredPlankMat, withCollider: true);
+                CreateCylinderPart(bench, "BenchStump_A", new Vector3(0f, 0.19f, -0.72f), new Vector3(0.38f, 0.20f, 0.38f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+                CreateCylinderPart(bench, "BenchStump_B", new Vector3(0f, 0.19f,  0.72f), new Vector3(0.38f, 0.20f, 0.38f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+            }
+        }
+
+        private static void SpawnVikingWeaponRack(Transform parent, Vector3 localPos, float localYawDeg, Zone2AssetPack assets)
+        {
+            var rack = CreateGroup(parent, "Viking_WeaponAndShieldRack");
+            rack.localPosition = localPos;
+            rack.localRotation = Quaternion.Euler(0f, localYawDeg, 0f);
+
+            for (int s = -1; s <= 1; s += 2)
+            {
+                CreateBoxPart(rack, $"Rack_PostA_{s}", new Vector3(s * 0.95f, 0.78f, -0.22f), new Vector3(0.14f, 1.62f, 0.14f), Quaternion.Euler(14f, 0f, 0f), assets.vikingDarkTimberMat, withCollider: true);
+                CreateBoxPart(rack, $"Rack_PostB_{s}", new Vector3(s * 0.95f, 0.78f,  0.22f), new Vector3(0.14f, 1.62f, 0.14f), Quaternion.Euler(-14f, 0f, 0f), assets.vikingDarkTimberMat, withCollider: false);
+            }
+            CreateBoxPart(rack, "Rack_TopBeam", new Vector3(0f, 1.46f, 0f), new Vector3(2.25f, 0.16f, 0.18f), Quaternion.identity, assets.vikingDarkTimberMat, withCollider: false);
+            CreateBoxPart(rack, "Rack_MidBeam", new Vector3(0f, 0.62f, -0.18f), new Vector3(2.15f, 0.14f, 0.14f), Quaternion.identity, assets.vikingWeatheredPlankMat, withCollider: false);
+
+            // Twin resting painted clan shields + 3 leaning iron-tipped Viking spears!
+            SpawnDetailedVikingShield(rack, "Rack_Shield_L", new Vector3(-0.48f, 0.56f, -0.32f), Quaternion.Euler(76f, 12f, 0f), 0.88f, assets);
+            SpawnDetailedVikingShield(rack, "Rack_Shield_R", new Vector3( 0.52f, 0.56f, -0.30f), Quaternion.Euler(76f, -8f, 0f), 0.88f, assets);
+            for (int sp = -1; sp <= 1; sp++)
+            {
+                float sx = sp * 0.42f;
+                CreateCylinderPart(rack, $"Rack_SpearShaft_{sp + 1}", new Vector3(sx, 1.08f, 0.14f), new Vector3(0.06f, 1.18f, 0.06f), Quaternion.Euler(-12f, 0f, sp * 3f), assets.vikingWeatheredPlankMat, withCollider: false);
+                CreateBoxPart(rack, $"Rack_SpearTip_{sp + 1}", new Vector3(sx - sp * 0.06f, 2.25f, -0.10f), new Vector3(0.09f, 0.30f, 0.04f), Quaternion.Euler(-12f, 0f, sp * 3f), assets.vikingForgedIronMat, withCollider: false);
+            }
+        }
+
+        private static void SpawnRoadsideCairnWayfinder(Transform parent, string name, Vector2 xz, float yawDeg, float snowProg, Zone2AssetPack assets)
+        {
+            float y = SampleBaseTerrainOnlyHeight(xz.x, xz.y);
+            var cairn = new GameObject(name);
+            cairn.transform.SetParent(parent, false);
+            cairn.transform.position = new Vector3(xz.x, y - 0.06f, xz.y);
+            cairn.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+            Material stoneMat = snowProg > 0.65f ? assets.snowRockMat : assets.glacierGraniteMat;
+            CreateCylinderPart(cairn.transform, "Cairn_Slab0", new Vector3(0f, 0.16f, 0f), new Vector3(1.25f, 0.18f, 1.18f), Quaternion.Euler(2f, 15f, -2f), assets.glacierGraniteMat, withCollider: true);
+            CreateCylinderPart(cairn.transform, "Cairn_Slab1", new Vector3(0.04f, 0.44f, -0.02f), new Vector3(0.92f, 0.14f, 0.88f), Quaternion.Euler(-3f, 45f, 2f), assets.glacierGraniteMat, withCollider: false);
+            CreateCylinderPart(cairn.transform, "Cairn_Slab2", new Vector3(-0.02f, 0.68f, 0.03f), new Vector3(0.64f, 0.12f, 0.60f), Quaternion.Euler(2f, -30f, 0f), stoneMat, withCollider: false);
+            CreateBoxPart(cairn.transform, "Cairn_TopRuneShard", new Vector3(0f, 0.98f, 0f), new Vector3(0.24f, 0.46f, 0.20f), Quaternion.Euler(0f, 12f, 0f), assets.vikingRuneGlowMat, withCollider: false);
         }
 
         private static void SpawnVikingRunestone(Transform parent, string name, float x, float z, float yawDeg, float scale, Zone2AssetPack assets)
@@ -2770,6 +3121,18 @@ namespace SoloLeveling.Editor
                     new Vector3(-265.0f, 18.0f, -258.0f),
                     58f, true),
 
+                // 4b. Close-up on Upgraded Norse Watchtower & Lived-In Outpost Camp (-334, -202)
+                ("04b_VikingWatchtower_Camp_CloseUp.png",
+                    new Vector3(-318.0f, 20.5f, -189.0f),
+                    new Vector3(-335.5f, 18.2f, -203.0f),
+                    52f, false),
+
+                // 4c. Close-up on Entry Dragon Gate & Foothill Lookout Watchtower (-182, -84)
+                ("04c_EntryDragonGate_And_Outpost.png",
+                    new Vector3(-164.0f, 11.8f, -72.0f),
+                    new Vector3(-181.5f, 9.8f, -84.0f),
+                    54f, false),
+
                 // 5. Modular Final Circular Arena ("Zone2_CircularArenaIsland") + 360-Degree Ring of Mountains
                 ("05_Modular_CircularArena_And_MountainRing.png",
                     new Vector3(-290.0f, 68.0f, -372.0f),
@@ -2781,12 +3144,39 @@ namespace SoloLeveling.Editor
                     new Vector3(-285.0f, 470.0f, -205.0f),
                     new Vector3(-275.0f, 14.0f, -295.0f),
                     64f, false),
+
+                // 7. Dividing Mountain Range between Zone 1 & Zone 2 (viewed from Zone 2 mid-valley looking SE)
+                ("07_Zone1_Zone2_DividingMountains.png",
+                    new Vector3(-165.0f, 42.0f, -235.0f),
+                    new Vector3(-35.0f, 34.0f, -290.0f),
+                    58f, true),
+
+                // 8. Zone 1 Storm Hills Mountains & Boss Barrow (looking north from Zone 1 entrance)
+                ("08_Zone1_StormHills_Mountains.png",
+                    new Vector3(115.0f, 38.0f, -155.0f),
+                    new Vector3(135.0f, 28.0f, -275.0f),
+                    60f, false),
+
+                // 9. Distant Vista Horizon Alpine Ridges (looking NW across StarterVillage & Zone 2 horizon)
+                ("09_DistantVista_Horizon_Peaks.png",
+                    new Vector3(-40.0f, 48.0f, 45.0f),
+                    new Vector3(-340.0f, 42.0f, -420.0f),
+                    56f, false),
+
+                // 10. Modular Circular Arena Floating Underbelly & 360 Ring (temporary +45m lift preview)
+                ("10_Modular_Arena_Underbelly_FloatingPreview.png",
+                    new Vector3(-290.0f, 46.0f, -356.0f),
+                    new Vector3(-290.0f, 64.0f, -465.0f),
+                    58f, true),
             };
 
             bool origFog = RenderSettings.fog;
             Color origFogCol = RenderSettings.fogColor;
             float origFogStart = RenderSettings.fogStartDistance;
             float origFogEnd = RenderSettings.fogEndDistance;
+
+            Zone2CircularArenaIsland arenaIsland = Object.FindFirstObjectByType<Zone2CircularArenaIsland>();
+            float origLift = arenaIsland != null ? arenaIsland.CurrentLiftOffsetY : 0f;
 
             var camGo = new GameObject("__Zone2_TempRenderVerifyCamera");
             var cam = camGo.AddComponent<Camera>();
@@ -2806,6 +3196,9 @@ namespace SoloLeveling.Editor
                 for (int i = 0; i < shots.Length; i++)
                 {
                     var sh = shots[i];
+                    if (arenaIsland != null)
+                        arenaIsland.SetFloatingLiftHeight(i == 9 ? 45.0f : origLift);
+
                     if (sh.winterFogPreview)
                     {
                         RenderSettings.fog = true;
@@ -2836,6 +3229,8 @@ namespace SoloLeveling.Editor
             }
             finally
             {
+                if (arenaIsland != null)
+                    arenaIsland.SetFloatingLiftHeight(origLift);
                 RenderTexture.active = null;
                 cam.targetTexture = null;
                 RenderSettings.fog = origFog;

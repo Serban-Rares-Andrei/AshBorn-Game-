@@ -17,7 +17,7 @@ namespace SoloLeveling.World
     public class DistantVistaBackdrop : MonoBehaviour
     {
         public const string RootObjectName = "Map_DistantVista_Backdrop";
-        public const string BuildVersionMarker = "DistantVista_BuildVersion_v5_Zone2";
+        public const string BuildVersionMarker = "DistantVista_BuildVersion_v7_Mountains";
 
         public const float WaterLevelY = -1.45f;
         public static readonly Vector2 MapGeometricCenterXZ = new Vector2(-135.0f, -205.0f);
@@ -78,38 +78,40 @@ namespace SoloLeveling.World
             public Vector2 center;
             public float radius;
             public float bonusHeight;
+            public float ridgeAngleDeg;
+            public float elongation;
         }
 
-        // Strategic gorge-screening bluffs & dramatic horizon mountain summits around all 360 degrees
+        // Strategic gorge-screening bluffs & eroded alpine horizon mountain ridges around all 360 degrees
         private static readonly LandmarkPeak[] HorizonPeaksAndBluffs =
         {
             // West River Canyon framing bluffs (hide far end of West River from Dragon Bridge & Zone 1)
-            new LandmarkPeak { center = new Vector2( 324.0f,  -34.0f), radius =  68.0f, bonusHeight = 31.0f },
-            new LandmarkPeak { center = new Vector2( 342.0f, -162.0f), radius =  78.0f, bonusHeight = 38.0f },
-            new LandmarkPeak { center = new Vector2( 448.0f, -112.0f), radius = 128.0f, bonusHeight = 64.0f },
-            new LandmarkPeak { center = new Vector2( 485.0f, -245.0f), radius = 145.0f, bonusHeight = 74.0f },
+            new LandmarkPeak { center = new Vector2( 324.0f,  -34.0f), radius =  72.0f, bonusHeight = 32.0f, ridgeAngleDeg =  28f, elongation = 1.45f },
+            new LandmarkPeak { center = new Vector2( 342.0f, -162.0f), radius =  84.0f, bonusHeight = 40.0f, ridgeAngleDeg = -35f, elongation = 1.55f },
+            new LandmarkPeak { center = new Vector2( 448.0f, -112.0f), radius = 138.0f, bonusHeight = 68.0f, ridgeAngleDeg =  62f, elongation = 1.70f },
+            new LandmarkPeak { center = new Vector2( 485.0f, -245.0f), radius = 158.0f, bonusHeight = 78.0f, ridgeAngleDeg =  18f, elongation = 1.65f },
 
             // East River Ravine framing bluffs (hide far end of East River from NE Bridge & Farm)
-            new LandmarkPeak { center = new Vector2(-236.0f,   28.0f), radius =  62.0f, bonusHeight = 27.0f },
-            new LandmarkPeak { center = new Vector2(-198.0f,   82.0f), radius =  60.0f, bonusHeight = 24.0f },
-            new LandmarkPeak { center = new Vector2(-355.0f,  110.0f), radius = 135.0f, bonusHeight = 58.0f },
-            new LandmarkPeak { center = new Vector2(-520.0f,   95.0f), radius = 155.0f, bonusHeight = 64.0f },
+            new LandmarkPeak { center = new Vector2(-236.0f,   28.0f), radius =  66.0f, bonusHeight = 28.0f, ridgeAngleDeg = -42f, elongation = 1.40f },
+            new LandmarkPeak { center = new Vector2(-198.0f,   82.0f), radius =  64.0f, bonusHeight = 25.0f, ridgeAngleDeg =  35f, elongation = 1.45f },
+            new LandmarkPeak { center = new Vector2(-355.0f,  110.0f), radius = 145.0f, bonusHeight = 62.0f, ridgeAngleDeg = -22f, elongation = 1.68f },
+            new LandmarkPeak { center = new Vector2(-520.0f,   95.0f), radius = 165.0f, bonusHeight = 68.0f, ridgeAngleDeg =  48f, elongation = 1.75f },
 
-            // Far North Storm & Zone 2 Arctic Mountain Ranges (towering behind Zone 1 & Zone 2 Frostlands)
-            new LandmarkPeak { center = new Vector2( 132.0f, -495.0f), radius = 155.0f, bonusHeight = 78.0f },
-            new LandmarkPeak { center = new Vector2( 295.0f, -465.0f), radius = 150.0f, bonusHeight = 72.0f },
-            new LandmarkPeak { center = new Vector2( -45.0f, -735.0f), radius = 175.0f, bonusHeight = 84.0f },
-            new LandmarkPeak { center = new Vector2(-285.0f, -750.0f), radius = 185.0f, bonusHeight = 92.0f },
-            new LandmarkPeak { center = new Vector2(-535.0f, -720.0f), radius = 180.0f, bonusHeight = 86.0f },
-            new LandmarkPeak { center = new Vector2(-730.0f, -475.0f), radius = 175.0f, bonusHeight = 82.0f },
-            new LandmarkPeak { center = new Vector2(-725.0f, -210.0f), radius = 170.0f, bonusHeight = 76.0f },
+            // Far North Storm & Zone 2 Arctic Mountain Ranges (towering eroded crests behind Zone 1 & Zone 2 Frostlands)
+            new LandmarkPeak { center = new Vector2( 132.0f, -495.0f), radius = 168.0f, bonusHeight = 82.0f, ridgeAngleDeg =  12f, elongation = 1.72f },
+            new LandmarkPeak { center = new Vector2( 295.0f, -465.0f), radius = 160.0f, bonusHeight = 76.0f, ridgeAngleDeg = -28f, elongation = 1.65f },
+            new LandmarkPeak { center = new Vector2( -45.0f, -735.0f), radius = 188.0f, bonusHeight = 90.0f, ridgeAngleDeg =   8f, elongation = 1.80f },
+            new LandmarkPeak { center = new Vector2(-285.0f, -750.0f), radius = 198.0f, bonusHeight = 98.0f, ridgeAngleDeg = -14f, elongation = 1.85f },
+            new LandmarkPeak { center = new Vector2(-535.0f, -720.0f), radius = 192.0f, bonusHeight = 92.0f, ridgeAngleDeg =  24f, elongation = 1.78f },
+            new LandmarkPeak { center = new Vector2(-730.0f, -475.0f), radius = 185.0f, bonusHeight = 86.0f, ridgeAngleDeg =  78f, elongation = 1.72f },
+            new LandmarkPeak { center = new Vector2(-725.0f, -210.0f), radius = 180.0f, bonusHeight = 80.0f, ridgeAngleDeg = -72f, elongation = 1.68f },
 
             // South & South-West Lake Fjord Amphitheater Mountains
-            new LandmarkPeak { center = new Vector2(  84.0f,  325.0f), radius = 135.0f, bonusHeight = 56.0f },
-            new LandmarkPeak { center = new Vector2( 228.0f,  235.0f), radius = 130.0f, bonusHeight = 54.0f },
-            new LandmarkPeak { center = new Vector2( 365.0f,   95.0f), radius = 140.0f, bonusHeight = 60.0f },
-            new LandmarkPeak { center = new Vector2( -88.0f,  310.0f), radius = 135.0f, bonusHeight = 54.0f },
-            new LandmarkPeak { center = new Vector2(-255.0f,  255.0f), radius = 140.0f, bonusHeight = 58.0f },
+            new LandmarkPeak { center = new Vector2(  84.0f,  325.0f), radius = 144.0f, bonusHeight = 60.0f, ridgeAngleDeg =  15f, elongation = 1.65f },
+            new LandmarkPeak { center = new Vector2( 228.0f,  235.0f), radius = 138.0f, bonusHeight = 58.0f, ridgeAngleDeg = -48f, elongation = 1.60f },
+            new LandmarkPeak { center = new Vector2( 365.0f,   95.0f), radius = 150.0f, bonusHeight = 64.0f, ridgeAngleDeg =  68f, elongation = 1.70f },
+            new LandmarkPeak { center = new Vector2( -88.0f,  310.0f), radius = 144.0f, bonusHeight = 58.0f, ridgeAngleDeg = -18f, elongation = 1.62f },
+            new LandmarkPeak { center = new Vector2(-255.0f,  255.0f), radius = 152.0f, bonusHeight = 62.0f, ridgeAngleDeg =  42f, elongation = 1.68f },
         };
 
         private static bool _hookedSceneLoad;
@@ -332,26 +334,54 @@ namespace SoloLeveling.World
             float midRidges = (Mathf.Pow(ridgeA, 1.55f) * 20.0f + Mathf.Pow(ridgeB, 1.75f) * 16.0f)
                             * Smoothstep(26.0f, 165.0f, dOut);
 
-            // 3. Far horizon alpine mountain ranges (dOut = 140..440m)
+            // 3. Far horizon eroded alpine mountain chains (multi-octave ridged multifractal)
             float ang = Mathf.Atan2(z - MapGeometricCenterXZ.y, x - MapGeometricCenterXZ.x);
             float radialWave = 0.55f + 0.45f * Mathf.Sin(ang * 5.0f + 0.7f) * Mathf.Cos(ang * 3.0f - 0.4f);
-            float alpineCrest = 1.0f - Mathf.Abs(Mathf.Sin(x * 0.0052f - z * 0.0046f + 1.4f * Mathf.Sin(x * 0.009f + z * 0.008f)));
-            float farMountains = (24.0f + Mathf.Pow(alpineCrest, 1.65f) * 44.0f * (0.72f + 0.45f * radialWave))
+            float alpineRidged = EvalRidgedMultifractal2D(x * 0.0042f, z * 0.0042f, octaves: 3);
+            float farMountains = (20.0f + Mathf.Pow(alpineRidged, 1.35f) * 54.0f * (0.72f + 0.44f * radialWave))
                                * Smoothstep(130.0f, 370.0f, dOut);
 
             float h = baseElevation + midRidges + farMountains;
 
-            // 4. Landmark peaks & river-bend screening bluffs
-            Vector2 p = new Vector2(x, z);
+            // 4. Eroded alpine ridge massifs with secondary shoulders, couloirs & ridged crests
             for (int i = 0; i < HorizonPeaksAndBluffs.Length; i++)
             {
                 LandmarkPeak pk = HorizonPeaksAndBluffs[i];
-                float d = Vector2.Distance(p, pk.center);
-                if (d < pk.radius)
+                float dx = x - pk.center.x;
+                float dz = z - pk.center.y;
+                float maxR = pk.radius * 1.35f;
+                if (Mathf.Abs(dx) > maxR || Mathf.Abs(dz) > maxR) continue;
+
+                float radA = pk.ridgeAngleDeg * Mathf.Deg2Rad;
+                float ca = Mathf.Cos(radA);
+                float sa = Mathf.Sin(radA);
+                float along = dx * ca + dz * sa;
+                float across = -dx * sa + dz * ca;
+
+                // Anisotropic ridge footprint (knife-edge crest + broad eroded shoulders)
+                float rPrimary = Mathf.Sqrt((along / (pk.radius * pk.elongation)) * (along / (pk.radius * pk.elongation))
+                                          + (across / (pk.radius * 0.78f)) * (across / (pk.radius * 0.78f)));
+
+                // Secondary shoulder peak offset along a branching spur
+                float shOffAlong = pk.radius * 0.48f * ((i % 2 == 0) ? 1f : -1f);
+                float shOffAcross = pk.radius * 0.34f * ((i % 3 == 0) ? 1f : -1f);
+                float shR = Mathf.Sqrt(((along - shOffAlong) / (pk.radius * 0.72f)) * ((along - shOffAlong) / (pk.radius * 0.72f))
+                                     + ((across - shOffAcross) / (pk.radius * 0.58f)) * ((across - shOffAcross) / (pk.radius * 0.58f)));
+
+                if (rPrimary < 1.0f || shR < 1.0f)
                 {
-                    float t = 1.0f - Smoothstep(0.0f, pk.radius, d);
-                    float crag = 1.0f + 0.12f * Mathf.Sin(x * 0.07f + i) * Mathf.Cos(z * 0.065f - i);
-                    h += pk.bonusHeight * Mathf.Pow(t, 1.25f) * crag;
+                    float envPrimary = Mathf.Pow(1.0f - Smoothstep(0.0f, 1.0f, rPrimary), 1.35f);
+                    float envShoulder = Mathf.Pow(1.0f - Smoothstep(0.0f, 1.0f, shR), 1.45f) * 0.64f;
+                    float ridgeShape = Mathf.Max(envPrimary, envShoulder);
+
+                    // Eroded alpine couloirs (radial gullies) + 3-octave ridged rock crags
+                    float localAng = Mathf.Atan2(across, along);
+                    float couloir = 1.0f - 0.24f * Mathf.Pow(Mathf.Abs(Mathf.Sin(localAng * 5.0f + i * 1.3f)), 2.2f) * Smoothstep(0.15f, 0.75f, rPrimary);
+                    float ridgedRock = EvalRidgedMultifractal2D((x + i * 37.0f) * 0.021f, (z - i * 29.0f) * 0.021f, octaves: 3);
+                    float strataTerrace = 1.0f + 0.06f * Mathf.Sin(ridgeShape * 16.0f + ridgedRock * 2.5f);
+
+                    float sculptedPeak = pk.bonusHeight * ridgeShape * (0.72f + 0.54f * ridgedRock) * couloir * strataTerrace;
+                    h += sculptedPeak;
                 }
             }
 
@@ -573,6 +603,29 @@ namespace SoloLeveling.World
             float outside = Mathf.Sqrt(outX * outX + outZ * outZ);
             float inside = Mathf.Min(Mathf.Max(dx, dz), 0f);
             return outside + inside;
+        }
+
+        private static float EvalRidgedMultifractal2D(float x, float z, int octaves)
+        {
+            float sum = 0f;
+            float amp = 0.56f;
+            float norm = 0f;
+            float px = x;
+            float pz = z;
+            for (int o = 0; o < octaves; o++)
+            {
+                float n = Mathf.PerlinNoise(px + 31.7f, pz + 17.3f);
+                float r = 1.0f - Mathf.Abs(n * 2.0f - 1.0f);
+                sum += amp * (r * r);
+                norm += amp;
+                // Rotate & scale between octaves for natural geological ridge crossings
+                float nx = px * 1.65f - pz * 1.22f + 13.7f;
+                float nz = px * 1.22f + pz * 1.65f + 29.1f;
+                px = nx;
+                pz = nz;
+                amp *= 0.48f;
+            }
+            return norm > 0f ? sum / norm : 0f;
         }
 
         public static float Smoothstep(float e0, float e1, float x)

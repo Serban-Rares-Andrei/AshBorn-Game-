@@ -180,9 +180,9 @@ namespace SoloLeveling.World
 
             float rawZoneH = EvalPureStormHillsHeight(unityX, unityZ);
 
-            // Smooth 20m hermite blend from StarterVillage border into Storm Hills (even smoother 14m at pass)
+            // Smooth 22m hermite blend from StarterVillage border into Storm Hills (26m gentle uphill ramp at pass)
             float dPass = Vector2.Distance(new Vector2(unityX, unityZ), new Vector2(80.0f, -140.0f));
-            float blendSpan = Mathf.Lerp(13.0f, 22.0f, Smoothstep(10.0f, 32.0f, dPass));
+            float blendSpan = Mathf.Lerp(26.5f, 22.0f, Smoothstep(10.0f, 36.0f, dPass));
             float wZone = Smoothstep(0.0f, blendSpan, seamDist);
 
             return Mathf.Lerp(villageBorderH, rawZoneH, wZone);
@@ -318,7 +318,13 @@ namespace SoloLeveling.World
 
             float grassW = Mathf.Max(0.02f, 1.0f - Mathf.Clamp01(pathW + rockW));
             float sum = grassW + pathW + rockW;
-            return new Color(grassW / sum, pathW / sum, rockW / sum, 1.0f);
+
+            // Organic Storm Hills biome blend in vertex alpha (0 = exact StarterVillage border look, 1 = full Storm Hills)
+            float seamDist = GetOutsideVillageSeamDistance(x, z);
+            float edgeNoise = (3.8f * Mathf.Sin(x * 0.095f + z * 0.085f) + 2.2f * Mathf.Cos(x * 0.21f - z * 0.17f))
+                            * Smoothstep(0.25f, 4.5f, seamDist);
+            float stormBiomeT = Smoothstep(0.20f, 28.0f, seamDist + Mathf.Max(0f, edgeNoise));
+            return new Color(grassW / sum, pathW / sum, rockW / sum, stormBiomeT);
         }
 
         public static bool IsInStormHillsCombatZone(Vector3 pos)

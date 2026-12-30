@@ -27,9 +27,9 @@ Material:
     m_Floats:
     - _SunSize: 180
     m_Colors:
-    - _GroundColor: {r: 0.56, g: 0.45, b: 0.33, a: 1}
+    - _GroundColor: {r: 0.56, g: 0.45, b: 0.32999995, a: 1}
     - _HorizonColor: {r: 0.95, g: 0.82, b: 0.62, a: 1}
     - _SunColor: {r: 1, g: 0.89, b: 0.7, a: 1}
-    - _TopSkyColor: {r: 0.38, g: 0.52, b: 0.7, a: 1}
+    - _TopSkyColor: {r: 0.3799999, g: 0.52, b: 0.7, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
